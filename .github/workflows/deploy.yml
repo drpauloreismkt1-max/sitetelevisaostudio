@@ -1,0 +1,56 @@
+name: Publicar no servidor
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Separar só os arquivos do site
+        run: |
+          mkdir -p /tmp/site
+          rsync -a \
+            --exclude '.git/' --exclude '.github/' --exclude 'README.md' \
+            --exclude '.env' --exclude 'config.local.php' \
+            ./ /tmp/site/
+          test -n "$(ls -A /tmp/site)" || { echo "Nada para publicar"; exit 1; }
+
+      - name: Conferir pasta de destino
+        env:
+          DIR: ${{ secrets.FTP_DIR }}
+        run: |
+          case "$DIR" in
+            /var/www/?*/*) ;;   # precisa ser a pasta de UM site, ex.: /var/www/televisao.com.br/public/
+            *) echo "::error::FTP_DIR inválido ou vazio: '$DIR'"; exit 1;;
+          esac
+
+      - name: Instalar lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Enviar para o VPS (HostGator) por SFTP
+        env:
+          HOST: ${{ secrets.FTP_SERVER }}
+          USER: ${{ secrets.FTP_USERNAME }}
+          PASS: ${{ secrets.FTP_PASSWORD }}
+          PORT: ${{ secrets.FTP_PORT || '22022' }}
+          DIR: ${{ secrets.FTP_DIR }}
+        run: |
+          lftp -c "
+            set sftp:auto-confirm yes;
+            set net:timeout 20; set net:max-retries 2; set net:reconnect-interval-base 5;
+            open -u \"$USER\",\"$PASS\" -p $PORT sftp://$HOST;
+            mkdir -p -f \"$DIR\";
+            mirror -R --verbose --no-perms /tmp/site/ \"$DIR\";
+            cls -l \"$DIR\"
+          "
