@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api.php
+Disallow: /dados/
+Disallow: /*?v=
+
+Sitemap: https://portaltelevisaostudio.com.br/sitemap.php
+Sitemap: https://portaltelevisaostudio.com.br/sitemap-noticias.php
