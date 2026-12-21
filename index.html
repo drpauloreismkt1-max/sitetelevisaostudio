@@ -336,6 +336,7 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .hl-yt iframe{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:0;pointer-events:none}
 .hl-yt.h iframe{height:100%;width:222.3%}
 .hl-yt.v iframe{width:100%;height:142.3%}
+.pv-frame .hl-yt.pv iframe{width:100%;height:100%}.pv-frame .playmark{z-index:2}
 .hl-shade{position:absolute;inset:auto 0 0 0;z-index:2;display:flex;align-items:flex-end;gap:10px;padding:40px 12px 12px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent)}
 .hl-shade h3{flex:1;min-width:0;font:700 14px/1.3 var(--body);color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .hl-shade .playmark{flex-shrink:0;width:34px;height:34px;border-radius:50%;background:var(--orange);display:grid;place-items:center}
@@ -2524,8 +2525,9 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var v = isVertical(it) && kindOf(it) !== 'photo';
     var shape = size || (kindOf(it) === 'photo' ? (it.orientation === 'v' ? 'v' : it.orientation === 'h' ? 'h' : 'sq') : (v ? 'v' : 'h'));
     var b = badge(it, col);
+    var pvId = col === 'shorts' ? ytId(it.url) : '';
     return '<button class="card ' + shape + '" data-open="' + col + ':' + esc(it.id) + '">' +
-      '<div class="thumb">' + thumbInner(it) + (b ? '<span class="badge">' + esc(b) + '</span>' : '') +
+      '<div class="thumb' + (pvId ? ' pv-frame' : '') + '">' + thumbInner(it) + (pvId ? '<div class="hl-yt pv" data-yt="' + esc(pvId) + '"></div>' : '') + (b ? '<span class="badge">' + esc(b) + '</span>' : '') +
       (kindOf(it) !== 'photo' ? '<span class="playmark">' + I.play + '</span>' : '') + '</div>' +
       (it.title ? '<h3>' + esc(it.title) + '</h3>' : '') +
       (it.description && shape === 'h' ? '<p>' + esc(it.description) + '</p>' : '') + '</button>';
@@ -2853,6 +2855,30 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     if (!('IntersectionObserver' in window)) { tiles.forEach(on); return; }
     hlObs = new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) on(en.target); else off(en.target); }); }, { rootMargin: '120px 0px' });
     tiles.forEach(function (t) { hlObs.observe(t); });
+  }
+
+  /* prévia em movimento dos Shorts (sem som), só nos que estão na tela, no máximo 4 ao mesmo tempo */
+  var pvObs = null, PV_MAX = 4;
+  function pvBind() {
+    if (pvObs) { pvObs.disconnect(); pvObs = null; }
+    var fr = main.querySelectorAll('.pv-frame'); if (!fr.length || !('IntersectionObserver' in window)) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var vis = [];
+    function sync() {
+      var keep = vis.slice(0, PV_MAX);
+      Array.prototype.forEach.call(fr, function (f) {
+        var y = f.querySelector('.hl-yt'); if (!y) return;
+        if (keep.indexOf(f) > -1) {
+          if (!y.firstChild) { var id = y.getAttribute('data-yt'); y.innerHTML = '<iframe tabindex="-1" aria-hidden="true" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0" allow="autoplay; encrypted-media" title=""></iframe>'; }
+        } else if (y.firstChild) y.innerHTML = '';
+      });
+    }
+    pvObs = new IntersectionObserver(function (es) {
+      es.forEach(function (en) { var i = vis.indexOf(en.target); if (en.isIntersecting && i < 0) vis.push(en.target); else if (!en.isIntersecting && i > -1) vis.splice(i, 1); });
+      vis.sort(function (a, b) { var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top - rb.top) || (ra.left - rb.left); });
+      sync();
+    }, { threshold: 0.55 });
+    Array.prototype.forEach.call(fr, function (f) { pvObs.observe(f); });
   }
 
   /* ---------- Telas ---------- */
@@ -3274,6 +3300,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     });
     main.querySelectorAll('[data-bg]').forEach(function (el) { if (!el.closest('.tv-slide')) el.style.backgroundImage = 'url("' + el.getAttribute('data-bg') + '")'; });
     if (r === 'inicio') { tvBind(); hlBind(); } else if (hlObs) { hlObs.disconnect(); hlObs = null; }
+    if (r === 'inicio' || r === 'programas') pvBind(); else if (pvObs) { pvObs.disconnect(); pvObs = null; }
     if (r === 'contato') bindForm();
     if (r === 'aovivo') tvBindVid(); else { clearTimeout(tvTimer); tvSound = false; }
     bindPortal(); adSeen(main);
