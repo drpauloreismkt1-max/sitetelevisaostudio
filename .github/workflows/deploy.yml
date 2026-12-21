@@ -76,3 +76,5 @@ jobs:
           echo "::notice title=Destino::$S; $D"
           code=$(curl -s -o /dev/null -w '%{http_code}' "https://portaltelevisaostudio.com.br/versao.txt?t=$(date +%s)")
           echo "::notice title=Conferência no site::versao.txt respondeu HTTP $code"
+          n=$(curl -s "https://portaltelevisaostudio.com.br/index.html?t=$(date +%s)" | grep -c 'data-grade-all' || true)
+          if [ "$n" -gt 0 ]; then echo "::notice title=Página principal::ATUALIZADA (versão nova no ar)"; else echo "::warning title=Página principal::NÃO atualizou — pode ser permissão de gravação no servidor"; fi
