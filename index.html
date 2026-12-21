@@ -2966,7 +2966,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var auto = tvOn(), from = auto && gi > 0 ? gi : 0, lim = auto && !gradeAll ? 8 : 60, rest = g.length - from - lim;
     return g.slice(from, from + lim).map(function (x, i) { i += from;
       var on = i === gi, k = x.h + ' ' + x.p, r = !!reminders[k];
-      return '<div class="g-row' + (on ? ' now' : '') + (x.fixo ? ' fixo' : '') + '"><b>' + esc(x.h) + '</b><span><small>' + (on ? 'AGORA' : esc(x.t || '')) + (x.fixo && !on ? ' · HORÁRIO FIXO' : '') + '</small>' + (x.prog ? '<a href="#programas" style="color:inherit">' + esc(x.p) + ' ›</a>' : esc(x.p)) + '</span>' +
+      return '<div class="g-row' + (on ? ' now' : '') + (x.fixo ? ' fixo' : '') + '"><b>' + esc(x.h) + '</b><span><small>' + (on ? 'AGORA' : esc(x.t || '')) + (x.fixo && !on ? ' · HORÁRIO FIXO' : '') + '</small>' + (x.prog && on ? '<button type="button" data-live data-tv-top style="all:unset;cursor:pointer">' + esc(x.p) + ' <span style="font-size:12px;opacity:.8">· Assistir com som</span></button>' : esc(x.p)) + '</span>' +
         (on ? '' : '<button class="g-bell' + (r ? ' on' : '') + '" data-remind="' + esc(k) + '" aria-pressed="' + r + '" aria-label="Lembrar de ' + esc(x.p) + '">' + I.bell + '</button>') + '</div>';
     }).join('') + (auto && (rest > 0 || gradeAll) ? '<button class="g-more" data-grade-all>' + (gradeAll ? 'Mostrar menos' : 'Ver o restante do dia') + '</button>' : '');
   }
@@ -3075,6 +3075,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var ga = e.target.closest('[data-grade-all]');
     if (ga) { gradeAll = !gradeAll; var gp = main.querySelector('.live-grade'); if (gp) gp.innerHTML = gradeHTML(gradeNow()); return true; }
     if (lv) {
+      if (lv.hasAttribute('data-tv-top')) { var tw = main.querySelector('.live-tv'); if (tw) tw.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
       if (tvState() && tvState().prog && !embedBlocked()) { tvSound = true; tvRefresh(); return true; }
       var lu = safeUrl(S.liveUrl);
       if (lu) openPlayer([{ id: 'live', source: detectSrc(lu), url: lu, orientation: 'h', title: 'Televisão Studio ao vivo' }], 0);
