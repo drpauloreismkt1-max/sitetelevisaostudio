@@ -36,7 +36,12 @@ jobs:
           esac
 
       - name: Instalar lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+        run: |
+          for i in 1 2 3 4; do
+            sudo apt-get update -qq && sudo apt-get install -y -qq lftp && exit 0
+            echo "Tentativa $i falhou, tentando de novo..."; sleep 15
+          done
+          exit 1
 
       - name: Enviar para o VPS (HostGator) por SFTP
         env:
