@@ -6244,7 +6244,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       '<div class="shortcuts">' +
       tile('redacao', pendDep('rd') + ' para aprovar', 'Redação', 'Notícias esperando a sua aprovação.') +
       tile('brasilia', pendDep('bm') + ' para aprovar', 'Brasília e Mundo', 'Congresso, STF, ministérios, economia e EUA.') +
-      tile('aovivo', '', 'TV ao vivo', 'O que passa na TV e a programação.') + tile('publico', pendCount() + ' coment. pendentes', 'Público', 'Enquete e comentários do Ao vivo.') +
+      tile('aovivo', (c.programs || []).length + ' vídeos', 'TV ao vivo', 'No ar agora, programação e os seus vídeos.') + tile('publico', pendCount() + ' coment. pendentes', 'Público', 'Enquete e comentários do Ao vivo.') +
       tile('plantao', (c.news || []).filter(function (n) { return n.plantao; }).length + ' no ar', 'Plantão', 'Notícias urgentes e vídeos do plantão.') +
       tile('news', (c.news || []).length, 'Publicar notícia', 'Matéria com foto, vídeo e plantão.') +
       tile('metrics', '30 dias', 'Métricas', 'Audiência para vender anúncios.') +
@@ -6256,7 +6256,6 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       tile('assistente', 'IA', 'Assistente IA', 'Resumo do dia, perguntas, comercial, produção e Você no Studio.') +
       (isOwner() && !ST.viewAs ? tile('team', (ST.team || []).length, 'Equipe', 'Pessoas que ajudam a gerenciar o portal e o que cada uma acessa.') : '') +
       tile('highlights', hlState().mode === 'manual' ? 'Escolhidos' : 'Automático', 'Destaques', 'Os 4 vídeos da Home.') +
-      tile('programs', c.programs.length, 'Vídeos da TV', 'O que passa na TV do Ao vivo.') +
       tile('studios', c.studios.length, 'Studios', 'Fotos e vídeos dos espaços.') +
       tile('messages', unread ? unread + ' nova' + (unread > 1 ? 's' : '') : ST.messages.length, 'Mensagens', 'Contatos recebidos pelo site.') +
       tile('socials', (c.socials || []).length, 'Redes sociais', 'Links do YouTube, Instagram, TikTok e outras redes.') +
