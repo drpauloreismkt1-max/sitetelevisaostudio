@@ -2863,9 +2863,13 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
     var d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
-    var playing = d && ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && d.info && d.info.playerState === 1 || d.event === 'onStateChange' && d.info === 1);
-    if (!playing) return;
-    Array.prototype.forEach.call(document.querySelectorAll('.pv-frame iframe'), function (f) { if (f.contentWindow === e.source) f.classList.add('on'); });
+    if (!d) return;
+    var fr0 = Array.prototype.filter.call(document.querySelectorAll('.pv-frame iframe'), function (f) { return f.contentWindow === e.source; })[0];
+    if (!fr0) return;
+    fr0.setAttribute('data-api', '1'); // o player respondeu: agora só mostramos quando tocar de verdade
+    var inf = d.info || {};
+    var playing = ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && (inf.playerState === 1 || inf.currentTime > 0)) || (d.event === 'onStateChange' && d.info === 1);
+    if (playing) fr0.classList.add('on');
   });
   function pvBind() {
     if (pvObs) { pvObs.disconnect(); pvObs = null; }
@@ -2881,7 +2885,16 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
             var id = y.getAttribute('data-yt');
             y.innerHTML = '<iframe tabindex="-1" aria-hidden="true" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" allow="autoplay; encrypted-media" title=""></iframe>';
             var ifr = y.firstChild;
-            ifr.addEventListener('load', function () { try { ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: id }), '*'); } catch (e) {} });
+            ifr.addEventListener('load', function () {
+              // avisa o player do YouTube que queremos saber quando ele começar a tocar (repete até ele responder)
+              var n = 0, tm = setInterval(function () {
+                if (!ifr.isConnected || ifr.classList.contains('on') || ++n > 40) { clearInterval(tm); return; }
+                try { ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: id, channel: 'widget' }), '*'); } catch (e) {}
+                if (n === 6) try { ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [], id: id, channel: 'widget' }), '*'); } catch (e) {}
+              }, 300);
+              // se o player não conversar com a página (alguns celulares), mostra a prévia mesmo assim
+              setTimeout(function () { if (ifr.isConnected && !ifr.hasAttribute('data-api')) ifr.classList.add('on'); }, 6000);
+            });
           }
         } else if (y.firstChild) y.innerHTML = '';
       });
