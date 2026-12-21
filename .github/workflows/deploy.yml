@@ -25,6 +25,11 @@ jobs:
             --exclude '.env' --exclude 'config.local.php' \
             ./ /tmp/site/
           test -n "$(ls -A /tmp/site)" || { echo "Nada para publicar"; exit 1; }
+          # carimba a versão: o portal compara com versao.txt e se atualiza sozinho no celular
+          VER="${GITHUB_SHA::10}"
+          echo "$VER" > /tmp/site/versao.txt
+          sed -i "s/__TVS_VER__/$VER/" /tmp/site/index.html
+          grep -q "TVS_VER='$VER'" /tmp/site/index.html || { echo "Carimbo de versão falhou"; exit 1; }
 
       - name: Conferir pasta de destino
         env:
