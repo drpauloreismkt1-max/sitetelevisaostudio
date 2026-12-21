@@ -337,6 +337,8 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .hl-yt.h iframe{height:100%;width:222.3%}
 .hl-yt.v iframe{width:100%;height:142.3%}
 .pv-frame .hl-yt.pv iframe{width:100%;height:100%;opacity:0;transition:opacity .5s}.pv-frame .hl-yt.pv iframe.on{opacity:1}.pv-frame .playmark{z-index:2}
+.tv-next li{display:flex;align-items:center;gap:10px}.tv-next li>span{flex:1;min-width:0}.tvx-btn{margin-left:auto;width:36px;height:36px;border-radius:10px;border:1px solid var(--line-2);background:none;color:var(--muted);display:grid;place-items:center;flex:none}.tvx-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tvx-btn:hover{color:var(--o2,#ff7a00);border-color:currentColor}
+.tv-next li.tvx-ed{flex-wrap:wrap;background:rgba(255,122,0,.07);border-radius:12px;padding:10px}.tvx-in{font:700 16px var(--body);color:var(--text);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:8px 10px;width:118px}.tvx-acts{display:flex;flex-wrap:wrap;gap:8px;width:100%}.tvx-acts .btn{min-height:38px}
 .hl-shade{position:absolute;inset:auto 0 0 0;z-index:2;display:flex;align-items:flex-end;gap:10px;padding:40px 12px 12px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent)}
 .hl-shade h3{flex:1;min-width:0;font:700 14px/1.3 var(--body);color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .hl-shade .playmark{flex-shrink:0;width:34px;height:34px;border-radius:50%;background:var(--orange);display:grid;place-items:center}
@@ -6135,13 +6137,21 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   function tvBox() {
     var c = ST.content, TV = window.TVS_TV, st = TV.now(c), t = Math.floor(Date.now() / 1000), rows = [];
     if (!st.seg || !st.prog) return '<div class="tvbox"><h3>Na TV agora</h3><p class="muted">Nenhum vídeo com duração na TV ainda. Toque em “Adicionar vídeo”, informe a duração e deixe marcado “Repetir na TV”.</p></div>';
-    for (var k = st.idx + 1; k < st.segs.length && rows.length < 5; k++) { var sg = st.segs[k], pr = sg.id && TV.byId(c, sg.id); if (pr) rows.push('<li><b>' + TV.hhmm(sg.start) + '</b><span>' + esc(pr.title || '') + '</span>' + (sg.kind === 'grade' ? '<em>fixo na grade</em>' : '') + '</li>'); }
+    for (var k = st.idx + 1; k < st.segs.length && rows.length < 8; k++) {
+      var sg = st.segs[k], pr = sg.id && TV.byId(c, sg.id); if (!pr) continue;
+      var hm = TV.hhmm(sg.start), dw = new Date((sg.start - 3 * 3600) * 1000).getUTCDay(), key = sg.id + '|' + sg.start;
+      var attrs = ' data-tvx-id="' + esc(sg.id) + '" data-tvx-h="' + hm + '" data-tvx-d="' + dw + '" data-tvx-k="' + (sg.kind || '') + '"';
+      rows.push(ST.tvEdit === key
+        ? '<li class="tvx-ed"' + attrs + '><input type="time" class="tvx-in" value="' + hm + '" aria-label="Novo horário"><span>' + esc(pr.title || '') + '</span>' +
+          '<div class="tvx-acts"><button class="btn btn-primary" data-tvx-save>Fixar neste horário</button>' + (sg.kind === 'grade' ? '<button class="btn btn-ghost" data-tvx-del>Tirar do horário fixo</button>' : '') + '<button class="btn btn-ghost" data-tvx-cancel>Cancelar</button></div></li>'
+        : '<li><b>' + hm + '</b><span>' + esc(pr.title || '') + '</span>' + (sg.kind === 'grade' ? '<em>fixo</em>' : '') + '<button class="tvx-btn" data-tvx-open="' + esc(key) + '" aria-label="Editar horário de ' + esc(pr.title || '') + '">' + ico('edit') + '</button></li>');
+    }
     var p = st.prog, isLive = p.live && p.liveOn;
     return '<div class="tvbox"><h3>Na TV agora ' + (isLive ? '<span class="tag tv-live">AO VIVO</span>' : '') + '</h3>' +
       '<div class="tv-now"><strong>' + esc(p.title || '') + '</strong><span>' + (isLive ? 'Ao vivo desde ' + TV.hhmm(p.liveAt) : 'Desde ' + TV.hhmm(st.seg.start) + ' · termina às ' + TV.hhmm(st.seg.end)) + (st.seg.kind === 'novo' ? ' · entrou na frente da programação' : st.seg.kind === 'grade' ? ' · fixo na grade' : '') + '</span>' +
       (isLive ? '<button class="btn btn-primary" data-tv-end="' + esc(p.id) + '">Encerrar ao vivo</button>' : '') + '</div>' +
       (rows.length ? '<p class="tv-next-h">A seguir</p><ol class="tv-next">' + rows.join('') + '</ol>' : '') +
-      '<p class="hint">A ordem dos programas abaixo é a ordem da programação. Use as setas para mudar. “Colocar no ar” põe um programa no ar imediatamente.</p></div>';
+      '<p class="hint">Toque no lápis para mudar o horário de um programa: ele fica fixo nesse horário, todo dia da semana correspondente (você vê e ajusta tudo na aba Grade de programação). A ordem da lista abaixo é a ordem da repetição automática; use as setas para mudar. “Colocar no ar” põe um vídeo no ar na hora.</p></div>';
   }
   IC.shield = '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>';
   var RO_ITENS = ['<b>Não plagiar.</b> Nunca copiar notícias, textos ou trechos de outros portais, jornais e jornalistas. Tudo escrito com palavras próprias.', '<b>Sempre dar crédito às fontes</b>, com o nome e o link de onde veio a informação.', '<b>Não inventar e não delirar.</b> Nenhum fato, número, nome, cargo, data, citação ou fonte sem confirmação. Na dúvida, não entra.'];
@@ -6523,6 +6533,24 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     api({ action: 'shorts_onoff', on: e.target.checked ? '1' : '0' }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); });
   });
 
+  work.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-tvx-open], [data-tvx-save], [data-tvx-del], [data-tvx-cancel]'); if (!t) return;
+    if (t.hasAttribute('data-tvx-open')) { ST.tvEdit = t.getAttribute('data-tvx-open'); render(); var inp = work.querySelector('.tvx-in'); if (inp) inp.focus(); return; }
+    if (t.hasAttribute('data-tvx-cancel')) { ST.tvEdit = null; render(); return; }
+    var li = t.closest('[data-tvx-id]'), pid = li.getAttribute('data-tvx-id'), oldH = li.getAttribute('data-tvx-h'), day = li.getAttribute('data-tvx-d'), kind = li.getAttribute('data-tvx-k');
+    var prg = (ST.content.programs || []).filter(function (x) { return x.id === pid; })[0] || {};
+    var gw = (ST.content.gradeWeek || {})[day] || [];
+    var rows = gw.map(function (r) { return { id: r.id, h: r.h, p: r.p, t: r.t, prog: r.prog || '' }; });
+    var ix = -1; if (kind === 'grade') rows.forEach(function (r, i) { if (ix < 0 && r.prog === pid && r.h === oldH) ix = i; });
+    if (t.hasAttribute('data-tvx-del')) { if (ix > -1) rows.splice(ix, 1); }
+    else {
+      var nh = (li.querySelector('.tvx-in') || {}).value || ''; if (!/^\d{2}:\d{2}$/.test(nh)) { toast('Escolha um horário.', true); return; }
+      if (ix > -1) rows[ix].h = nh; else rows.push({ h: nh, p: prg.title || 'Programa', t: prg.cat || '', prog: pid });
+    }
+    api({ action: 'grade_save', day: day, rows: JSON.stringify(rows) }).then(function () {
+      ST.tvEdit = null; toast(t.hasAttribute('data-tvx-del') ? 'Horário fixo removido. O programa volta para a repetição automática.' : 'Pronto! “' + (prg.title || 'Programa') + '” fixo às ' + (li.querySelector('.tvx-in') || {}).value + ', ' + (+day === 0 || +day === 6 ? 'todo ' : 'toda ') + DIAS_L[+day].toLowerCase() + '.'); render();
+    }).catch(function (er) { toast(er.message, true); });
+  });
   function colAt(el) { var w = el.closest('[data-col]'); return w ? w.getAttribute('data-col') : ST.tab; }
 
   /* ---------- Formulário de item ---------- */
