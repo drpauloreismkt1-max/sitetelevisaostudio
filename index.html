@@ -336,7 +336,7 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .hl-yt iframe{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:0;pointer-events:none}
 .hl-yt.h iframe{height:100%;width:222.3%}
 .hl-yt.v iframe{width:100%;height:142.3%}
-.pv-frame .hl-yt.pv iframe{width:100%;height:100%}.pv-frame .playmark{z-index:2}
+.pv-frame .hl-yt.pv iframe{width:100%;height:100%;opacity:0;transition:opacity .5s}.pv-frame .hl-yt.pv iframe.on{opacity:1}.pv-frame .playmark{z-index:2}
 .hl-shade{position:absolute;inset:auto 0 0 0;z-index:2;display:flex;align-items:flex-end;gap:10px;padding:40px 12px 12px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent)}
 .hl-shade h3{flex:1;min-width:0;font:700 14px/1.3 var(--body);color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .hl-shade .playmark{flex-shrink:0;width:34px;height:34px;border-radius:50%;background:var(--orange);display:grid;place-items:center}
@@ -2859,6 +2859,13 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
 
   /* prévia em movimento dos Shorts (sem som), só nos que estão na tela, no máximo 4 ao mesmo tempo */
   var pvObs = null, PV_MAX = 4;
+  // a prévia só aparece quando o vídeo começa mesmo a tocar (se o YouTube recusar, fica a capa)
+  window.addEventListener('message', function (e) {
+    if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
+    var d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+    if (!d || d.event !== 'infoDelivery' || !d.info || d.info.playerState !== 1) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.pv-frame iframe'), function (f) { if (f.contentWindow === e.source) f.classList.add('on'); });
+  });
   function pvBind() {
     if (pvObs) { pvObs.disconnect(); pvObs = null; }
     var fr = main.querySelectorAll('.pv-frame'); if (!fr.length || !('IntersectionObserver' in window)) return;
@@ -2869,7 +2876,12 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       Array.prototype.forEach.call(fr, function (f) {
         var y = f.querySelector('.hl-yt'); if (!y) return;
         if (keep.indexOf(f) > -1) {
-          if (!y.firstChild) { var id = y.getAttribute('data-yt'); y.innerHTML = '<iframe tabindex="-1" aria-hidden="true" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0" allow="autoplay; encrypted-media" title=""></iframe>'; }
+          if (!y.firstChild) {
+            var id = y.getAttribute('data-yt');
+            y.innerHTML = '<iframe tabindex="-1" aria-hidden="true" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" allow="autoplay; encrypted-media" title=""></iframe>';
+            var ifr = y.firstChild;
+            ifr.addEventListener('load', function () { try { ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: id }), '*'); } catch (e) {} });
+          }
         } else if (y.firstChild) y.innerHTML = '';
       });
     }
