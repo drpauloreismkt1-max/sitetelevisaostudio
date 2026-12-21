@@ -3201,6 +3201,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       var sh = shortsList();
       currentLists = { shorts: sh };
       var ch = safeUrl(S.youtubeChannel);
+      if (!ch || /^https?:\/\/(www\.)?youtube\.com\/?$/i.test(ch)) ch = 'https://www.youtube.com/@drpauloreistv?sub_confirmation=1';
       return '<h1 class="page-title">Programas</h1><p class="page-lead">Os vídeos curtos do nosso canal no YouTube. Toque para assistir aqui mesmo. Os novos entram sozinhos.</p>' +
         (ch ? '<div class="section"><a class="btn btn-primary" href="' + esc(ch) + '" target="_blank" rel="noopener">' + socIcon('youtube') + 'Inscrever-se no canal</a></div>' : '') +
         '<div class="section">' + (sh.length ? '<div class="grid">' + sh.map(function (p) { return card(p, 'shorts', 'v'); }).join('') + '</div>' : (shortsLoaded ? emptyBox('Nenhum vídeo ainda', 'Em breve, os vídeos do nosso canal estarão aqui.') : '<div class="empty">Carregando os vídeos do canal…</div>')) + '</div>' + footer();
