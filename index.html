@@ -3162,7 +3162,6 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       return '<h1 class="page-title">Ao vivo</h1><p class="page-lead live-lead">' + liveLead() + '</p>' +
         liveTV() +
         '<div class="section"><div class="chips live-tabs">' + tab('grade', 'Grade de hoje') + tab('coment', 'Comentários') + tab('enquete', 'Enquete') + '</div><div class="panel live-grade">' + inner + '</div></div>' +
-        (C.programs.length ? '<section class="section"><div class="section-head"><h2>Programas</h2><a href="#programas">Ver todos</a></div><div class="rail">' + C.programs.slice(0, 8).map(function (p) { return card(p, 'programs', 'h'); }).join('') + '</div></section>' : '') +
         '<div class="section">' + adSlot('live') + '</div>' + footer();
     },
     programas: function () {
