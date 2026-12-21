@@ -349,6 +349,17 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .hl-yt.h iframe{height:100%;width:222.3%}
 .hl-yt.v iframe{width:100%;height:142.3%}
 .pv-frame .hl-yt.pv iframe{width:100%;height:100%;opacity:0;transition:opacity .5s}.pv-frame .hl-yt.pv iframe.on{opacity:1}.pv-frame .playmark{z-index:2}
+.tvh-card{background:var(--surface);border:1px solid var(--line-2);border-radius:18px;padding:16px;margin:0 0 14px}.tvh-k{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tvh-now{border-color:rgba(255,122,0,.45);background:linear-gradient(180deg,rgba(255,122,0,.10),rgba(255,122,0,.02))}.tvh-nowrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.tvh-nowrow>div{flex:1;min-width:0}.tvh-nowrow strong{display:block;font-size:19px}.tvh-nowrow span{color:var(--muted);font-size:14px}
+.tvh-headrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.tvh-headrow h3{margin:0}
+.tvh-days{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.tvh-days button{flex:none;border:1px solid var(--line-2);background:none;color:var(--text);border-radius:12px;padding:7px 12px;font:700 14px var(--body);text-align:center;min-width:64px}.tvh-days button small{display:block;font-weight:500;font-size:11px;color:var(--muted)}.tvh-days button[aria-pressed=true]{background:linear-gradient(135deg,#ffb000,#ff5a1f);color:#111;border-color:transparent}.tvh-days button[aria-pressed=true] small{color:#3a1d00}
+.tvh-list{list-style:none;margin:0;padding:0}.tvh-list li{border-top:1px solid var(--line-2)}.tvh-list li:first-child{border-top:0}
+.tvh-row{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:12px 4px;cursor:pointer}.tvh-row b{font-variant-numeric:tabular-nums;min-width:48px}.tvh-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tvh-t em{font-style:normal;font-size:11px;font-weight:800;color:#ff7a00;margin-left:4px;text-transform:uppercase}.tvh-ch{font-style:normal;color:var(--muted);transition:transform .2s}li.open .tvh-ch{transform:rotate(90deg)}
+.tvh-list li.now{background:rgba(255,122,0,.07);border-radius:12px}.tvh-list li.fx .tvh-row b{color:#ff7a00}
+.tvh-b{font-size:11px;font-weight:800;border-radius:99px;padding:3px 8px;white-space:nowrap}.tvh-b.fixo{background:rgba(255,122,0,.16);color:#ff8a1f}.tvh-b.auto{background:var(--surface-2);color:var(--muted)}.tvh-b.live{background:#ff3d00;color:#fff}.tvh-b.novo{background:rgba(255,176,0,.18);color:#ffb000}
+.tvh-ed{padding:4px 4px 14px}.tvh-ed label{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-weight:700}
+.tvh-add{background:rgba(255,122,0,.07);border-radius:14px;padding:12px;margin:0 0 10px}.tvh-add p{margin:0 0 8px}.tvh-addrow{display:flex;gap:8px;margin-bottom:10px}.tvh-addrow select{flex:1;min-width:0}
+.tvh-skip{margin-top:12px;font-size:13px;color:var(--muted)}.tvh-skip p{margin:0 0 6px}.tvh-skip span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:99px;padding:4px 6px 4px 10px;margin:0 6px 6px 0;color:var(--text)}.tvh-skip button{border:0;background:var(--surface-2);color:#ff8a1f;font-weight:700;border-radius:99px;padding:3px 9px}
 .tv-next li{display:flex;align-items:center;gap:10px}.tv-next li>span{flex:1;min-width:0}.tvx-btn{margin-left:auto;width:36px;height:36px;border-radius:10px;border:1px solid var(--line-2);background:none;color:var(--muted);display:grid;place-items:center;flex:none}.tvx-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tvx-btn:hover{color:var(--o2,#ff7a00);border-color:currentColor}
 .tv-next li.tvx-ed{flex-wrap:wrap;background:rgba(255,122,0,.07);border-radius:12px;padding:10px}.tvx-in{font:700 16px var(--body);color:var(--text);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:8px 10px;width:118px}.tvx-acts{display:flex;flex-wrap:wrap;gap:8px;width:100%}.tvx-acts .btn{min-height:38px}
 .hl-shade{position:absolute;inset:auto 0 0 0;z-index:2;display:flex;align-items:flex-end;gap:10px;padding:40px 12px 12px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent)}
@@ -2104,6 +2115,15 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
         c.settings = c.settings || {}; c.settings.shortsOn = get('on') === '1'; save(); refresh();
         return out({ msg: c.settings.shortsOn ? 'Os vídeos do canal voltaram a aparecer no site.' : 'Os vídeos do canal foram tirados do site.' });
       }
+      if (a === 'tv_skip') {
+        var wdk = String(get('day')); if (!/^[0-6]$/.test(wdk)) fail('Dia inválido.');
+        var sid = String(get('id') || ''); if (!(c.programs || []).some(function (p) { return p.id === sid; })) fail('Vídeo não encontrado.');
+        c.tv = c.tv || {}; c.tv.skip = c.tv.skip || {};
+        var sl = (c.tv.skip[wdk] || []).filter(function (x) { return x !== sid; });
+        if (get('on') === '1') sl.push(sid);
+        c.tv.skip[wdk] = sl; save(); refresh();
+        return out({ msg: get('on') === '1' ? 'Pronto, esse vídeo não passa mais nesse dia da semana.' : 'O vídeo voltou para a programação desse dia.' });
+      }
       if (a === 'tv_now' || a === 'tv_end') {
         var tp = (c.programs || []).filter(function (p) { return p.id === get('id'); })[0];
         if (!tp) fail('Programa não encontrado.');
@@ -2265,7 +2285,10 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     function hhmm(t) { var l = new Date((t + TZ) * 1000); return ('0' + l.getUTCHours()).slice(-2) + ':' + ('0' + l.getUTCMinutes()).slice(-2); }
     function weekday(t) { return new Date((t + TZ) * 1000).getUTCDay(); }
     function playable(p) { return p && (p.source === 'upload' ? !!p.file : !!p.url); }
-    function rotation(c) { return (c.programs || []).filter(function (p) { return playable(p) && p.inTv !== '0' && !p.live && p.dur > 0; }); }
+    function rotation(c, wd) {
+      var sk = wd == null ? [] : (((c.tv || {}).skip || {})[wd] || []);
+      return (c.programs || []).filter(function (p) { return playable(p) && p.inTv !== '0' && !p.live && p.dur > 0 && sk.indexOf(p.id) < 0; });
+    }
     function byId(c, id) { var l = c.programs || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
     function overrides(c, ds) {
       var o = [], de = ds + 86400, tv = c.tv || {};
@@ -2282,7 +2305,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     }
     // monta a programação de um dia: lista de trechos {id, start, end, off, kind}
     function plan(c, t) {
-      var ds = dayStart(t), de = ds + 86400, R = rotation(c), n = R.length, ov = overrides(c, ds), segs = [];
+      var ds = dayStart(t), de = ds + 86400, R = rotation(c, weekday(ds)), n = R.length, ov = overrides(c, ds), segs = [];
       var total = R.reduce(function (s, p) { return s + p.dur; }, 0), i = 0, off = 0;
       if (total) {
         var anchor = (c.tv && c.tv.anchor) || 0, pos = (((ds - anchor) % total) + total) % total;
@@ -2317,7 +2340,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       }
       return { seg: null, prog: null, offset: 0, segs: segs, idx: -1 };
     }
-    return { plan: plan, now: now, byId: byId, durParse: durParse, durTxt: durTxt, hhmm: hhmm, dayStart: dayStart, rotation: rotation, playable: playable };
+    return { plan: plan, now: now, byId: byId, durParse: durParse, durTxt: durTxt, hhmm: hhmm, dayStart: dayStart, rotation: rotation, playable: playable, weekday: weekday };
   })();
   window.TVS_STORE = {
     api: apiS,
@@ -3558,8 +3581,8 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       ]
     },
     programs: {
-      title: 'Vídeos da TV', one: 'vídeo', icon: 'tv',
-      lead: 'Os vídeos e programas que passam na TV da página Ao vivo. Pode ser um vídeo gravado (arquivo) ou um link do YouTube. O vídeo novo entra no ar na hora. Para marcar dia e hora, use a aba Grade de programação. Nos horários sem nada marcado, a TV repete estes vídeos, na ordem da lista.',
+      title: 'Meus vídeos', one: 'vídeo', icon: 'tv',
+      lead: 'Vídeo gravado (arquivo) ou link do YouTube. O vídeo novo entra no ar na hora. Nos horários sem nada agendado, a TV repete estes vídeos, na ordem da lista (use as setas para mudar). Toque em “Agendar” para marcar dia e hora.',
       fields: [
         { type: 'text', name: 'title', label: 'Nome do programa', max: 120, required: true },
         { type: 'select', name: 'cat', label: 'Categoria', opts: [['JORNALISMO', 'Jornalismo'], ['ENTREVISTAS', 'Entrevistas'], ['PODCAST', 'Podcast'], ['ESPORTE', 'Esporte'], ['ENTRETENIMENTO', 'Entretenimento'], ['NOTÍCIAS DA CIDADE', 'Notícias da cidade'], ['VARIEDADES', 'Variedades'], ['SAÚDE', 'Saúde'], ['RELIGIOSO', 'Religioso'], ['INFANTIL', 'Infantil']], def: 'ENTREVISTAS' },
@@ -4418,6 +4441,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   }
   function tabAllowed(t) {
     if (t[0] === 'shorts') return tabAllowed(['programs']);
+    if (t[0] === 'publico') return tabAllowed(['aovivo']);
     if (t[0] === 'sep') return !ST.viewAs;
     if (t[0] === 'inicio' || t[0] === 'security') return true;
     if (t[0] === 'expediente') return isOwner() && !ST.viewAs;
@@ -5329,14 +5353,9 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   function renderAoVivo() {
     var L = liveData(), tab = ST.liveTab, pc = pendCount();
     var chip = function (k, l, n) { return '<button class="chip" data-lv-tab="' + k + '" aria-pressed="' + (tab === k) + '">' + l + (n ? ' <b style="margin-left:4px;padding:0 7px;border-radius:99px;background:#ff3d00;color:#fff;font-size:11px">' + n + '</b>' : '') + '</button>'; };
-    var tvOk = canSee('programs');
-    if (tab === 'tv' && !tvOk) tab = ST.liveTab = 'grade';
-    var h = '<div class="work-head"><h1>Ao vivo</h1></div><p class="work-lead">Aqui funciona a sua TV: os vídeos que passam, a grade de programação com dia e hora, a enquete e os comentários do público.</p>' +
-      '<div class="chips lv-tabs">' + (tvOk ? chip('tv', 'Vídeos da TV') : '') + chip('grade', 'Grade de programação') + chip('enquete', 'Enquete') + chip('coment', 'Comentários', pc) + '</div>';
-    if (tab === 'tv') {
-      h += renderList('programs').replace('<div class="work-head"><h1>', '<div class="work-head" style="margin-top:6px"><h1 style="font-size:22px">');
-      return h;
-    }
+    if (tab !== 'enquete' && tab !== 'coment') tab = ST.liveTab = (pc ? 'coment' : 'enquete');
+    var h = '<div class="work-head"><h1>Público</h1></div><p class="work-lead">A enquete e os comentários que o público faz na página Ao vivo do site.</p>' +
+      '<div class="chips lv-tabs">' + chip('enquete', 'Enquete') + chip('coment', 'Comentários', pc) + '</div>';
     if (tab === 'grade') {
       ST.gDirty = false;
       var gw = L.gradeWeek || {}, day = ST.gDay, rows = (gw[day] || []).slice().sort(function (a, b) { return a.h < b.h ? -1 : 1; });
@@ -6067,7 +6086,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Métricas', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'Ao vivo', 'live'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Métricas', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['shorts', 'Programas (Shorts)', 'tv'], ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -6078,7 +6097,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     if (ST.account.mustChange) { nav.innerHTML = ''; return; }
     nav.innerHTML = TABS.filter(tabAllowed).map(function (t) {
       if (t[0] === 'sep') return '<span class="sep"></span>';
-      return '<button data-tab="' + t[0] + '"' + (ST.tab === t[0] ? ' aria-current="page"' : '') + '>' + ico(t[2]) + t[1] + (t[0] === 'messages' && unread ? '<span class="n">' + unread + '</span>' : '') + (t[0] === 'anunciantes' && ST.content && ctList().filter(function (x) { return x.st === 'soon' || x.st === 'exp'; }).length ? '<span class="n">' + ctList().filter(function (x) { return x.st === 'soon' || x.st === 'exp'; }).length + '</span>' : '') + (t[0] === 'plantao' && (ST.content.drafts || []).filter(function (d) { return d.plantao; }).length ? '<span class="n">' + (ST.content.drafts || []).filter(function (d) { return d.plantao; }).length + '</span>' : '') + (t[0] === 'aovivo' && pendCount() ? '<span class="n">' + pendCount() + '</span>' : '') + ((t[0] === 'redacao' || t[0] === 'brasilia') && ST.content && pendDep(t[0] === 'brasilia' ? 'bm' : 'rd') ? '<span class="n">' + pendDep(t[0] === 'brasilia' ? 'bm' : 'rd') + '</span>' : '') + '</button>';
+      return '<button data-tab="' + t[0] + '"' + (ST.tab === t[0] ? ' aria-current="page"' : '') + '>' + ico(t[2]) + t[1] + (t[0] === 'messages' && unread ? '<span class="n">' + unread + '</span>' : '') + (t[0] === 'anunciantes' && ST.content && ctList().filter(function (x) { return x.st === 'soon' || x.st === 'exp'; }).length ? '<span class="n">' + ctList().filter(function (x) { return x.st === 'soon' || x.st === 'exp'; }).length + '</span>' : '') + (t[0] === 'plantao' && (ST.content.drafts || []).filter(function (d) { return d.plantao; }).length ? '<span class="n">' + (ST.content.drafts || []).filter(function (d) { return d.plantao; }).length + '</span>' : '') + (t[0] === 'publico' && pendCount() ? '<span class="n">' + pendCount() + '</span>' : '') + ((t[0] === 'redacao' || t[0] === 'brasilia') && ST.content && pendDep(t[0] === 'brasilia' ? 'bm' : 'rd') ? '<span class="n">' + pendDep(t[0] === 'brasilia' ? 'bm' : 'rd') + '</span>' : '') + '</button>';
     }).join('');
   }
   nav.addEventListener('click', function (e) {
@@ -6135,13 +6154,12 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var cfg = COLS[col], list = ST.content[col] || [];
     var html = '<div class="work-head"><h1>' + cfg.title + '</h1><button class="btn btn-primary" data-new="' + col + '">' + ico('plus').replace('<svg', '<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"') + 'Adicionar ' + cfg.one + '</button></div><p class="work-lead">' + cfg.lead + '</p>';
     if (!list.length) return html + '<div class="empty"><strong>Nada publicado em ' + cfg.title.toLowerCase() + '</strong>Toque em “Adicionar ' + cfg.one + '” para publicar o primeiro.</div>';
-    if (col === 'programs') html += tvBox(list);
     return html + '<div class="items" data-col="' + col + '">' + list.map(function (it, i) {
       var name = col === 'socials' ? (it.label || label(NETS, it.network)) : col === 'stories' ? (it.caption || 'Story de ' + fmtDate(it.created)) : (it.title || 'Sem título');
       return '<div class="item">' + mini(it, col) + '<div class="meta"><strong>' + esc(name) + '</strong><span>' + metaLine(it, col) + '</span></div><div class="acts">' +
         '<button class="icon-btn" data-move="-1" data-id="' + esc(it.id) + '" aria-label="Subir"' + (i === 0 ? ' disabled' : '') + '>' + ico('up') + '</button>' +
         '<button class="icon-btn" data-move="1" data-id="' + esc(it.id) + '" aria-label="Descer"' + (i === list.length - 1 ? ' disabled' : '') + '>' + ico('down') + '</button>' +
-        (col === 'programs' ? (it.live && it.liveOn ? '<button class="btn btn-ghost tv-act end" data-tv-end="' + esc(it.id) + '">Encerrar ao vivo</button>' : '<button class="btn btn-ghost tv-act" data-tv-now="' + esc(it.id) + '">Colocar no ar</button>') : '') +
+        (col === 'programs' ? (it.live && it.liveOn ? '<button class="btn btn-ghost tv-act end" data-tv-end="' + esc(it.id) + '">Encerrar ao vivo</button>' : '<button class="btn btn-ghost tv-act" data-tv-now="' + esc(it.id) + '">Colocar no ar</button>') + (it.live ? '' : '<button class="btn btn-ghost tv-act" data-tvh-sched="' + esc(it.id) + '">Agendar</button>') : '') +
         '<button class="icon-btn" data-edit="' + esc(it.id) + '" aria-label="Editar">' + ico('edit') + '</button>' +
         '<button class="icon-btn danger" data-del="' + esc(it.id) + '" aria-label="Excluir">' + ico('trash') + '</button></div></div>';
     }).join('') + '</div>';
@@ -6226,7 +6244,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       '<div class="shortcuts">' +
       tile('redacao', pendDep('rd') + ' para aprovar', 'Redação', 'Notícias esperando a sua aprovação.') +
       tile('brasilia', pendDep('bm') + ' para aprovar', 'Brasília e Mundo', 'Congresso, STF, ministérios, economia e EUA.') +
-      tile('aovivo', pendCount() + ' coment. pendentes', 'Ao vivo', 'Grade, enquete e comentários.') +
+      tile('aovivo', '', 'TV ao vivo', 'O que passa na TV e a programação.') + tile('publico', pendCount() + ' coment. pendentes', 'Público', 'Enquete e comentários do Ao vivo.') +
       tile('plantao', (c.news || []).filter(function (n) { return n.plantao; }).length + ' no ar', 'Plantão', 'Notícias urgentes e vídeos do plantão.') +
       tile('news', (c.news || []).length, 'Publicar notícia', 'Matéria com foto, vídeo e plantão.') +
       tile('metrics', '30 dias', 'Métricas', 'Audiência para vender anúncios.') +
@@ -6419,9 +6437,9 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var t = ST.tab;
     if (ST.account.mustChange) { work.innerHTML = renderFirstAccess(); bindTab(); return; }
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
-    if (t === 'programs') { t = ST.tab = 'aovivo'; ST.liveTab = 'tv'; }
+    if (t === 'programs') { t = ST.tab = 'aovivo'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'aovivo' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }
@@ -6562,6 +6580,97 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     api({ action: 'grade_save', day: day, rows: JSON.stringify(rows) }).then(function () {
       ST.tvEdit = null; toast(t.hasAttribute('data-tvx-del') ? 'Horário fixo removido. O programa volta para a repetição automática.' : 'Pronto! “' + (prg.title || 'Programa') + '” fixo às ' + (li.querySelector('.tvx-in') || {}).value + ', ' + (+day === 0 || +day === 6 ? 'todo ' : 'toda ') + DIAS_L[+day].toLowerCase() + '.'); render();
     }).catch(function (er) { toast(er.message, true); });
+  });
+
+  /* ---------- TV ao vivo: tudo num lugar só (no ar, programação, vídeos) ---------- */
+  ST.tvDay = 0; ST.tvRow = null; ST.tvAdd = null;
+  IC.chat = '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>';
+  function tvDayInfo(off) {
+    var TV = window.TVS_TV, t0 = Math.floor(Date.now() / 1000), ds = TV.dayStart(t0) + off * 86400;
+    return { ds: ds, wd: TV.weekday(ds + 3600), t0: t0 };
+  }
+  function renderTvHub() {
+    var c = ST.content, TV = window.TVS_TV, progs = c.programs || [], h = '';
+    h += '<div class="work-head"><h1>TV ao vivo</h1></div><p class="work-lead">Tudo da sua TV num lugar só: o que está no ar, a programação de cada dia e os seus vídeos.</p>';
+    // 1) No ar agora
+    var st = TV.now(c), p = st.prog;
+    h += '<div class="tvh-card tvh-now"><p class="tvh-k">No ar agora</p>' + (p
+      ? '<div class="tvh-nowrow"><div><strong>' + esc(p.title || '') + '</strong><span>' + (p.live && p.liveOn ? '<b class="tag tv-live">AO VIVO</b> desde ' + TV.hhmm(p.liveAt) : 'Desde ' + TV.hhmm(st.seg.start) + ' · termina às ' + TV.hhmm(st.seg.end)) + '</span></div>' +
+        (p.live && p.liveOn ? '<button class="btn btn-primary" data-tv-end="' + esc(p.id) + '">Encerrar ao vivo</button>' : '') + '</div>'
+      : '<p class="muted" style="margin:0">Nada no ar. Adicione um vídeo em “Meus vídeos” (com a duração) para a TV começar.</p>') +
+      '<p class="hint" style="margin:10px 0 0">Para pôr outro vídeo no ar agora, toque em “Colocar no ar” no vídeo, lá embaixo.</p></div>';
+    // 2) Programação
+    var off = ST.tvDay, di = tvDayInfo(off), labels = ['Hoje', 'Amanhã'];
+    h += '<div class="tvh-card"><div class="tvh-headrow"><h3>Programação</h3><button class="btn btn-ghost" data-tvh-addopen style="min-height:38px">+ Agendar programa</button></div>' +
+      '<div class="tvh-days" role="group" aria-label="Dia">' + [0, 1, 2, 3, 4, 5, 6].map(function (o) { var d = tvDayInfo(o); return '<button data-tvh-day="' + o + '" aria-pressed="' + (o === off) + '">' + (labels[o] || DIAS[d.wd]) + '<small>' + (o < 2 ? DIAS[d.wd] : new Date((d.ds + 3600 - 3 * 3600) * 1000).getUTCDate() + '/' + (new Date((d.ds + 3600 - 3 * 3600) * 1000).getUTCMonth() + 1)) + '</small></button>'; }).join('') + '</div>';
+    var dayName = DIAS_L[di.wd].toLowerCase(), toda = (di.wd === 0 || di.wd === 6 ? 'todo ' : 'toda ') + dayName;
+    if (ST.tvAdd) {
+      h += '<div class="tvh-add"><p><b>Agendar programa</b> · ' + toda + '</p><div class="tvh-addrow"><input type="time" class="tvx-in" id="tvh-add-h" value="' + esc(ST.tvAdd.h || '') + '" aria-label="Horário">' +
+        '<select class="lv-in" id="tvh-add-v" aria-label="Vídeo"><option value="">Escolha o vídeo…</option>' + progs.filter(function (x) { return !x.live; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === ST.tvAdd.id ? ' selected' : '') + '>' + esc(x.title || '') + (x.dur > 0 ? '' : ' (sem duração)') + '</option>'; }).join('') + '</select></div>' +
+        '<div class="tvx-acts"><button class="btn btn-primary" data-tvh-addsave>Agendar</button><button class="btn btn-ghost" data-tvh-addcancel>Cancelar</button></div></div>';
+    }
+    var segs = TV.plan(c, di.ds + 3600).filter(function (sg) { return sg.id && (sg.end - sg.start) >= 60 && (off > 0 || sg.end > di.t0); });
+    if (!segs.length) h += '<p class="muted">Nada programado. Adicione vídeos com duração em “Meus vídeos” ou toque em “+ Agendar programa”.</p>';
+    var allN = segs.length, LIM = 10;
+    if (!ST.tvAll && allN > LIM) segs = segs.slice(0, LIM);
+    h += '<ol class="tvh-list">' + segs.map(function (sg) {
+      var pr = TV.byId(c, sg.id); if (!pr) return '';
+      var hm = TV.hhmm(sg.start), key = sg.id + '|' + sg.start, isNow = off === 0 && sg.start <= di.t0 && sg.end > di.t0;
+      var bd = sg.kind === 'grade' ? '<span class="tvh-b fixo">Horário fixo</span>' : sg.kind === 'live' ? '<span class="tvh-b live">Ao vivo</span>' : sg.kind === 'novo' ? '<span class="tvh-b novo">Entrou agora</span>' : '<span class="tvh-b auto">Automático</span>';
+      var open = ST.tvRow === key;
+      var row = '<li class="' + (isNow ? 'now ' : '') + (sg.kind === 'grade' ? 'fx ' : '') + (open ? 'open' : '') + '" data-tvh-id="' + esc(sg.id) + '" data-tvh-h="' + hm + '" data-tvh-k="' + (sg.kind || '') + '">' +
+        '<button class="tvh-row" data-tvh-open="' + esc(key) + '" aria-expanded="' + open + '"><b>' + hm + '</b><span class="tvh-t">' + esc(pr.title || '') + (isNow ? ' <em>no ar</em>' : '') + '</span>' + bd + '<i class="tvh-ch">›</i></button>';
+      if (open && sg.kind !== 'live' && sg.kind !== 'novo') {
+        row += '<div class="tvh-ed"><label>Novo horário <input type="time" class="tvx-in" value="' + hm + '"></label><div class="tvx-acts">' +
+          '<button class="btn btn-primary" data-tvh-fix>Fixar neste horário</button>' +
+          (sg.kind === 'grade' ? '<button class="btn btn-ghost" data-tvh-unfix>Tirar horário fixo</button>' : '<button class="btn btn-ghost" data-tvh-skip>Não passar ' + (di.wd === 0 || di.wd === 6 ? 'aos ' : 'às ') + DIAS_L[di.wd].toLowerCase() + (di.wd === 0 || di.wd === 6 ? 's' : 's') + '</button>') +
+          '</div><p class="hint" style="margin:8px 0 0">' + (sg.kind === 'grade' ? 'Este programa está fixo neste horário ' + toda + '. “Tirar horário fixo” devolve ele para a repetição automática.' : 'Ao fixar, este programa passa neste horário ' + toda + '.') + '</p></div>';
+      } else if (open) row += '<div class="tvh-ed"><p class="hint" style="margin:0">Este programa entrou na frente agora. Para tirar, ponha outro vídeo no ar ou encerre o ao vivo.</p></div>';
+      return row + '</li>';
+    }).join('') + '</ol>' + (allN > LIM ? '<button class="btn btn-ghost" data-tvh-all style="width:100%;margin-top:8px;min-height:40px">' + (ST.tvAll ? 'Mostrar menos' : 'Ver o dia todo (' + allN + ' programas)') + '</button>' : '');
+    var skipped = (((c.tv || {}).skip || {})[di.wd] || []).map(function (id) { return TV.byId(c, id); }).filter(Boolean);
+    if (skipped.length) h += '<div class="tvh-skip"><p>Fora da programação ' + (di.wd === 0 || di.wd === 6 ? 'dos ' : 'das ') + DIAS_L[di.wd].toLowerCase() + 's:</p>' + skipped.map(function (x) { return '<span>' + esc(x.title || '') + ' <button data-tvh-unskip="' + esc(x.id) + '">Voltar</button></span>'; }).join('') + '</div>';
+    h += '</div>';
+    // 3) Meus vídeos
+    h += '<div class="tvh-vids">' + renderList('programs').replace('<div class="work-head"><h1>', '<div class="work-head" style="margin-top:8px"><h1 style="font-size:22px">') + '</div>';
+    return h;
+  }
+  function tvhSaveDay(wd, rows, msg) {
+    return api({ action: 'grade_save', day: String(wd), rows: JSON.stringify(rows) }).then(function () { ST.tvRow = null; ST.tvAdd = null; toast(msg); render(); }).catch(function (er) { toast(er.message, true); });
+  }
+  function tvhRows(wd) { return (((ST.content.gradeWeek || {})[wd]) || []).map(function (r) { return { id: r.id, h: r.h, p: r.p, t: r.t, prog: r.prog || '' }; }); }
+  work.addEventListener('click', function (e) {
+    if (ST.tab !== 'aovivo') return;
+    var t = e.target.closest && e.target.closest('[data-tvh-day],[data-tvh-open],[data-tvh-fix],[data-tvh-unfix],[data-tvh-skip],[data-tvh-unskip],[data-tvh-addopen],[data-tvh-addsave],[data-tvh-addcancel],[data-tvh-sched],[data-tvh-all]');
+    if (!t) return;
+    var di = tvDayInfo(ST.tvDay), wd = di.wd, toda = (wd === 0 || wd === 6 ? 'todo ' : 'toda ') + DIAS_L[wd].toLowerCase();
+    if (t.hasAttribute('data-tvh-all')) { ST.tvAll = !ST.tvAll; render(); return; }
+    if (t.hasAttribute('data-tvh-day')) { ST.tvDay = +t.getAttribute('data-tvh-day'); ST.tvRow = null; render(); return; }
+    if (t.hasAttribute('data-tvh-open')) { var k = t.getAttribute('data-tvh-open'); ST.tvRow = ST.tvRow === k ? null : k; render(); return; }
+    if (t.hasAttribute('data-tvh-addopen')) { ST.tvAdd = { id: '', h: '' }; render(); return; }
+    if (t.hasAttribute('data-tvh-sched')) { ST.tvAdd = { id: t.getAttribute('data-tvh-sched'), h: '' }; render(); var a0 = work.querySelector('.tvh-add'); if (a0) a0.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (t.hasAttribute('data-tvh-addcancel')) { ST.tvAdd = null; render(); return; }
+    if (t.hasAttribute('data-tvh-addsave')) {
+      var nh = (work.querySelector('#tvh-add-h') || {}).value || '', vid = (work.querySelector('#tvh-add-v') || {}).value || '';
+      if (!/^\d{2}:\d{2}$/.test(nh)) { toast('Escolha o horário.', true); return; }
+      var pv = (ST.content.programs || []).filter(function (x) { return x.id === vid; })[0]; if (!pv) { toast('Escolha o vídeo.', true); return; }
+      if (!(pv.dur > 0)) { toast('Este vídeo está sem duração. Edite o vídeo e informe a duração antes de agendar.', true); return; }
+      var rs = tvhRows(wd); rs.push({ h: nh, p: pv.title || 'Programa', t: pv.cat || '', prog: pv.id });
+      return tvhSaveDay(wd, rs, '“' + (pv.title || 'Programa') + '” agendado às ' + nh + ', ' + toda + '.');
+    }
+    if (t.hasAttribute('data-tvh-unskip')) { return api({ action: 'tv_skip', day: String(wd), id: t.getAttribute('data-tvh-unskip'), on: '0' }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); }
+    var li = t.closest('[data-tvh-id]'); if (!li) return;
+    var pid = li.getAttribute('data-tvh-id'), oldH = li.getAttribute('data-tvh-h'), kind = li.getAttribute('data-tvh-k');
+    var prg = (ST.content.programs || []).filter(function (x) { return x.id === pid; })[0] || {};
+    if (t.hasAttribute('data-tvh-skip')) { return api({ action: 'tv_skip', day: String(wd), id: pid, on: '1' }).then(function (j) { ST.tvRow = null; toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); }
+    var rows = tvhRows(wd), ix = -1;
+    if (kind === 'grade') rows.forEach(function (r, i) { if (ix < 0 && r.prog === pid && r.h === oldH) ix = i; });
+    if (t.hasAttribute('data-tvh-unfix')) { if (ix > -1) rows.splice(ix, 1); return tvhSaveDay(wd, rows, 'Horário fixo tirado. “' + (prg.title || 'Programa') + '” volta para a repetição automática.'); }
+    if (t.hasAttribute('data-tvh-fix')) {
+      var h2 = (li.querySelector('.tvx-in') || {}).value || ''; if (!/^\d{2}:\d{2}$/.test(h2)) { toast('Escolha um horário.', true); return; }
+      if (ix > -1) rows[ix].h = h2; else rows.push({ h: h2, p: prg.title || 'Programa', t: prg.cat || '', prog: pid });
+      return tvhSaveDay(wd, rows, '“' + (prg.title || 'Programa') + '” fixo às ' + h2 + ', ' + toda + '.');
+    }
   });
   function colAt(el) { var w = el.closest('[data-col]'); return w ? w.getAttribute('data-col') : ST.tab; }
 
