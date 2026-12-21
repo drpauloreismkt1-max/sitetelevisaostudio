@@ -739,7 +739,7 @@ main,.work{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:ma
 .btn.g-dirty{animation:gpulse 1.4s ease-in-out infinite}
 @keyframes gpulse{50%{box-shadow:0 0 0 6px rgba(255,122,0,.25)}}
 .g-ed input,.g-ed select,.lv-in{width:100%;min-width:0;font:600 14.5px var(--body);color:var(--text);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:9px 10px}
-.g-ed .prog{grid-column:2 / 4}
+.g-ed{grid-template-columns:104px minmax(0,1fr) 44px !important}.g-ed .prog{grid-column:2 / 3 !important;grid-row:1}.g-ed .rm{grid-column:3 !important;grid-row:1 !important}.g-ed .p{grid-column:2 / 3}.g-ed .cat{grid-column:2 / 3 !important}
 .g-ed .h{padding:9px 6px;font-variant-numeric:tabular-nums}
 @media (max-width:640px){.g-ed{grid-template-columns:104px minmax(0,1fr) 44px}.g-ed .cat{grid-column:2 / 3}.g-ed .rm{grid-row:1;grid-column:3}.g-ed .prog{grid-column:2 / 4}}
 .g-ed .rm{width:40px;height:40px;border-radius:10px;border:1px solid var(--line-2);background:none;color:var(--muted);display:grid;place-items:center}
@@ -2077,6 +2077,18 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
         if (a === 'draft_reject') { c.drafts.splice(di, 1); c.draftsTeamRejected = (c.draftsTeamRejected || 0) + 1; save(); return out({ msg: 'Rascunho recusado' + (get('why') ? ': ' + text(get('why'), 120) : '.') }); }
         if (a === 'draft_done') { if (String(get('img') || '').indexOf('data:image/') === 0 && c.news[0] && !c.news[0].file) { c.news[0].file = get('img'); c.news[0].fileKind = 'image'; } c.drafts.splice(di, 1); save(); refresh(); return out({ msg: 'Publicado na aba Notícias.' }); }
       }
+      if (a === 'shorts_hide') {
+        c.settings = c.settings || {};
+        var shid = String(get('id') || ''); if (!/^[A-Za-z0-9_-]{11}$/.test(shid)) fail('Vídeo inválido.');
+        var hl0 = (c.settings.shortsHidden || []).filter(function (x) { return x !== shid; });
+        if (get('hide') === '1') hl0.push(shid);
+        c.settings.shortsHidden = hl0; save(); refresh();
+        return out({ msg: get('hide') === '1' ? 'Vídeo ocultado do site.' : 'Vídeo de volta no site.' });
+      }
+      if (a === 'shorts_onoff') {
+        c.settings = c.settings || {}; c.settings.shortsOn = get('on') === '1'; save(); refresh();
+        return out({ msg: c.settings.shortsOn ? 'Os vídeos do canal voltaram a aparecer no site.' : 'Os vídeos do canal foram tirados do site.' });
+      }
       if (a === 'tv_now' || a === 'tv_end') {
         var tp = (c.programs || []).filter(function (p) { return p.id === get('id'); })[0];
         if (!tp) fail('Programa não encontrado.');
@@ -2489,6 +2501,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
 
   /* ---------- Miniaturas e cartões ---------- */
   function thumbSrc(it) {
+    if (it.ytThumb && /^https:\/\/i\.ytimg\.com\/vi\/[A-Za-z0-9_-]{11}\/[a-z]+\.jpg$/.test(it.ytThumb)) return it.ytThumb;
     if (it.cover) return file(it.cover);
     var k = kindOf(it);
     if (k === 'photo') return file(it.file);
@@ -2593,6 +2606,24 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     if (f) { videoFilter = f.getAttribute('data-filter'); render(); }
   });
   var currentLists = {};
+
+  /* ---------- Shorts do canal no YouTube (aba Programas) ---------- */
+  var SHORTS = [], shortsLoaded = false;
+  function shortsList() {
+    var hid = (S.shortsHidden || []);
+    if (S.shortsOn === false) return [];
+    return SHORTS.filter(function (x) { return hid.indexOf(x.id) < 0; }).map(function (x) {
+      return { id: 'yt_' + x.id, source: 'youtube', url: 'https://www.youtube.com/shorts/' + x.id, ytThumb: x.thumb, orientation: 'v', title: x.title || '', description: '' };
+    });
+  }
+  function loadShorts() {
+    if (location.protocol === 'file:') { shortsLoaded = true; return; }
+    fetch('shorts.php', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      SHORTS = j && Array.isArray(j.shorts) ? j.shorts.filter(function (x) { return x && /^[A-Za-z0-9_-]{11}$/.test(x.id); }) : [];
+      shortsLoaded = true; window.TVS_SHORTS = SHORTS;
+      var r = route(); if ((r === 'programas' || r === 'inicio') && !document.getElementById('site').hidden) render();
+    }).catch(function () { shortsLoaded = true; });
+  }
 
   /* ---------- Stories ---------- */
   var seen = store('tvs_seen') || {};
@@ -3125,12 +3156,13 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     inicio: function () {
       var studioPhoto = (C.studios.filter(function (s) { return kindOf(s) === 'photo'; })[0] || {}).file;
       var hl = highlightItems();
-      currentLists = { videos: C.videos, programs: C.programs, commercials: tvList(), hl: hl };
+      var sh = shortsList();
+      currentLists = { videos: C.videos, shorts: sh, commercials: tvList(), hl: hl };
       return storiesRow() + plantaoBar() + tvHTML() +
         '<section class="hero"><h1><small>Televisão</small>' + esc((S.siteName || 'Televisão Studio').replace(/^Televis[aã]o\s+/i, '')) + '</h1><div><p>' + esc(S.tagline || '') + '</p></div></section>' +
         '<div class="section">' + heroCTA() + '</div>' +
         '<section class="section"><div class="shortcuts">' +
-          shortcut('#programas', I.tv, 'Programas', 'Assista aos programas do nosso canal no YouTube.', C.programs.length ? plural(C.programs.length, 'programa', 'programas') : '', 'feature') +
+          shortcut('#programas', I.tv, 'Programas', 'Os vídeos curtos do nosso canal no YouTube.', shortsList().length ? plural(shortsList().length, 'vídeo', 'vídeos') : '', 'feature') +
           shortcut('#videos', I.film, 'Vídeos', 'Gravações de clientes e o dia a dia do studio.', C.videos.length ? String(C.videos.length) : '') +
           shortcut('#studios', I.camera, 'Studios', 'Conheça nossos espaços de gravação.', '', '', studioPhoto ? file(studioPhoto) : '') +
           shortcut('#redes', I.share, 'Redes sociais', 'Siga a Televisão Studio.', '') +
@@ -3139,7 +3171,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
         '</div></section>' +
         homeNews() +
         (hl.length ? '<section class="section"><div class="section-head"><h2>Destaques</h2><a href="#videos">Ver todos os vídeos</a></div><div class="hl-grid">' + hl.map(hlTile).join('') + '</div></section>' : '') +
-        (C.programs.length ? '<section class="section"><div class="section-head"><h2>Programas</h2><a href="#programas">Ver todos</a></div><div class="rail">' + C.programs.slice(0, 8).map(function (p) { return card(p, 'programs', 'h'); }).join('') + '</div></section>' : '') +
+        (sh.length ? '<section class="section"><div class="section-head"><h2>Programas</h2><a href="#programas">Ver todos</a></div><div class="rail">' + sh.slice(0, 10).map(function (p) { return card(p, 'shorts', 'v'); }).join('') + '</div></section>' : '') +
         newsletterBox() + footer();
     },
     noticias: function () {
@@ -3166,11 +3198,12 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
         '<div class="section">' + adSlot('live') + '</div>' + footer();
     },
     programas: function () {
-      currentLists = { programs: C.programs };
+      var sh = shortsList();
+      currentLists = { shorts: sh };
       var ch = safeUrl(S.youtubeChannel);
-      return '<h1 class="page-title">Programas</h1><p class="page-lead">Os programas da Televisão Studio no YouTube. Toque para assistir aqui mesmo.</p>' +
+      return '<h1 class="page-title">Programas</h1><p class="page-lead">Os vídeos curtos do nosso canal no YouTube. Toque para assistir aqui mesmo. Os novos entram sozinhos.</p>' +
         (ch ? '<div class="section"><a class="btn btn-primary" href="' + esc(ch) + '" target="_blank" rel="noopener">' + socIcon('youtube') + 'Inscrever-se no canal</a></div>' : '') +
-        '<div class="section">' + (C.programs.length ? '<div class="grid-h">' + C.programs.map(function (p) { return card(p, 'programs', 'h'); }).join('') + '</div>' : emptyBox('Nenhum programa publicado ainda', 'Em breve, nossos programas estarão aqui.')) + '</div>' + footer();
+        '<div class="section">' + (sh.length ? '<div class="grid">' + sh.map(function (p) { return card(p, 'shorts', 'v'); }).join('') + '</div>' : (shortsLoaded ? emptyBox('Nenhum vídeo ainda', 'Em breve, os vídeos do nosso canal estarão aqui.') : '<div class="empty">Carregando os vídeos do canal…</div>')) + '</div>' + footer();
     },
     videos: function () {
       var list = C.videos.filter(function (v) {
@@ -3298,6 +3331,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     if (!document.getElementById('site').hidden) render();
   };
   render();
+  loadShorts();
 })();
 </script>
 <script>/* =========================================================
@@ -3456,8 +3490,8 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       ]
     },
     programs: {
-      title: 'Programas', one: 'programa', icon: 'tv',
-      lead: 'Os programas daqui passam sozinhos na TV da página Ao vivo, como num canal de TV. O programa novo entra no ar na hora; depois a programação gira com todos, 24 horas por dia. Para fixar um programa num horário, use Ao vivo → Grade.',
+      title: 'Vídeos da TV', one: 'vídeo', icon: 'tv',
+      lead: 'Os vídeos e programas que passam na TV da página Ao vivo. Pode ser um vídeo gravado (arquivo) ou um link do YouTube. O vídeo novo entra no ar na hora. Para marcar dia e hora, use a aba Grade de programação. Nos horários sem nada marcado, a TV repete estes vídeos, na ordem da lista.',
       fields: [
         { type: 'text', name: 'title', label: 'Nome do programa', max: 120, required: true },
         { type: 'select', name: 'cat', label: 'Categoria', opts: [['JORNALISMO', 'Jornalismo'], ['ENTREVISTAS', 'Entrevistas'], ['PODCAST', 'Podcast'], ['ESPORTE', 'Esporte'], ['ENTRETENIMENTO', 'Entretenimento'], ['NOTÍCIAS DA CIDADE', 'Notícias da cidade'], ['VARIEDADES', 'Variedades'], ['SAÚDE', 'Saúde'], ['RELIGIOSO', 'Religioso'], ['INFANTIL', 'Infantil']], def: 'ENTREVISTAS' },
@@ -3466,7 +3500,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
         { type: 'check', name: 'live', label: 'É uma live acontecendo agora (fica no ar até eu apertar “Encerrar ao vivo”)', showIf: notUpload },
         { type: 'media', name: 'file', accept: 'video', label: 'Arquivo do programa', showIf: isUpload },
         { type: 'text', name: 'dur', label: 'Duração do vídeo', max: 10, ph: 'ex.: 45:00 ou 1:02:30', hint: 'Preenchida sozinha quando possível. Formato horas:minutos:segundos.', showIf: function (v) { return !v.live; } },
-        { type: 'check', name: 'inTv', label: 'Passar na TV do Ao vivo', def: '1' },
+        { type: 'check', name: 'inTv', label: 'Repetir na TV nos horários sem nada agendado', def: '1' },
         { type: 'textarea', name: 'description', label: 'Descrição', max: 500 },
         { type: 'cover', name: 'cover', label: 'Capa do programa', hint: 'Sem capa, o site usa a miniatura do YouTube.' }
       ]
@@ -4315,6 +4349,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     return p.n + (mine === base ? '' : ' · personalizado');
   }
   function tabAllowed(t) {
+    if (t[0] === 'shorts') return tabAllowed(['programs']);
     if (t[0] === 'sep') return !ST.viewAs;
     if (t[0] === 'inicio' || t[0] === 'security') return true;
     if (t[0] === 'expediente') return isOwner() && !ST.viewAs;
@@ -5181,18 +5216,19 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   IC.live = '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="m8 2 4 4 4-4"/><circle cx="12" cy="12.5" r="2.2"/>';
   var DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], DIAS_L = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   var CATS = ['JORNALISMO', 'ESPORTE', 'ENTREVISTAS', 'PODCAST', 'ENTRETENIMENTO', 'NOTÍCIAS DA CIDADE', 'VARIEDADES', 'RELIGIOSO', 'INFANTIL'];
-  ST.liveTab = 'grade'; ST.gDay = new Date().getDay(); ST.cmF = 'pendente';
+  ST.liveTab = 'tv'; ST.gDay = new Date().getDay(); ST.cmF = 'pendente';
   function liveData() { try { return window.TVS_STORE.publicContent(); } catch (e) { return ST.content; } }
   function pendCount() { var l = (liveData().comments || []); return l.filter(function (c) { return c.status === 'pendente'; }).length; }
   function gRow(r) {
     var progs = (ST.content.programs || []);
     var cats = CATS.indexOf(r.t) > -1 || !r.t ? CATS : [r.t].concat(CATS);
     return '<div class="g-ed" data-gid="' + esc(r.id || '') + '"><input type="time" class="h" value="' + esc(r.h || '') + '" aria-label="Horário">' +
-      '<input class="p" maxlength="80" value="' + esc(r.p || '') + '" placeholder="Nome do programa" aria-label="Programa">' +
-      '<select class="t cat" aria-label="Categoria">' + cats.map(function (c) { return '<option' + (c === r.t ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+      '<select class="prog" aria-label="Vídeo que vai passar"><option value="">' + (progs.length ? 'Escolha o vídeo da TV…' : 'Cadastre vídeos em “Vídeos da TV”') + '</option>' + progs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === r.prog ? ' selected' : '') + '>' + esc(p.title) + '</option>'; }).join('') + '</select>' +
       '<button class="rm" data-g-rm aria-label="Remover horário">' + ico('trash') + '</button>' +
-      '<select class="prog" aria-label="Ligar a um programa cadastrado"><option value="">Sem link para programa</option>' + progs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === r.prog ? ' selected' : '') + '>Ligar a: ' + esc(p.title) + '</option>'; }).join('') + '</select></div>';
+      '<input class="p" maxlength="80" value="' + esc(r.p || '') + '" placeholder="Nome que aparece na grade" aria-label="Nome na grade">' +
+      '<select class="t cat" aria-label="Categoria">' + cats.map(function (c) { return '<option' + (c === r.t ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div>';
   }
+
   IC.bolt = '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
   function renderPlantao() {
     var c = ST.content, list = (c.news || []).filter(function (n) { return n.plantao; });
@@ -5225,8 +5261,14 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   function renderAoVivo() {
     var L = liveData(), tab = ST.liveTab, pc = pendCount();
     var chip = function (k, l, n) { return '<button class="chip" data-lv-tab="' + k + '" aria-pressed="' + (tab === k) + '">' + l + (n ? ' <b style="margin-left:4px;padding:0 7px;border-radius:99px;background:#ff3d00;color:#fff;font-size:11px">' + n + '</b>' : '') + '</button>'; };
-    var h = '<div class="work-head"><h1>Ao vivo</h1></div><p class="work-lead">Edite o que aparece na página Ao vivo do site: a grade de programação, a enquete e os comentários do público.</p>' +
-      '<div class="chips lv-tabs">' + chip('grade', 'Grade de programação') + chip('enquete', 'Enquete') + chip('coment', 'Comentários', pc) + '</div>';
+    var tvOk = canSee('programs');
+    if (tab === 'tv' && !tvOk) tab = ST.liveTab = 'grade';
+    var h = '<div class="work-head"><h1>Ao vivo</h1></div><p class="work-lead">Aqui funciona a sua TV: os vídeos que passam, a grade de programação com dia e hora, a enquete e os comentários do público.</p>' +
+      '<div class="chips lv-tabs">' + (tvOk ? chip('tv', 'Vídeos da TV') : '') + chip('grade', 'Grade de programação') + chip('enquete', 'Enquete') + chip('coment', 'Comentários', pc) + '</div>';
+    if (tab === 'tv') {
+      h += renderList('programs').replace('<div class="work-head"><h1>', '<div class="work-head" style="margin-top:6px"><h1 style="font-size:22px">');
+      return h;
+    }
     if (tab === 'grade') {
       ST.gDirty = false;
       var gw = L.gradeWeek || {}, day = ST.gDay, rows = (gw[day] || []).slice().sort(function (a, b) { return a.h < b.h ? -1 : 1; });
@@ -5234,7 +5276,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
         '<div class="lv-card"><h3>Grade de ' + DIAS_L[day] + (day === new Date().getDay() ? ' <span class="lv-st on">hoje · no ar no site</span>' : '') + '</h3><div id="g-list">' + (rows.length ? rows.map(gRow).join('') : '<p class="muted">Nenhum programa neste dia. Toque em “Adicionar horário”.</p>') + '</div>' +
         '<div class="lv-acts"><button class="btn btn-ghost" data-g-add>+ Adicionar horário</button><button class="btn btn-primary" data-g-save>Salvar grade de ' + DIAS_L[day] + '</button></div>' +
         '<div class="lv-copy"><span>Copiar esta grade para:</span>' + DIAS.map(function (d, i) { return i === day ? '' : '<label><input type="checkbox" value="' + i + '" data-g-to> ' + d + '</label>'; }).join('') + '<button class="btn btn-ghost" data-g-copy style="min-height:36px">Copiar</button></div></div>' +
-        '<p class="m-src">A grade do site é montada sozinha com os programas da aba Programas. Use esta tela para ajustes: um horário <b>ligado a um programa</b> faz esse programa entrar na TV naquele horário, todo ' + DIAS_L[day].toLowerCase() + '. Horários sem programa ligado aparecem só como texto na grade.</p>';
+        '<p class="m-src">Escolha o horário e o <b>vídeo da TV</b>: ele entra no ar nesse horário, todo ' + DIAS_L[day].toLowerCase() + '. Nos horários sem nada marcado, a TV repete os vídeos da aba “Vídeos da TV”. Para cadastrar um vídeo novo (arquivo gravado ou link do YouTube), use a aba “Vídeos da TV”.</p>';
     } else if (tab === 'enquete') {
       var p = L.poll || {}, v = (L.pollVotes || {})[p.id] || [], tot = v.reduce(function (s, x) { return s + (x || 0); }, 0);
       h += p.q ? '<div class="lv-card"><h3>Enquete atual <span class="lv-st ' + (p.open ? 'on">Aberta para votos' : 'off">Encerrada') + '</span><span class="lv-st n">' + (p.show ? 'Resultado visível ao público' : 'Resultado escondido') + '</span></h3>' +
@@ -5276,6 +5318,15 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var gl = work.querySelector('#g-list');
     if (gl && !work.querySelector('.g-warn')) gl.insertAdjacentHTML('afterend', '<p class="g-warn">Alterações ainda não salvas. Clique em “Salvar alterações” para valer no site.</p>');
   }
+  work.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('#g-list .g-ed')) gDirty(); });
+  work.addEventListener('change', function (e) {
+    var row = e.target.closest && e.target.closest('#g-list .g-ed'); if (!row) return;
+    if (e.target.classList.contains('prog')) {
+      var pv = (ST.content.programs || []).filter(function (x) { return x.id === e.target.value; })[0];
+      if (pv) { row.querySelector('.p').value = pv.title || ''; var cs = row.querySelector('.cat'); if (pv.cat) { if (![].some.call(cs.options, function (o) { return o.value === pv.cat; })) cs.insertAdjacentHTML('afterbegin', '<option>' + esc(pv.cat) + '</option>'); cs.value = pv.cat; } }
+    }
+    gDirty();
+  });
   function collectRows() { return Array.prototype.map.call(work.querySelectorAll('#g-list .g-ed'), function (r) { return { id: r.getAttribute('data-gid'), h: r.querySelector('.h').value, p: r.querySelector('.p').value, t: r.querySelector('.t').value, prog: r.querySelector('.prog').value }; }); }
   work.addEventListener('click', function (e) {
     var t;
@@ -5949,7 +6000,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   });
   var TABS = [
     ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Métricas', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'Ao vivo', 'live'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
-    ['programs', 'Programas', 'tv'], ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
+    ['shorts', 'Programas (Shorts)', 'tv'], ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
 
@@ -6017,7 +6068,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var html = '<div class="work-head"><h1>' + cfg.title + '</h1><button class="btn btn-primary" data-new="' + col + '">' + ico('plus').replace('<svg', '<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"') + 'Adicionar ' + cfg.one + '</button></div><p class="work-lead">' + cfg.lead + '</p>';
     if (!list.length) return html + '<div class="empty"><strong>Nada publicado em ' + cfg.title.toLowerCase() + '</strong>Toque em “Adicionar ' + cfg.one + '” para publicar o primeiro.</div>';
     if (col === 'programs') html += tvBox(list);
-    return html + '<div class="items">' + list.map(function (it, i) {
+    return html + '<div class="items" data-col="' + col + '">' + list.map(function (it, i) {
       var name = col === 'socials' ? (it.label || label(NETS, it.network)) : col === 'stories' ? (it.caption || 'Story de ' + fmtDate(it.created)) : (it.title || 'Sem título');
       return '<div class="item">' + mini(it, col) + '<div class="meta"><strong>' + esc(name) + '</strong><span>' + metaLine(it, col) + '</span></div><div class="acts">' +
         '<button class="icon-btn" data-move="-1" data-id="' + esc(it.id) + '" aria-label="Subir"' + (i === 0 ? ' disabled' : '') + '>' + ico('up') + '</button>' +
@@ -6029,7 +6080,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   }
   function tvBox() {
     var c = ST.content, TV = window.TVS_TV, st = TV.now(c), t = Math.floor(Date.now() / 1000), rows = [];
-    if (!st.seg || !st.prog) return '<div class="tvbox"><h3>Na TV agora</h3><p class="muted">Nenhum programa com duração na TV ainda. Adicione um programa, informe a duração e marque “Passar na TV do Ao vivo”.</p></div>';
+    if (!st.seg || !st.prog) return '<div class="tvbox"><h3>Na TV agora</h3><p class="muted">Nenhum vídeo com duração na TV ainda. Toque em “Adicionar vídeo”, informe a duração e deixe marcado “Repetir na TV”.</p></div>';
     for (var k = st.idx + 1; k < st.segs.length && rows.length < 5; k++) { var sg = st.segs[k], pr = sg.id && TV.byId(c, sg.id); if (pr) rows.push('<li><b>' + TV.hhmm(sg.start) + '</b><span>' + esc(pr.title || '') + '</span>' + (sg.kind === 'grade' ? '<em>fixo na grade</em>' : '') + '</li>'); }
     var p = st.prog, isLive = p.live && p.liveOn;
     return '<div class="tvbox"><h3>Na TV agora ' + (isLive ? '<span class="tag tv-live">AO VIVO</span>' : '') + '</h3>' +
@@ -6111,7 +6162,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       tile('assistente', 'IA', 'Assistente IA', 'Resumo do dia, perguntas, comercial, produção e Você no Studio.') +
       (isOwner() && !ST.viewAs ? tile('team', (ST.team || []).length, 'Equipe', 'Pessoas que ajudam a gerenciar o portal e o que cada uma acessa.') : '') +
       tile('highlights', hlState().mode === 'manual' ? 'Escolhidos' : 'Automático', 'Destaques', 'Os 4 vídeos da Home.') +
-      tile('programs', c.programs.length, 'Programas', 'Links do canal no YouTube.') +
+      tile('programs', c.programs.length, 'Vídeos da TV', 'O que passa na TV do Ao vivo.') +
       tile('studios', c.studios.length, 'Studios', 'Fotos e vídeos dos espaços.') +
       tile('messages', unread ? unread + ' nova' + (unread > 1 ? 's' : '') : ST.messages.length, 'Mensagens', 'Contatos recebidos pelo site.') +
       tile('socials', (c.socials || []).length, 'Redes sociais', 'Links do YouTube, Instagram, TikTok e outras redes.') +
@@ -6292,8 +6343,9 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var t = ST.tab;
     if (ST.account.mustChange) { work.innerHTML = renderFirstAccess(); bindTab(); return; }
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
+    if (t === 'programs') { t = ST.tab = 'aovivo'; ST.liveTab = 'tv'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'aovivo' ? renderAoVivo() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'aovivo' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }
@@ -6370,15 +6422,54 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     }
     var g = e.target.closest('[data-tab-go]'); if (g) { ST.tab = g.getAttribute('data-tab-go'); render(); window.scrollTo(0, 0); return; }
     var n = e.target.closest('[data-new]'); if (n) return openForm(n.getAttribute('data-new'), null);
-    var ed = e.target.closest('[data-edit]'); if (ed) { var it = (ST.content[ST.tab] || []).find(function (x) { return x.id === ed.getAttribute('data-edit'); }); return openForm(ST.tab, it); }
+    var ed = e.target.closest('[data-edit]'); if (ed) { var ecol = colAt(ed); var it = (ST.content[ecol] || []).find(function (x) { return x.id === ed.getAttribute('data-edit'); }); return openForm(ecol, it); }
     var tvb = e.target.closest('[data-tv-now], [data-tv-end]');
     if (tvb) { var isEnd = tvb.hasAttribute('data-tv-end'); return api({ action: isEnd ? 'tv_end' : 'tv_now', id: tvb.getAttribute(isEnd ? 'data-tv-end' : 'data-tv-now') }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); }
-    var mv = e.target.closest('[data-move]'); if (mv) return api({ action: 'move', col: ST.tab, id: mv.getAttribute('data-id'), dir: mv.getAttribute('data-move') }).then(render).catch(function (er) { toast(er.message, true); });
+    var mv = e.target.closest('[data-move]'); if (mv) return api({ action: 'move', col: colAt(mv), id: mv.getAttribute('data-id'), dir: mv.getAttribute('data-move') }).then(render).catch(function (er) { toast(er.message, true); });
     var del = e.target.closest('[data-del]');
-    if (del) { if (!armed(del)) return; return api({ action: 'delete', col: ST.tab, id: del.getAttribute('data-del') }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); }
+    if (del) { if (!armed(del)) return; return api({ action: 'delete', col: colAt(del), id: del.getAttribute('data-del') }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); }
     var mr = e.target.closest('[data-msgread]'); if (mr) return api({ action: 'msg_read', id: mr.getAttribute('data-msgread') }).then(render);
     var md = e.target.closest('[data-msgdel]'); if (md) { if (!armed(md)) return; return api({ action: 'msg_delete', id: md.getAttribute('data-msgdel') }).then(render); }
   });
+
+  /* ---------- Programas = Shorts do canal no YouTube ---------- */
+  ST.shorts = null; ST.shortsErr = '';
+  function loadShortsPanel(force) {
+    ST.shortsErr = '';
+    fetch('shorts.php' + (force ? '?atualizar=1' : ''), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (j) {
+      ST.shorts = j && Array.isArray(j.shorts) ? j.shorts : [];
+      if (j && j.ok === false) ST.shortsErr = 'O YouTube não respondeu agora. Tente “Buscar novos” em alguns minutos.';
+      if (ST.tab === 'shorts') render();
+    }).catch(function () { ST.shorts = []; ST.shortsErr = 'Não foi possível buscar os vídeos do canal agora.'; if (ST.tab === 'shorts') render(); });
+  }
+  function renderShorts() {
+    var S0 = (ST.content && ST.content.settings) || {}, hid = S0.shortsHidden || [], on = S0.shortsOn !== false;
+    if (ST.shorts === null) loadShortsPanel(false);
+    var h = '<div class="work-head"><h1>Programas</h1><button class="btn btn-ghost" data-sh-refresh>' + ico('up') + 'Buscar novos</button></div>' +
+      '<p class="work-lead">Os Shorts do canal <b>Dr Paulo Reis TV</b> entram sozinhos na aba Programas do site, sem você fazer nada. O portal confere o canal a cada 15 minutos. Aqui você só escolhe se algum vídeo não deve aparecer.</p>' +
+      '<label class="lv-sw" style="margin-bottom:14px"><input type="checkbox" data-sh-on' + (on ? ' checked' : '') + '><span>Mostrar os Shorts do canal no site<small>Desligue para tirar todos da aba Programas.</small></span></label>';
+    if (ST.shortsErr) h += '<p class="g-warn">' + esc(ST.shortsErr) + '</p>';
+    if (ST.shorts === null) return h + '<div class="empty">Buscando os vídeos do canal…</div>';
+    if (!ST.shorts.length) return h + '<div class="empty"><strong>Nenhum Short encontrado</strong>Quando você postar um Short no canal, ele aparece aqui sozinho.</div>';
+    return h + '<div class="items">' + ST.shorts.map(function (x) {
+      var off = hid.indexOf(x.id) > -1;
+      return '<div class="item"><div class="mini v"><img src="https://i.ytimg.com/vi/' + esc(x.id) + '/mqdefault.jpg" alt=""></div><div class="meta"><strong>' + esc(x.title || 'Sem título') + '</strong><span>' +
+        (off ? '<span class="tag off">Oculto no site</span>' : '<span class="tag">No site</span>') + esc(x.published ? fmtDate(Math.round(x.published / 1000)) : '') + '</span></div><div class="acts">' +
+        '<a class="btn btn-ghost" href="https://www.youtube.com/shorts/' + esc(x.id) + '" target="_blank" rel="noopener" style="min-height:38px">Ver</a>' +
+        '<button class="btn ' + (off ? 'btn-primary' : 'btn-ghost') + '" data-sh-hide="' + esc(x.id) + '" data-v="' + (off ? '0' : '1') + '" style="min-height:38px">' + (off ? 'Mostrar' : 'Ocultar') + '</button></div></div>';
+    }).join('') + '</div>';
+  }
+  work.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-sh-hide], [data-sh-refresh]'); if (!t) return;
+    if (t.hasAttribute('data-sh-refresh')) { ST.shorts = null; render(); loadShortsPanel(true); return; }
+    api({ action: 'shorts_hide', id: t.getAttribute('data-sh-hide'), hide: t.getAttribute('data-v') }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); });
+  });
+  work.addEventListener('change', function (e) {
+    if (!e.target.hasAttribute || !e.target.hasAttribute('data-sh-on')) return;
+    api({ action: 'shorts_onoff', on: e.target.checked ? '1' : '0' }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); });
+  });
+
+  function colAt(el) { var w = el.closest('[data-col]'); return w ? w.getAttribute('data-col') : ST.tab; }
 
   /* ---------- Formulário de item ---------- */
   var FORM = { col: '', item: null };
