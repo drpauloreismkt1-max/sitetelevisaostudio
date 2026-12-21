@@ -2863,7 +2863,8 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
     var d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
-    if (!d || d.event !== 'infoDelivery' || !d.info || d.info.playerState !== 1) return;
+    var playing = d && ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && d.info && d.info.playerState === 1 || d.event === 'onStateChange' && d.info === 1);
+    if (!playing) return;
     Array.prototype.forEach.call(document.querySelectorAll('.pv-frame iframe'), function (f) { if (f.contentWindow === e.source) f.classList.add('on'); });
   });
   function pvBind() {
