@@ -46,6 +46,7 @@ $paras = '';
 foreach (preg_split('/\n+/', (string)($n['body'] ?? '')) as $p) {
   $p = trim($p); if ($p === '') continue;
   $cls = str_starts_with($p, 'Fontes:') || str_starts_with($p, 'Fonte:') ? ' class="src"' : (str_starts_with($p, 'Imagem:') || str_starts_with($p, 'Texto produzido') ? ' class="note"' : '');
+  if (preg_match('~^Fonte: (.+?) — (.+) — (https://(www\.)?drpauloreismetabolica\.com\.br/\S+)$~u', $p, $fm)) { $paras .= '<p class="src">Fonte: ' . h($fm[1]) . ' — <a href="' . h($fm[3]) . '" rel="noopener" target="_blank">' . h($fm[2]) . '</a></p>'; continue; }
   $paras .= '<p' . $cls . '>' . tvs_linkify($p) . '</p>';
 }
 $by = [];

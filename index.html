@@ -3150,7 +3150,13 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     var n = newsById(i); if (!n) return;
     if (n.sponsored) adCount(n.id, 'materia', 'v');
     var nUrl = newsUrl(n), share = 'https://wa.me/?text=' + encodeURIComponent(n.title + ' — Televisão Studio ' + nUrl);
-    var paras = String(n.body || '').split(/\n+/).filter(Boolean).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    var lnk = function (u, t) { var own = /^https:\/\/(www\.)?drpauloreismetabolica\.com\.br\//.test(u); return '<a href="' + esc(u) + '" target="_blank" rel="' + (own ? 'noopener' : 'nofollow noopener') + '" style="color:#ffb300;text-decoration:underline">' + esc(t || u) + '</a>'; };
+    var paras = String(n.body || '').split(/\n+/).filter(Boolean).map(function (p) {
+      var m = /^Fonte: (.+?) — (.+) — (https:\/\/\S+)$/.exec(p); // fonte com título: o título vira o link
+      if (m) return '<p>Fonte: ' + esc(m[1]) + ' — ' + lnk(m[3], m[2]) + '</p>';
+      var out = '', last = 0; p.replace(/https?:\/\/[^\s<)\]]+/g, function (u, i) { var c = u.replace(/[.,;:]+$/, ''); out += esc(p.slice(last, i)) + lnk(c); last = i + c.length; return u; });
+      return '<p>' + out + esc(p.slice(last)) + '</p>';
+    }).join('');
     player.innerHTML = '<button class="modal-close" data-close aria-label="Fechar">' + I.close + '</button><article class="art"><div class="art-in">' +
       (n.file && n.fileKind === 'image' ? '<img class="art-img" src="' + esc(file(n.file)) + '" alt="">' : '') +
       '<p class="art-ed">' + (n.sponsored ? '<span class="spons-tag">Publicidade</span> ' : '') + esc(edName(n.ed)) + ' · ' + new Date(n.created * 1000).toLocaleDateString('pt-BR') + ' às ' + hhmm(n.created) + '</p>' +
