@@ -354,6 +354,7 @@ switch ($a) {
   case 'pr_pauta_status':
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    if ($a === 'pr_state' && rd('prdep') === null) locked(function () { if (rd('prdep') !== null) return; $P = prdep(); $P['cfg']['start'] = (new DateTime('today', new DateTimeZone('America/Sao_Paulo')))->getTimestamp(); wr('prdep', $P); }); // grava o início do departamento uma única vez
     if ($a === 'pr_state') { $P = prdep(); out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => prCan($P), 'hoje' => prToday($P), 'pautas' => array_values(array_filter($P['pautas'], fn($x) => ($x['st'] ?? '') === 'fila')), 'feitos' => array_slice($P['done'], -400), 'recentes' => array_slice($P['pub'], 0, 30)]); }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
     if ($a === 'pr_note') { $m = mb_substr(trim(strip_tags((string)($in['msg'] ?? ''))), 0, 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $P = prdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(9, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P); }); out(['ok' => true]); }
