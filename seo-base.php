@@ -49,21 +49,30 @@ const TVS_EDS = ['cidade' => 'Cidade', 'politica' => 'Política', 'economia' => 
 function tvs_ed(?string $k): string { return TVS_EDS[$k ?? ''] ?? 'Notícias'; }
 
 /* imagem da notícia: foto enviada; senão a imagem da arte do story; senão a marca */
+/** a foto de dentro de uma arte (embutida ou já guardada como arquivo em uploads/m/) */
+function tvs_raster_of(string $f): ?array {
+  if (preg_match('#^data:image/(jpeg|png|webp);base64,(.+)$#s', $f, $m)) return [$m[1], $m[2]];
+  $svg = '';
+  if (str_starts_with($f, 'data:image/svg+xml;base64,')) $svg = base64_decode(substr($f, 26)) ?: '';
+  elseif (preg_match('#^uploads/m/[a-f0-9]{32}\.(svg|jpg|png|webp)$#', $f, $m)) {
+    $path = __DIR__ . '/' . $f; if (!is_file($path)) return null;
+    if ($m[1] !== 'svg') return [$m[1] === 'jpg' ? 'jpeg' : $m[1], base64_encode((string)file_get_contents($path))];
+    $svg = (string)file_get_contents($path);
+  }
+  if ($svg !== '' && preg_match('#data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)#', $svg, $m)) return [$m[1], $m[2]];
+  return null;
+}
 function tvs_story_raster(string $newsId): ?array {
   foreach (tvs_pub()['stories'] ?? [] as $s) {
     if (($s['newsId'] ?? '') !== $newsId) continue;
-    $f = (string)($s['file'] ?? '');
-    if (preg_match('#^data:image/(jpeg|png|webp);base64,(.+)$#s', $f, $m)) return [$m[1], $m[2]];
-    if (str_starts_with($f, 'data:image/svg+xml;base64,')) {
-      $svg = base64_decode(substr($f, 26)) ?: '';
-      if (preg_match('#data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)#', $svg, $m)) return [$m[1], $m[2]];
-    }
+    $r = tvs_raster_of((string)($s['file'] ?? '')); if ($r) return $r;
   }
+  foreach (tvs_pub()['news'] ?? [] as $n) if ((string)($n['id'] ?? '') === $newsId) return tvs_raster_of((string)($n['file'] ?? ''));
   return null;
 }
 function tvs_news_img(array $n): string {
   $f = (string)($n['file'] ?? '');
-  if (($n['fileKind'] ?? '') === 'image' && str_starts_with($f, 'uploads/')) return tvs_site() . '/' . $f;
+  if (($n['fileKind'] ?? '') === 'image' && str_starts_with($f, 'uploads/') && !str_ends_with($f, '.svg')) return tvs_site() . '/' . $f;
   if (tvs_story_raster((string)$n['id'])) return tvs_site() . '/imagem.php?n=' . rawurlencode((string)$n['id']);
   return tvs_site() . '/compartilhar.jpg';
 }

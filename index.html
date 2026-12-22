@@ -1739,14 +1739,69 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     }
     return m;
   }
+  /* ---------- Salvar só o que mudou ----------
+     Compara com a última versão salva e manda só as partes alteradas (ex.: só a lista de notícias).
+     Imagens embutidas viram arquivos no servidor; ele devolve os endereços e trocamos aqui também. */
+  var PART_OK = /^[A-Za-z0-9_]{1,40}$/;
+  function diffParts(cur, base, deep) {
+    var J = JSON.stringify, parts = {}, ok = true;
+    Object.keys(Object.assign({}, cur, base)).forEach(function (k) {
+      if (!PART_OK.test(k)) { ok = false; return; }
+      var a = cur[k], b = base[k];
+      if (deep && k === 'content' && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+        Object.keys(Object.assign({}, a, b)).forEach(function (ck) {
+          if (!PART_OK.test(ck)) { ok = false; return; }
+          if (J(a[ck]) !== J(b[ck])) parts['content.' + ck] = a[ck] === undefined ? null : a[ck];
+        });
+        return;
+      }
+      if (J(a) !== J(b)) parts[k] = a === undefined ? null : a;
+    });
+    return ok ? parts : null;
+  }
+  function mediaFix(o, map) {
+    var n = 0;
+    (function walk(x) {
+      if (!x || typeof x !== 'object') return;
+      Object.keys(x).forEach(function (k) {
+        var v = x[k];
+        if (typeof v === 'string') { if (v.length >= 3000 && v.indexOf('data:image/') === 0) { var p = map[v.length + ':' + v.slice(-48)]; if (p) { x[k] = p; n++; } } }
+        else if (v && typeof v === 'object') walk(v);
+      });
+    })(o);
+    return n;
+  }
+  function mediaFixStr(str, map) { var o = JSON.parse(str); return mediaFix(o, map) ? JSON.stringify(o) : str; }
+  function pruneOld() { // mesma regra do servidor: rascunhos com mais de 15 dias vão para o arquivo de lá
+    var c = DB.content || {}, lim = Math.floor(Date.now() / 1000) - 15 * 86400;
+    [['drafts', 'created'], ['draftsRejected', 'created'], ['draftsPublished', 'at']].forEach(function (p) {
+      if (Array.isArray(c[p[0]])) c[p[0]] = c[p[0]].filter(function (d) { var t = d && (d[p[1]] || d.created || d.at) || 0; return !(t > 0 && t < lim); });
+    });
+  }
+  function srvPayload() {
+    pruneOld();
+    var sent = ser(DB), pubS = ser(pubSnap()), parts = null, pparts = null;
+    try {
+      if (SRV.base) parts = diffParts(JSON.parse(sent), JSON.parse(SRV.base), true);
+      pparts = SRV.pubBase ? diffParts(JSON.parse(pubS), JSON.parse(SRV.pubBase), false) : JSON.parse(pubS);
+    } catch (e) { parts = null; }
+    if (parts && pparts) return { sent: sent, pubS: pubS, a: 'save_parts', empty: !Object.keys(parts).length && !Object.keys(pparts).length, data: { parts: JSON.stringify(parts), pparts: JSON.stringify(pparts), rev: SRV.rev } };
+    return { sent: sent, pubS: pubS, a: 'save', data: { state: sent, 'public': pubS, rev: SRV.rev } };
+  }
   function srvFlush() {
     SRV.timer = 0;
     if (SRV.busy) { SRV.again = true; return; }
+    var P = srvPayload(), sent = P.sent;
+    if (P.empty) { srvNote('Salvo no site ✓', 'ok'); return; }
     SRV.busy = true;
-    var sent = ser(DB);
-    srvReq('save', fdOf({ state: sent, 'public': ser(pubSnap()), rev: SRV.rev })).then(function (j) {
+    srvReq(P.a, fdOf(P.data)).then(function (j) {
       SRV.busy = false;
-      if (j.ok) { SRV.rev = j.rev; SRV.base = sent; SRV.tries = 0; if (SRV.again) { SRV.again = false; srvFlush(); } else srvNote('Salvo no site ✓', 'ok'); return; }
+      if (j.ok) {
+        var mp = j.media || {};
+        if (Object.keys(mp).length) { try { sent = mediaFixStr(sent, mp); P.pubS = mediaFixStr(P.pubS, mp); mediaFix(DB, mp); } catch (e) {} }
+        SRV.rev = j.rev; SRV.base = sent; SRV.pubBase = P.pubS; SRV.tries = 0;
+        if (SRV.again) { SRV.again = false; srvFlush(); } else srvNote('Salvo no site ✓', 'ok'); return;
+      }
       SRV.again = false;
       if (j.conflict) {
         // o servidor mudou (outra aba, outro aparelho ou rascunhos novos dos agentes):
@@ -1775,7 +1830,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   window.addEventListener('pagehide', function () {
     if (!SRV.timer || !SRV.admin) return;
     clearTimeout(SRV.timer);
-    try { navigator.sendBeacon('api.php?a=save', fdOf({ a: 'save', tok: SRV.tok, state: ser(DB), 'public': ser(pubSnap()), rev: SRV.rev })); } catch (e) {}
+    try { var P = srvPayload(); if (!P.empty) navigator.sendBeacon('api.php?a=' + P.a, fdOf(Object.assign({ a: P.a, tok: SRV.tok }, P.data))); } catch (e) {}
   });
   function srvOut() { SRV.admin = false; SRV.tok = ''; SRV.account = null; try { localStorage.removeItem('tvs_tok'); } catch (e) {} if (window.TVS_SHOW && document.body.classList.contains('admin')) window.TVS_SHOW('site'); }
   function srvFull() {
@@ -1785,7 +1840,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
         var d = revive(JSON.stringify(j.state));
         DB = d; DB.content = DB.content || {}; DB.messages = DB.messages || []; DB.team = DB.team || [];
       }
-      SRV.base = ser(DB);
+      SRV.base = ser(DB); SRV.pubBase = null; // a próxima gravação manda o público inteiro uma vez (já sem imagens embutidas)
       SRV.rev = j.rev || 0; SRV.account = j.account; SRV.uploadMax = j.uploadMax || 0; SRV.bigMax = j.bigMax || 0; SRV.admin = true;
       try { localStorage.setItem('tvs_adstats', JSON.stringify(j.adstats || {})); } catch (e) {}
       if (j.empty) srvPush();

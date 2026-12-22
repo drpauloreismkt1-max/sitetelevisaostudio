@@ -156,6 +156,90 @@ function prFonte(): array {
   return array_map(fn($x) => ['t' => (string)($x['title'] ?? ''), 'u' => (string)($x['url'] ?? ''), 'y' => (string)($x['type'] ?? ''), 'd' => (string)($x['date'] ?? '')], array_slice((array)($j['conteudos'] ?? []), 0, 60));
 }
 
+
+/* ---------- Imagens como arquivos (o pacote do painel fica leve) ----------
+   Toda imagem que chega embutida no conteúdo (data:image/...) vira um arquivo em uploads/m/
+   e o conteúdo guarda só o endereço. O nome do arquivo é a impressão digital da imagem,
+   então a mesma imagem nunca é gravada duas vezes. */
+const MEDIA_MIN = 3000; // imagens embutidas menores que isso (ícones) ficam como estão
+function mediaSave(string $s): ?string {
+  global $UP;
+  if (!preg_match('#^data:image/(jpeg|jpg|png|webp|gif|svg\+xml)(?:;[a-z0-9=._-]+)*;base64,#i', $s, $m)) return null;
+  $b = base64_decode(substr($s, strlen($m[0])), true);
+  if ($b === false || strlen($b) < 100) return null;
+  $ext = ['jpeg' => 'jpg', 'jpg' => 'jpg', 'png' => 'png', 'webp' => 'webp', 'gif' => 'gif', 'svg+xml' => 'svg'][strtolower($m[1])];
+  if ($ext === 'svg') { if (!preg_match('#<svg[\s>]#i', $b) || preg_match('#<script|<foreignObject|\son[a-z]+\s*=|javascript:#i', $b)) return null; }
+  elseif (!@getimagesizefromstring($b)) return null;
+  $dir = "$UP/m";
+  if (!is_dir($dir)) { @mkdir($dir, 0755, true); @file_put_contents("$dir/index.html", ''); }
+  $name = substr(hash('sha256', $b), 0, 32) . '.' . $ext;
+  if (!is_file("$dir/$name")) {
+    $t = "$dir/.t-" . bin2hex(random_bytes(5));
+    if (file_put_contents($t, $b) === false) return null;
+    @chmod($t, 0644); rename($t, "$dir/$name");
+  }
+  return "uploads/m/$name";
+}
+function mediaKey(string $v): string { return strlen($v) . ':' . substr($v, -48); }
+/** troca, num texto JSON, as imagens embutidas pelo endereço do arquivo, sem mexer em mais nada; $map guarda o que foi trocado */
+function mediaStr(string $json, array &$map): string {
+  if (!str_contains($json, 'data:image/')) return $json;
+  return (string)preg_replace_callback('#"(data:image/[a-z+]{3,12}(?:;[a-z0-9=._-]+)*;base64,[A-Za-z0-9+/=]+)"#i', function ($m) use (&$map) {
+    if (strlen($m[1]) < MEDIA_MIN) return $m[0];
+    $p = mediaSave($m[1]); if ($p === null) return $m[0];
+    $map[mediaKey($m[1])] = $p; return '"' . $p . '"';
+  }, $json);
+}
+/* ---------- Rascunhos velhos vão para um arquivo à parte (podem ser recuperados) ---------- */
+const DRAFT_DAYS = 15;
+function draftsArchive(object $st): int {
+  if (!isset($st->content) || !is_object($st->content)) return 0;
+  $lim = time() - DRAFT_DAYS * 86400; $old = [];
+  foreach (['drafts' => 'created', 'draftsRejected' => 'created', 'draftsPublished' => 'at'] as $k => $tk) {
+    if (empty($st->content->$k) || !is_array($st->content->$k)) continue;
+    $keep = [];
+    foreach ($st->content->$k as $d) {
+      $t = is_object($d) ? (int)($d->$tk ?? $d->created ?? $d->at ?? 0) : 0;
+      if ($t > 0 && $t < $lim) $old[] = ['col' => $k, 'arquivado' => time(), 'item' => $d]; else $keep[] = $d;
+    }
+    $st->content->$k = $keep;
+  }
+  $removed = count($old);
+  if ($old) {
+    $ar = json_decode((string)(rdRaw('rascunhos-arquivo') ?? '[]')); if (!is_array($ar)) $ar = [];
+    $have = []; foreach ($ar as $x) if (isset($x->item->id)) $have[$x->col . '|' . $x->item->id] = 1;
+    $old = array_values(array_filter($old, fn($x) => !isset($x['item']->id) || !isset($have[$x['col'] . '|' . $x['item']->id])));
+    if ($old) wr('rascunhos-arquivo', array_slice(array_merge($old, $ar), 0, 1500));
+  }
+  return $removed;
+}
+/** deixa estado e público leves (imagens em arquivo, rascunhos velhos arquivados). Chamar dentro de locked(). */
+function slimAll(): bool {
+  $changed = false; $map = [];
+  foreach (['estado', 'publico'] as $n) {
+    $raw = rdRaw($n); if ($raw === null) continue;
+    $new = mediaStr($raw, $map); $o = json_decode($new);
+    if (!is_object($o)) continue;
+    $arch = $n === 'estado' ? draftsArchive($o) : 0;
+    if ($arch) $new = json_encode($o, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($new !== $raw) { wrRaw($n, $new); $changed = true; }
+  }
+  return $changed;
+}
+/** aplica partes { "content.news": [...], "messages": [...] } sobre um objeto; null apaga a chave */
+function applyParts(object $base, object $parts): object {
+  foreach (get_object_vars($parts) as $path => $val) {
+    if (!preg_match('/^[A-Za-z0-9_]{1,40}(\.[A-Za-z0-9_]{1,40})?$/', (string)$path)) continue;
+    $k = explode('.', (string)$path);
+    if (count($k) === 1) { if ($val === null) unset($base->{$k[0]}); else $base->{$k[0]} = $val; }
+    else {
+      if (!isset($base->{$k[0]}) || !is_object($base->{$k[0]})) $base->{$k[0]} = new stdClass;
+      if ($val === null) unset($base->{$k[0]}->{$k[1]}); else $base->{$k[0]}->{$k[1]} = $val;
+    }
+  }
+  return $base;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0 && stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json') === false)
   fail('O envio passou do limite do servidor (' . round(uploadMax() / 1048576) . ' MB).', 413);
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
@@ -434,6 +518,7 @@ switch ($a) {
   case 'full':
     $u = me();
     $r = locked(function () {
+      if (slimAll()) bump();
       $raw = rdRaw('estado'); if ($raw === null) return ['empty' => true];
       $c = rd('caixa'); $v = rd('votos');
       if (($c && (($c['msgs'] ?? []) || ($c['comments'] ?? []) || ($c['drafts'] ?? []))) || $v) {
@@ -465,11 +550,50 @@ switch ($a) {
     $st = (string)($_POST['state'] ?? ''); $pub = (string)($_POST['public'] ?? '');
     if (json_decode($st) === null || json_decode($pub) === null) fail('Dados inválidos.');
     $base = (int)($_POST['rev'] ?? -1);
+    $map = []; $st = mediaStr($st, $map); $pub = mediaStr($pub, $map);
     $r = locked(function () use ($st, $pub, $base) {
       if ($base !== rev()) return null;
+      $S = json_decode($st); if (is_object($S) && draftsArchive($S)) $st = json_encode($S, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
       wrRaw('estado', $st); wrRaw('publico', $pub); return bump();
     });
     if ($r === null) out(['ok' => false, 'conflict' => true, 'error' => 'Outra pessoa alterou o painel ao mesmo tempo. Recarregando os dados mais recentes.'], 409);
+    out(['ok' => true, 'rev' => $r, 'media' => (object)$map]);
+
+  /* salva só as partes que mudaram (o pacote fica pequeno, mesmo com o portal grande) */
+  case 'save_parts':
+    me();
+    $map = [];
+    $parts = json_decode(mediaStr((string)($_POST['parts'] ?? ''), $map)); $pparts = json_decode(mediaStr((string)($_POST['pparts'] ?? '{}'), $map));
+    if (!is_object($parts) || !is_object($pparts)) fail('Dados inválidos.');
+    $base = (int)($_POST['rev'] ?? -1);
+    $r = locked(function () use ($parts, $pparts, $base) {
+      if ($base !== rev()) return null;
+      $S = json_decode((string)(rdRaw('estado') ?? '{}')); if (!is_object($S)) $S = new stdClass;
+      $S = applyParts($S, $parts); draftsArchive($S); wr('estado', $S);
+      if (get_object_vars($pparts)) { $P = json_decode((string)(rdRaw('publico') ?? '{}')); if (!is_object($P)) $P = new stdClass; wr('publico', applyParts($P, $pparts)); }
+      return bump();
+    });
+    if ($r === null) out(['ok' => false, 'conflict' => true, 'error' => 'Outra pessoa alterou o painel ao mesmo tempo. Recarregando os dados mais recentes.'], 409);
+    out(['ok' => true, 'rev' => $r, 'media' => (object)$map]);
+
+  /* rascunhos arquivados (mais de 15 dias): consulta e devolve para a fila */
+  case 'drafts_archive':
+    me();
+    $ar = rd('rascunhos-arquivo') ?: [];
+    out(['ok' => true, 'itens' => array_map(fn($x) => ['col' => $x['col'] ?? '', 'arquivado' => $x['arquivado'] ?? 0, 'id' => $x['item']['id'] ?? '', 'title' => $x['item']['title'] ?? ($x['item']['snap']['title'] ?? '')], array_slice($ar, 0, 300))]);
+  case 'draft_unarchive':
+    me(); $id = preg_replace('/[^A-Za-z0-9_-]/', '', p('id', 40)); if ($id === '') fail('Rascunho inválido.');
+    $r = locked(function () use ($id) {
+      $ar = json_decode((string)(rdRaw('rascunhos-arquivo') ?? '[]')); if (!is_array($ar)) return null; $hit = null;
+      foreach ($ar as $i => $x) if (($x->item->id ?? '') === $id) { $hit = $x; array_splice($ar, $i, 1); break; }
+      if (!$hit) return null;
+      $S = json_decode((string)(rdRaw('estado') ?? '{}')); if (!is_object($S)) return null;
+      if (!isset($S->content) || !is_object($S->content)) $S->content = new stdClass;
+      $it = $hit->item; $col = (string)$hit->col; if ($col === 'drafts') $it->created = time();
+      $S->content->$col = array_merge([$it], (array)($S->content->$col ?? []));
+      wr('estado', $S); wr('rascunhos-arquivo', $ar); return bump();
+    });
+    if ($r === null) fail('Rascunho não encontrado no arquivo.');
     out(['ok' => true, 'rev' => $r]);
 
   case 'adreset':
