@@ -101,6 +101,18 @@ function uploadMax(): int {
 /* ---------- Departamento Dr. Paulo Reis ---------- */
 const PR_TAGS = ['Saúde', 'Cirurgia metabólica', 'Cirurgia do diabetes', 'Diabetes tipo 2'];
 const PR_SIGN = 'Redação Saúde · Televisão Studio, com conteúdo do Dr. Paulo Reis';
+const PR_AVISO = 'Este texto é de caráter informativo e não substitui a consulta médica e deixamos claro que cada paciente tem um organismo diferente.';
+/** coloca o aviso médico no fim das matérias do departamento que ainda não têm (vale também para as já publicadas) */
+function prAviso(): int {
+  return locked(function () {
+    $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: []; $n = 0;
+    if (!is_array($st) || empty($st['content']['news'])) return 0;
+    $fix = function (array &$list) use (&$n) { foreach ($list as &$x) if (($x['dep'] ?? '') === 'pr' && !str_contains((string)($x['body'] ?? ''), PR_AVISO)) { $x['body'] = rtrim((string)$x['body']) . "\n" . PR_AVISO; $n++; } unset($x); };
+    $fix($st['content']['news']); if (!empty($pb['news'])) $fix($pb['news']);
+    if ($n) { wr('estado', $st); wr('publico', $pb); bump(); }
+    return $n;
+  });
+}
 function prdep(): array {
   $P = rd('prdep') ?: [];
   $P['cfg'] = ($P['cfg'] ?? []) + ['on' => true, 'perDay' => 2, 'sign' => '', 'start' => time()];
@@ -355,6 +367,7 @@ switch ($a) {
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
     if ($a === 'pr_state' && rd('prdep') === null) locked(function () { if (rd('prdep') !== null) return; $P = prdep(); $P['cfg']['start'] = (new DateTime('today', new DateTimeZone('America/Sao_Paulo')))->getTimestamp(); wr('prdep', $P); }); // grava o início do departamento uma única vez
+    if ($a === 'pr_state') prAviso();
     if ($a === 'pr_state') { $P = prdep(); out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => prCan($P), 'hoje' => prToday($P), 'pautas' => array_values(array_filter($P['pautas'], fn($x) => ($x['st'] ?? '') === 'fila')), 'feitos' => array_slice($P['done'], -400), 'recentes' => array_slice($P['pub'], 0, 30)]); }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
     if ($a === 'pr_note') { $m = mb_substr(trim(strip_tags((string)($in['msg'] ?? ''))), 0, 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $P = prdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(9, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P); }); out(['ok' => true]); }
@@ -379,7 +392,7 @@ switch ($a) {
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
       if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
       $nid = bin2hex(random_bytes(6)); $sign = trim((string)($P['cfg']['sign'] ?? '')) ?: PR_SIGN;
-      $full = $body . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.";
+      $full = $body . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . PR_AVISO;
       $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => $sign, 'editor' => '', 'sponsored' => false,
         'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'pr', 'tags' => $tags, 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
       $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
