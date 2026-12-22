@@ -2262,7 +2262,8 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     needLogin: function () { return SRV.can && !SRV.admin && !SRV.local; },
     gate: srvGate,
     adstat: function (d) { if (SRV.on) srvReq('adstat', fdOf({ d: JSON.stringify(d) })).catch(function () {}); },
-    adreset: function () { if (SRV.admin) srvReq('adreset').catch(function () {}); }
+    adreset: function () { if (SRV.admin) srvReq('adreset').catch(function () {}); },
+    req: function (a, o) { return srvReq(a, fdOf(o || {})); } // usado pelo Departamento Dr. Paulo Reis
   };
 
   /* ---------- Canal de TV: programação automática a partir da aba Programas ---------- */
@@ -4419,7 +4420,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   IC.spark = '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
   var TM_GROUPS = [
     ['Conteúdo do portal', ['news', 'stories', 'highlights', 'programs', 'videos', 'studios', 'socials']],
-    ['Redação e ao vivo', ['redacao', 'brasilia', 'plantao', 'aovivo']],
+    ['Redação e ao vivo', ['redacao', 'brasilia', 'drpaulo', 'plantao', 'aovivo']],
     ['Comercial', ['anunciantes', 'pacotes', 'metrics']],
     ['Produção', ['producao']],
     ['Gestão', ['messages', 'settings', 'assistente']]
@@ -4427,7 +4428,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   var TM_ALL = [].concat.apply([], TM_GROUPS.map(function (g) { return g[1]; }));
   var TM_PROF = {
     admin: { n: 'Administrador', d: 'Acessa todas as áreas, menos a Equipe.', p: TM_ALL.slice(), c: 'a' },
-    editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
+    editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'drpaulo', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
     comercial: { n: 'Comercial', d: 'Anunciantes, propostas e pacotes, e Métricas.', p: ['anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
     producao: { n: 'Produção', d: 'Roteiros, programas, vídeos, stories e studios.', p: ['producao', 'programs', 'videos', 'stories', 'studios', 'assistente'], c: 'p' },
     moderador: { n: 'Moderador', d: 'Comentários e enquete do Ao vivo, e mensagens do site.', p: ['aovivo', 'messages'], c: 'm' }
@@ -5477,6 +5478,20 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     ['Analista de dados oficiais', 'IBGE, Banco Central e Tesouro', '#ffb300', '#ff7a00', '<path d="M-6 5V0M-2 5V-4M2 5V-1M6 5V-6"/>', ['Baixando a série oficial do IBGE', 'Conferindo o dado do Banco Central', 'Refazendo as contas da matéria', 'Confirmou os números do rascunho', 'Sem divergências nos dados']],
     ['Revisor Final · imparcialidade', 'Aprova ou reprova os rascunhos', '#ffd54a', '#ff7a00', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Lendo o rascunho do zero', 'Conferindo as fontes de novo', 'Procurando opinião ou adjetivo', 'Conferindo se os dois lados aparecem', 'Checando risco jurídico']]
   ].forEach(function (a) { AG.push(a); });
+  // Departamento Dr. Paulo Reis: 10 agentes (matérias de saúde a partir do site do médico)
+  var PR0 = AG.length;
+  [
+    ['Editora-chefe · Saúde', 'Define a pauta e aprova a matéria', '#ffb300', '#ff3d00', '<path d="M-5 5h10M-4 5V-1l4-5 4 5v6"/><path d="M0 1v4"/>', ['Lendo os conteúdos novos do site do Dr. Paulo Reis', 'Escolhendo a pauta do dia', 'Conferindo as pautas da equipe', 'Aprovando a matéria', 'Publicou no portal']],
+    ['Repórter de saúde · Cirurgia', 'Cirurgia metabólica e do diabetes', '#ff7a00', '#ff3d00', '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" transform="scale(.45) translate(-12 -12)"/>', ['Lendo o post de origem', 'Separando o que o médico publicou', 'Escrevendo em pirâmide invertida', 'Colocando o nome do médico como fonte', 'Entregou o texto à edição']],
+    ['Repórter de saúde · Diabetes', 'Diabetes tipo 2 e prevenção', '#ffd54a', '#ff7a00', '<circle cx="0" cy="1" r="4.5"/><path d="M0 -6v3"/>', ['Lendo o vídeo de origem', 'Explicando para a população', 'Conferindo termos médicos', 'Escrevendo a matéria', 'Entregou o texto à edição']],
+    ['Redator de manchetes', 'Títulos fiéis e chamativos', '#ff5a1f', '#b81e00', '<path d="M-6 -4h12M-6 0h12M-6 4h7"/>', ['Testando títulos com a palavra-chave', 'Cortando para até 90 caracteres', 'Tirando exagero e sensacionalismo', 'Escreveu a linha fina', 'Título aprovado']],
+    ['Especialista em SEO · Google', 'Palavra-chave e Google Notícias', '#ffb300', '#ff7a00', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Escolhendo a palavra-chave principal', 'Colocando a palavra-chave no 1º parágrafo', 'Conferindo o título para o Google', 'Ligando a matéria ao site do médico', 'Pronto para indexar']],
+    ['Especialista em buscas por IA', 'Respostas claras para as IAs citarem', '#c9cbd1', '#ff7a00', '<path d="M0 -6l1.6 4.4L6 -0.4 1.6 1.2 0 6-1.6 1.2-6 -.4-1.6-1.6z"/>', ['Escrevendo frases que respondem dúvidas', 'Repetindo o nome do médico do mesmo jeito', 'Conferindo dados estruturados', 'Revisou o texto para IAs', 'Pronto para ser citado']],
+    ['Editor de vídeo e imagem', 'Vídeo do YouTube e imagem da capa', '#ff7a00', '#ff3d00', '<rect x="-6" y="-4" width="12" height="8" rx="2"/><path d="M-1 -2l3 2-3 2z"/>', ['Separando o vídeo de origem', 'Escolhendo a imagem da matéria', 'Conferindo o formato no celular', 'Anexou vídeo e imagem', 'Mídia pronta']],
+    ['Revisora de ética médica', 'Normas do CFM', '#ffd54a', '#ff7a00', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Procurando promessa de resultado', 'Conferindo se nada foi inventado', 'Conferindo as aspas do médico', 'Sem sensacionalismo', 'Liberou a matéria']],
+    ['Revisor de português', 'Ortografia, clareza e estilo', '#c9cbd1', '#6d6f77', '<path d="M-5 5l3-1 7-7-2-2-7 7z"/>', ['Lendo do começo ao fim', 'Corrigindo acentos e vírgulas', 'Deixando as frases curtas', 'Conferindo nomes e números', 'Texto revisado']],
+    ['Gestor da fila', 'Pautas, ordem e repetidos', '#ffb300', '#ff3d00', '<path d="M-6 -4h12M-6 0h12M-6 4h12"/><circle cx="4" cy="4" r="1.5"/>', ['Conferindo pautas novas da equipe', 'Colocando as pautas na frente', 'Barrando conteúdo repetido', 'Organizando a fila de amanhã', 'Fila em ordem']]
+  ].forEach(function (a) { AG.push(a); });
   // órgãos cobertos: chave, nome, agente (posição no departamento), fontes oficiais, editoria do site
   var BM_ORG = [
     ['senado', 'Senado Federal', 1, 'Agência Senado · senado.leg.br', 'politica'],
@@ -5568,6 +5583,80 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     bmPush(k, msg, cls);
     var fd = document.getElementById('bm-feed'); if (fd) { fd.insertAdjacentHTML('afterbegin', feedRow(BMF[0])); if (fd.children.length > 40) fd.removeChild(fd.lastChild); }
   }, 1000);
+
+  /* ---------- Departamento Dr. Paulo Reis ---------- */
+  var PRD = { d: null, busy: false, err: '' };
+  var PR_CSS = '<style>.pr-hero{position:relative;overflow:hidden;border-radius:var(--r-lg,22px);padding:22px 22px 20px;margin:0 0 18px;background:radial-gradient(600px 260px at 100% 0,rgba(255,122,0,.35),transparent 60%),linear-gradient(135deg,#17110b,#0b0b0c 60%);border:1px solid rgba(255,122,0,.35)}.pr-hero h1{margin:6px 0 6px;font:400 30px/1.05 var(--display)}.pr-hero p{margin:0;color:var(--muted);max-width:760px}.pr-kick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pr-tag{padding:5px 11px;border-radius:999px;border:1px solid rgba(255,179,0,.45);color:#ffb300;font-size:12px;font-weight:700}.pr-24{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:rgba(0,200,120,.12);border:1px solid rgba(0,200,120,.45);color:#5be3a6;font-size:12px;font-weight:800}.pr-24 i{width:8px;height:8px;border-radius:50%;background:#2fdc8f;box-shadow:0 0 0 0 rgba(47,220,143,.7);animation:pr24 1.6s infinite}@keyframes pr24{0%{box-shadow:0 0 0 0 rgba(47,220,143,.7)}70%{box-shadow:0 0 0 9px rgba(47,220,143,0)}100%{box-shadow:0 0 0 0 rgba(47,220,143,0)}}.pr-grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px}@media(max-width:900px){.pr-grid2{grid-template-columns:1fr}}.pr-card{padding:16px;border-radius:var(--r-md,16px);background:var(--surface);border:1px solid var(--line)}.pr-card h2{margin:0 0 12px}.pr-it{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line)}.pr-it:first-of-type{border-top:0}.pr-it b{display:block;font-size:14px}.pr-it small{color:var(--muted);font-size:12px}.pr-st{flex:none;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:800;background:var(--surface-2);color:var(--muted)}.pr-st.ok{background:rgba(47,220,143,.14);color:#5be3a6}.pr-st.wt{background:rgba(255,179,0,.14);color:#ffb300}.pr-src{max-height:220px;overflow:auto;border:1px solid var(--line-2);border-radius:var(--r-md,14px);padding:6px 10px;background:var(--surface-2)}.pr-src label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;border-top:1px solid var(--line)}.pr-src label:first-child{border-top:0}.pr-src small{color:var(--muted)}</style>';
+  function prLoad(force) {
+    if (PRD.busy || (PRD.d && !force) || !(window.TVS_SRV && window.TVS_SRV.on())) return;
+    PRD.busy = true;
+    window.TVS_SRV.req('pr_get').then(function (j) { PRD.busy = false; if (j.ok) { PRD.d = j; PRD.err = ''; } else PRD.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'drpaulo') render(); }).catch(function () { PRD.busy = false; PRD.err = 'Sem conexão com o servidor.'; if (ST.tab === 'drpaulo') render(); });
+  }
+  function prWhen(t) { return t ? fmtDate(t) : ''; }
+  function renderDrPaulo() {
+    var srvOn = window.TVS_SRV && window.TVS_SRV.on(); if (srvOn) prLoad();
+    var d = PRD.d || { cfg: { on: true, perDay: 2, sign: '' }, hoje: 0, pautas: [], pub: [], log: [], fonte: [], tags: [], sign: '' };
+    var fila = d.pautas.filter(function (x) { return x.st === 'fila' || x.st === 'escrevendo'; });
+    var pode = d.podePublicar === true;
+    var st = function (x) { return x.st === 'publicada' ? '<span class="pr-st ok">Publicada</span>' : x.st === 'escrevendo' ? '<span class="pr-st wt">Escrevendo</span>' : x.st === 'descartada' ? '<span class="pr-st">Descartada</span>' : '<span class="pr-st wt">Na fila</span>'; };
+    var newsLink = function (p) { return 'noticia.php?n=' + encodeURIComponent((p.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') + '-' + p.id); };
+    return PR_CSS +
+      '<section class="pr-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span><span class="live-dot">AO VIVO</span>' + ['Saúde', 'Cirurgia metabólica', 'Cirurgia do diabetes', 'Diabetes tipo 2'].map(function (t) { return '<span class="pr-tag">' + t + '</span>'; }).join('') + '</div>' +
+      '<h1>Departamento Dr. Paulo Reis</h1><p>Jornalismo e marketing de saúde: 10 agentes de IA transformam os posts e vídeos novos do site <b>drpauloreismetabolica.com.br</b> em matérias para a população, com SEO para o Google e para as buscas por IA. Publicação automática, ' + (d.cfg.perDay || 2) + ' matérias por dia, das 7h às 21h e com intervalo mínimo de 4 horas. Pautas da equipe passam na frente da fila.</p></section>' +
+      (!srvOn ? '<span class="rd-flag">Prévia: os dados reais do departamento aparecem quando o painel está ligado ao servidor.</span>' : PRD.err ? '<span class="rd-flag">' + esc(PRD.err) + '</span>' : !PRD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
+      '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje || 0) + '/' + (d.cfg.perDay || 2) + '</b><span>matérias publicadas hoje</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias publicadas no total</span></div><div class="rd-stat"><b>' + fila.length + '</b><span>pautas na fila</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Desligado' : pode ? 'Liberado' : 'Aguardando') + '</b><span>' + (d.cfg.on === false ? 'ligue nas configurações' : pode ? 'pode publicar agora' : 'próxima janela de publicação') + '</span></div></div>' +
+      '<div class="pr-grid2" style="margin-top:18px"><section class="pr-card"><h2 class="sec-title" style="margin-top:0">Nova pauta</h2>' +
+        '<div class="field"><label for="pr-t">Assunto</label><input id="pr-t" maxlength="160" placeholder="Ex.: Mutirão de cirurgia metabólica no Instituto"></div>' +
+        '<div class="field"><label for="pr-o">Orientação para a redação</label><textarea id="pr-o" maxlength="3000" placeholder="O que a matéria deve abordar, o público, o enfoque… A equipe só usa o que estiver no conteúdo do Dr. Paulo Reis."></textarea></div>' +
+        '<div class="field"><label>Conteúdos do site para basear a matéria</label><div class="pr-src">' + ((d.fonte || []).length ? d.fonte.map(function (f, k) { return '<label><input type="checkbox" data-pr-src="' + esc(f.u) + '"><span>' + esc(f.t) + '<br><small>' + (f.y === 'video' ? 'Vídeo' : f.y === 'post' ? 'Post' : 'Conteúdo') + ' · ' + esc(f.d || '') + '</small></span></label>'; }).join('') : '<small>' + (srvOn ? 'Nenhum conteúdo encontrado no site agora.' : 'Disponível com o servidor ligado.') + '</small>') + '</div></div>' +
+        '<button class="btn btn-primary" type="button" data-pr-act="add"' + (srvOn ? '' : ' disabled') + '>Enviar pauta ao departamento</button>' +
+      '</section><section class="pr-card"><h2 class="sec-title" style="margin-top:0">Pautas</h2>' + (d.pautas.length ? d.pautas.slice(0, 20).map(function (x) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(x.titulo || x.orientacao.slice(0, 80)) + '</b><small>' + (x.de === 'site' ? 'Pelo painel do site' : 'Pelo portal') + (x.por ? ' · ' + esc(x.por) : '') + ' · ' + prWhen(x.criada) + (x.nota ? ' · ' + esc(x.nota) : '') + '</small></div><div style="display:flex;gap:6px;align-items:center">' + st(x) + (x.st !== 'publicada' ? '<button class="btn btn-ghost" type="button" data-pr-act="del" data-pr-id="' + esc(x.id) + '" style="padding:4px 9px">Excluir</button>' : '') + '</div></div>'; }).join('') : '<p class="muted" style="margin:0">Nenhuma pauta ainda. Sem pauta, o departamento usa os posts e vídeos novos do site.</p>') + '</section></div>' +
+      '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas pelo departamento</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + ' · ' + esc((p.tags || []).join(' · ')) + (p.pauta ? ' · da pauta da equipe' : '') + '</small></div><span class="pr-st ok">No ar</span></div>'; }).join('') : '<p class="muted" style="margin:0">A primeira matéria sai assim que um post ou vídeo novo entrar no site do Dr. Paulo Reis.</p>') + '</div></section>' +
+      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="pr-24"><i></i>24h</span></h2><div id="pr-team">' +
+        '<p class="rd-team-h">Comando · 1 agente</p><div class="rd-team">' + agentCard(AG[PR0], PR0) + '</div>' +
+        '<p class="rd-team-h">Reportagem e texto · 3 agentes</p><div class="rd-team">' + AG.slice(PR0 + 1, PR0 + 4).map(function (a, k) { return agentCard(a, PR0 + 1 + k); }).join('') + '</div>' +
+        '<p class="rd-team-h">SEO, IA e mídia · 3 agentes</p><div class="rd-team">' + AG.slice(PR0 + 4, PR0 + 7).map(function (a, k) { return agentCard(a, PR0 + 4 + k); }).join('') + '</div>' +
+        '<p class="rd-team-h">Revisão e fila · 3 agentes</p><div class="rd-team">' + AG.slice(PR0 + 7, PR0 + 10).map(function (a, k) { return agentCard(a, PR0 + 7 + k); }).join('') + '</div>' +
+      '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.map(function (e) { return feedRow({ t: new Date(e.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), i: PR0 + (e.ag || 0), m: esc(e.m), c: '' }); }).join('') : '<p class="muted">Sem atividade registrada ainda.</p>') + '</div></aside></div>' +
+      (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Configurações do departamento</h2><div class="pr-card"><label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="pr-on"' + (d.cfg.on === false ? '' : ' checked') + '> Departamento ligado (publica sozinho)</label>' +
+        '<div class="field"><label for="pr-pd">Matérias por dia</label><select id="pr-pd">' + [1, 2, 3, 4].map(function (n) { return '<option' + ((d.cfg.perDay || 2) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label for="pr-sg">Assinatura das matérias</label><input id="pr-sg" maxlength="120" value="' + esc(d.cfg.sign || '') + '" placeholder="' + esc(d.sign || '') + '"><small class="muted">Em branco, usa: ' + esc(d.sign || '') + '</small></div>' +
+        '<button class="btn btn-primary" type="button" data-pr-act="cfg"' + (srvOn ? '' : ' disabled') + '>Salvar configurações</button></div></section>' : '') +
+      '<section class="rd-sec"><details class="rd-man"><summary>Regras do departamento: o que os 10 agentes seguem</summary><ul>' +
+        '<li>Matéria jornalística em terceira pessoa, para a população, com o <b>Dr. Paulo Reis</b> sempre citado como fonte e especialista, com o nome escrito sempre do mesmo jeito.</li>' +
+        '<li>Base: só o que está no post ou vídeo do site do médico e na pauta da equipe. Nenhuma fala, número, estudo ou paciente inventado. Entre aspas, só frases que estão no conteúdo publicado por ele.</li>' +
+        '<li>Ética médica (CFM): sem promessa de cura ou de resultado, sem sensacionalismo, sem antes e depois, sem preços.</li>' +
+        '<li>Texto próprio, diferente do original, com link para a fonte no site do médico (evita conteúdo duplicado e fortalece o site).</li>' +
+        '<li>SEO: palavra-chave no título e no 1º parágrafo, linha fina clara, parágrafos curtos, frases que respondem dúvidas comuns (bom para Google e IAs).</li>' +
+        '<li>Fila: pautas da equipe primeiro; depois posts e vídeos longos; Shorts quando não houver conteúdo maior. O que sobra vai para o dia seguinte. Nada repetido.</li>' +
+      '</ul></details></section>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-pr-act]'); if (!b) return;
+    var act = b.getAttribute('data-pr-act'), fd;
+    if (act === 'add') {
+      var t = (document.getElementById('pr-t') || {}).value || '', o = (document.getElementById('pr-o') || {}).value || '';
+      var links = [].slice.call(document.querySelectorAll('[data-pr-src]:checked')).map(function (x) { return x.getAttribute('data-pr-src'); });
+      if (!t.trim() && !o.trim()) { toast('Escreva o assunto da pauta.', true); return; }
+      fd = { titulo: t, orientacao: o, links: links.join('\n') };
+      b.disabled = true; window.TVS_SRV.req('pr_pauta_add', fd).then(function (j) { b.disabled = false; if (j.ok) { toast('Pauta enviada. Ela passa na frente da fila.'); PRD.d = null; prLoad(true); } else toast(j.error || 'Não foi possível enviar.', true); });
+    } else if (act === 'del') {
+      if (!confirm('Excluir esta pauta?')) return;
+      window.TVS_SRV.req('pr_pauta_del', { id: b.getAttribute('data-pr-id') }).then(function (j) { if (j.ok) { toast('Pauta excluída.'); prLoad(true); } else toast(j.error || 'Erro.', true); });
+    } else if (act === 'cfg') {
+      fd = ({ on: document.getElementById('pr-on').checked ? '1' : '0', perDay: document.getElementById('pr-pd').value, sign: document.getElementById('pr-sg').value });
+      window.TVS_SRV.req('pr_cfg', fd).then(function (j) { if (j.ok) { toast('Configurações salvas.'); prLoad(true); } else toast(j.error || 'Erro.', true); });
+    }
+  });
+  setInterval(function () {
+    var team = document.getElementById('pr-team');
+    if (!team || document.getElementById('adm').hidden) return;
+    var k = Math.floor(Math.random() * 10), i = PR0 + k, a = AG[i];
+    RD.step[i] = ((RD.step[i] || 0) + 1) % a[5].length;
+    var s = RD.step[i], last = s === a[5].length - 1; RD.on[i] = !last;
+    var el = document.getElementById('ag-' + i);
+    if (el) { el.classList.toggle('on', RD.on[i]); document.getElementById('ag-st-' + i).textContent = a[5][s] + (last ? '' : '…'); document.getElementById('ag-pr-' + i).style.width = Math.round((s + 1) / a[5].length * 100) + '%'; document.getElementById('ag-pl-' + i).textContent = RD.on[i] ? 'Trabalhando' : 'Aguardando'; }
+  }, 1800);
 
   function agentSVG(i, uid) {
     var a = AG[i], g = 'ag' + i + (uid || '');
@@ -6086,7 +6175,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Métricas', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Métricas', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['shorts', 'Programas (Shorts)', 'tv'], ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -6438,7 +6527,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }

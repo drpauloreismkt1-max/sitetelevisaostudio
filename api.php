@@ -98,6 +98,52 @@ function uploadMax(): int {
   return min($c(ini_get('upload_max_filesize')), $c(ini_get('post_max_size')));
 }
 
+/* ---------- Departamento Dr. Paulo Reis ---------- */
+const PR_TAGS = ['Saúde', 'Cirurgia metabólica', 'Cirurgia do diabetes', 'Diabetes tipo 2'];
+const PR_SIGN = 'Redação Saúde · Televisão Studio, com conteúdo do Dr. Paulo Reis';
+function prdep(): array {
+  $P = rd('prdep') ?: [];
+  $P['cfg'] = ($P['cfg'] ?? []) + ['on' => true, 'perDay' => 2, 'sign' => '', 'start' => time()];
+  foreach (['pautas', 'done', 'pub', 'log'] as $k) $P[$k] = $P[$k] ?? [];
+  return $P;
+}
+function prToday(array $P): int {
+  $tz = new DateTimeZone('America/Sao_Paulo'); $d = (new DateTime('now', $tz))->format('Y-m-d'); $n = 0;
+  foreach ($P['pub'] as $x) if ((new DateTime('@' . (int)$x['at']))->setTimezone($tz)->format('Y-m-d') === $d) $n++;
+  return $n;
+}
+/** true = pode publicar agora; senão o motivo (quando $why) ou false */
+function prCan(array $P, bool $why = false) {
+  $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G');
+  $r = true;
+  if (empty($P['cfg']['on'])) $r = 'O departamento está desligado no painel.';
+  elseif (prToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
+  elseif ($h < 7 || $h >= 21) $r = 'Fora do horário de publicação (7h às 21h).';
+  elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 4 * 3600) $r = 'Intervalo mínimo de 4 horas entre matérias.';
+  return $why ? $r : $r === true;
+}
+/** baixa a imagem da matéria (capa do site do Dr. Paulo Reis ou miniatura do YouTube) para a pasta de uploads do portal */
+function prImage(string $u): string {
+  global $UP;
+  if (!preg_match('~^https://(i\.ytimg\.com/vi/[A-Za-z0-9_-]{11}/[a-z0-9_]+\.jpg|(www\.)?drpauloreismetabolica\.com\.br/[A-Za-z0-9_/.-]+)$~', $u)) return '';
+  $ch = curl_init($u); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 20, CURLOPT_MAXFILESIZE => 6 << 20]);
+  $b = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+  if ($code !== 200 || !is_string($b) || strlen($b) < 2000 || strlen($b) > (6 << 20)) return '';
+  $info = @getimagesizefromstring($b); $ext = IMG[$info['mime'] ?? ''] ?? '';
+  if (!$ext || $ext === 'gif' || ($info[0] ?? 0) < 300) return '';
+  $sub = date('Y-m'); if (!is_dir("$UP/$sub")) { @mkdir("$UP/$sub", 0755, true); @file_put_contents("$UP/$sub/index.html", ''); }
+  $name = 'pr-' . bin2hex(random_bytes(6)) . '.' . $ext;
+  if (file_put_contents("$UP/$sub/$name", $b) === false) return '';
+  @chmod("$UP/$sub/$name", 0644);
+  return "uploads/$sub/$name";
+}
+/** conteúdos publicados no site do Dr. Paulo Reis (lista pública), para o formulário de pauta */
+function prFonte(): array {
+  $ch = curl_init('https://drpauloreismetabolica.com.br/portal-fonte.json'); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8]);
+  $j = json_decode((string)curl_exec($ch), true); curl_close($ch);
+  return array_map(fn($x) => ['t' => (string)($x['title'] ?? ''), 'u' => (string)($x['url'] ?? ''), 'y' => (string)($x['type'] ?? ''), 'd' => (string)($x['date'] ?? '')], array_slice((array)($j['conteudos'] ?? []), 0, 60));
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0 && stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json') === false)
   fail('O envio passou do limite do servidor (' . round(uploadMax() / 1048576) . ' MB).', 413);
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
@@ -300,6 +346,73 @@ switch ($a) {
       return ['added' => $add, 'duplicados' => $dup, 'invalidos' => $bad];
     });
     out(['ok' => true] + $res);
+
+  /* ---------- Departamento Dr. Paulo Reis: matérias de saúde a partir do site drpauloreismetabolica.com.br ---------- */
+  case 'pr_state':
+  case 'pr_publish':
+  case 'pr_note':
+  case 'pr_pauta_status':
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    if ($a === 'pr_state') { $P = prdep(); out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => prCan($P), 'hoje' => prToday($P), 'pautas' => array_values(array_filter($P['pautas'], fn($x) => ($x['st'] ?? '') === 'fila')), 'feitos' => array_slice($P['done'], -400), 'recentes' => array_slice($P['pub'], 0, 30)]); }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    if ($a === 'pr_note') { $m = mb_substr(trim(strip_tags((string)($in['msg'] ?? ''))), 0, 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $P = prdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(9, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P); }); out(['ok' => true]); }
+    if ($a === 'pr_pauta_status') { $pid = preg_replace('/[^a-z0-9]/', '', (string)($in['id'] ?? '')); $st = in_array($in['st'] ?? '', ['fila', 'escrevendo', 'descartada'], true) ? $in['st'] : 'fila'; $why = mb_substr(trim(strip_tags((string)($in['nota'] ?? ''))), 0, 200);
+      $ok = locked(function () use ($pid, $st, $why) { $P = prdep(); foreach ($P['pautas'] as &$x) if ($x['id'] === $pid) { $x['st'] = $st; $x['nota'] = $why; wr('prdep', $P); return true; } return false; }); out(['ok' => (bool)$ok]); }
+    // pr_publish: publica a matéria direto no portal, dentro do limite diário
+    $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n);
+    $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $title = $tx($in['title'] ?? '', 140); $desc = $tx($in['description'] ?? '', 300);
+    $body = mb_substr(trim(strip_tags(str_replace("\r", '', (string)($in['body'] ?? '')))), 0, 15000);
+    if ($ext === '' || $title === '' || $body === '' || $desc === '') fail('Faltam ext, title, description ou body.');
+    $tags = array_values(array_intersect(PR_TAGS, (array)($in['tags'] ?? []))); if (!$tags) $tags = ['Saúde'];
+    $src = (string)($in['sourceUrl'] ?? ''); if ($src !== '' && !preg_match('~^https://(www\.)?drpauloreismetabolica\.com\.br/~', $src)) fail('Fonte precisa ser do site drpauloreismetabolica.com.br.');
+    $srcT = $tx($in['sourceTitle'] ?? '', 160);
+    $video = (string)($in['video'] ?? ''); if ($video !== '' && !preg_match('~^https://(www\.)?(youtube\.com/(watch\?v=|shorts/)|youtu\.be/)[A-Za-z0-9_-]{11}~', $video)) $video = '';
+    $pid = preg_replace('/[^a-z0-9]/', '', (string)($in['pauta'] ?? ''));
+    $P0 = prdep(); if (in_array($ext, $P0['done'], true)) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
+    $why = prCan($P0, true); if ($why !== true) out(['ok' => false, 'limite' => true, 'error' => $why], 429);
+    $file = prImage((string)($in['img'] ?? ''));
+    $res = locked(function () use ($ext, $title, $desc, $body, $tags, $src, $srcT, $video, $pid, $file) {
+      $P = prdep(); if (in_array($ext, $P['done'], true)) return ['dup' => true];
+      $why = prCan($P, true); if ($why !== true) return ['lim' => $why];
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+      if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
+      $nid = bin2hex(random_bytes(6)); $sign = trim((string)($P['cfg']['sign'] ?? '')) ?: PR_SIGN;
+      $full = $body . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.";
+      $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => $sign, 'editor' => '', 'sponsored' => false,
+        'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'pr', 'tags' => $tags, 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+      $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
+      wr('estado', $st); wr('publico', $pb); $rv = bump();
+      $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
+      array_unshift($P['pub'], ['id' => $nid, 'title' => $title, 'ext' => $ext, 'at' => time(), 'tags' => $tags, 'src' => $src, 'pauta' => $pid]); $P['pub'] = array_slice($P['pub'], 0, 300);
+      if ($pid !== '') foreach ($P['pautas'] as &$x) if ($x['id'] === $pid) { $x['st'] = 'publicada'; $x['news'] = $nid; $x['at'] = time(); }
+      unset($x);
+      array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Publicou no portal: “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 60);
+      wr('prdep', $P); return ['id' => $nid, 'rev' => $rv];
+    });
+    if (!empty($res['dup'])) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
+    if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
+    if (!empty($res['err'])) fail($res['err'], 409);
+    out(['ok' => true, 'id' => $res['id'], 'imagem' => $file ? true : false]);
+
+  case 'pr_get':
+    me(); $P = prdep(); $pubIds = array_column($P['pub'], 'id');
+    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => PR_SIGN, 'tags' => PR_TAGS, 'hoje' => prToday($P), 'podePublicar' => prCan($P), 'pautas' => array_slice($P['pautas'], 0, 60), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log'], 'fonte' => prFonte()]);
+  case 'pr_pauta_add':
+    $u = me(); $t = p('titulo', 160); $o = mb_substr(trim(strip_tags((string)($_POST['orientacao'] ?? ''))), 0, 3000);
+    if ($t === '' && $o === '') fail('Escreva o assunto da pauta.');
+    $links = array_values(array_filter(array_map('trim', explode("\n", (string)($_POST['links'] ?? ''))), fn($x) => preg_match('~^https://(www\.)?drpauloreismetabolica\.com\.br/~', $x)));
+    $x = ['id' => bin2hex(random_bytes(5)), 'titulo' => $t, 'orientacao' => $o, 'links' => array_slice($links, 0, 12), 'por' => $u['name'], 'de' => 'portal', 'criada' => time(), 'st' => 'fila'];
+    locked(function () use ($x) { $P = prdep(); array_unshift($P['pautas'], $x); $P['pautas'] = array_slice($P['pautas'], 0, 120); array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Recebeu a pauta “' . mb_substr($x['titulo'] ?: $x['orientacao'], 0, 80) . '” · entra na frente da fila']); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P); });
+    out(['ok' => true]);
+  case 'pr_pauta_del':
+    me(); $pid = preg_replace('/[^a-z0-9]/', '', p('id', 20));
+    locked(function () use ($pid) { $P = prdep(); $P['pautas'] = array_values(array_filter($P['pautas'], fn($x) => !($x['id'] === $pid && ($x['st'] ?? '') !== 'publicada'))); wr('prdep', $P); });
+    out(['ok' => true]);
+  case 'pr_cfg':
+    owner();
+    locked(function () { $P = prdep(); $P['cfg']['on'] = p('on', 1) === '1'; $P['cfg']['perDay'] = max(1, min(6, (int)p('perDay', 2))); $P['cfg']['sign'] = p('sign', 120); wr('prdep', $P); });
+    out(['ok' => true]);
 
   /* ---------- Painel ---------- */
   case 'full':

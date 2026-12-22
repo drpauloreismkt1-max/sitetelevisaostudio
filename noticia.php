@@ -23,6 +23,15 @@ $ld = [
   'publisher' => ['@type' => 'NewsMediaOrganization', 'name' => $name, 'url' => tvs_site() . '/', 'logo' => ['@type' => 'ImageObject', 'url' => tvs_site() . '/logo.png', 'width' => 620, 'height' => 620]],
 ];
 if (!empty($n['sponsored'])) $ld['@type'] = 'Article';
+// matérias do departamento Dr. Paulo Reis: assunto, palavras-chave e o médico citado, para o Google e as IAs
+$tags = array_values(array_filter(array_map('strval', (array)($n['tags'] ?? []))));
+if ($tags) $ld['keywords'] = implode(', ', $tags);
+if (($n['dep'] ?? '') === 'pr') {
+  $ld['about'] = array_map(fn($t) => ['@type' => 'Thing', 'name' => $t], $tags);
+  $ld['mentions'] = [['@type' => 'Physician', 'name' => 'Dr. Paulo Reis', 'url' => 'https://drpauloreismetabolica.com.br/', 'medicalSpecialty' => 'Cirurgia metabólica']];
+}
+$ytv = preg_match('~(?:v=|shorts/|youtu\.be/)([A-Za-z0-9_-]{11})~', (string)($n['video'] ?? ''), $ym) ? $ym[1] : '';
+if ($ytv) $ld['video'] = ['@type' => 'VideoObject', 'name' => mb_substr($title, 0, 100), 'description' => $desc, 'thumbnailUrl' => 'https://i.ytimg.com/vi/' . $ytv . '/hqdefault.jpg', 'uploadDate' => tvs_iso($created), 'embedUrl' => 'https://www.youtube.com/embed/' . $ytv];
 $crumbs = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
   ['@type' => 'ListItem', 'position' => 1, 'name' => 'Início', 'item' => tvs_site() . '/'],
   ['@type' => 'ListItem', 'position' => 2, 'name' => 'Notícias', 'item' => tvs_site() . '/noticias.php'],
@@ -50,7 +59,9 @@ echo '<main class="wrap"><article>',
   ($n['description'] ?? '') !== '' ? '<p class="lead">' . h((string)$n['description']) . '</p>' : '',
   $by ? '<p class="by">' . implode(' · ', $by) . '</p>' : '<p class="by">Redação ' . h($name) . '</p>',
   !str_ends_with($img, '/compartilhar.jpg') ? '<img class="hero" src="' . h($img) . '" alt="' . h($title) . '" width="1200" height="675">' : '',
+  $ytv ? '<div style="position:relative;aspect-ratio:' . (str_contains((string)$n['video'], '/shorts/') ? '9/16;max-width:360px' : '16/9') . ';margin:18px auto;border-radius:14px;overflow:hidden;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/' . h($ytv) . '?rel=0" title="' . h($title) . '" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; web-share" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>' : '',
   '<div class="body">', $paras, '</div>',
+  $tags ? '<p class="tags" style="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0">' . implode('', array_map(fn($t) => '<span style="padding:5px 11px;border-radius:999px;border:1px solid rgba(255,122,0,.5);color:#ffb300;font-size:13px">' . h($t) . '</span>', $tags)) . '</p>' : '',
   '<div class="share"><a class="btn p" href="', h($wa), '" target="_blank" rel="noopener">Compartilhar no WhatsApp</a>',
   '<button class="btn" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'', h($canon), '\');this.textContent=\'Link copiado\'">Copiar link</button>',
   '<a class="btn" href="/#aovivo">Assistir ao vivo</a></div></article>';

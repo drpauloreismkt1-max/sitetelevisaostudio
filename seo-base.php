@@ -76,7 +76,8 @@ function tvs_linkify(string $t): string {
   $t = h($t);
   return preg_replace_callback('#https?://[^\s<)\];,]+#', function ($m) {
     $u = rtrim($m[0], '.:'); $rest = substr($m[0], strlen($u));
-    return '<a href="' . $u . '" rel="nofollow noopener" target="_blank">' . $u . '</a>' . $rest;
+    $own = preg_match('~^https://(www\.)?drpauloreismetabolica\.com\.br/~', html_entity_decode($u)); // site parceiro: link normal (ajuda o Google a ligar os dois sites)
+    return '<a href="' . $u . '" rel="' . ($own ? 'noopener' : 'nofollow noopener') . '" target="_blank">' . $u . '</a>' . $rest;
   }, $t);
 }
 function tvs_date(int $t): string { $d = new DateTime('@' . $t); $d->setTimezone(new DateTimeZone('America/Sao_Paulo')); return $d->format('d/m/Y \à\s H:i'); }
