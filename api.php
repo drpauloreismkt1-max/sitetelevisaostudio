@@ -149,7 +149,7 @@ function autoCfg(): array {
 }
 function autoToday(array $A, string $dep): int {
   $tz = new DateTimeZone('America/Sao_Paulo'); $d = (new DateTime('now', $tz))->format('Y-m-d'); $n = 0;
-  foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep && (new DateTime('@' . (int)$x['at']))->setTimezone($tz)->format('Y-m-d') === $d) $n++;
+  foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep && empty($x['pl']) && (new DateTime('@' . (int)$x['at']))->setTimezone($tz)->format('Y-m-d') === $d) $n++;
   return $n;
 }
 /** assunto sensível (crime, acusação, investigação, Justiça): sempre vai para aprovação manual */
@@ -185,14 +185,19 @@ function autoRun(): void {
   if (time() - $last < 240) return;
   @file_put_contents($f, (string)time());
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G');
-  if ($h < 6 || $h >= 23) return;
-  locked(function () {
+  $horario = !($h < 6 || $h >= 23);
+  locked(function () use ($horario) {
     $A = autoCfg(); $did = false;
-    foreach (AUTO_DEPS as $dep => $depName) {
+    // 1ª passada: plantão sai na hora, 24h por dia, fora do limite diário e sem esperar o intervalo
+    // 2ª passada: matérias comuns, só das 6h às 23h, respeitando o limite e o intervalo
+    foreach ([true, false] as $pl) foreach (AUTO_DEPS as $dep => $depName) {
       $cf = $A['cfg'][$dep]; if (empty($cf['on'])) continue;
-      $lim = max(1, (int)$cf['perDay']); if (autoToday($A, $dep) >= $lim) continue;
-      $lastAt = 0; foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep) { $lastAt = max($lastAt, (int)$x['at']); }
-      $gap = (int)floor(17 * 3600 / $lim); if (time() - $lastAt < $gap) continue;
+      if (!$pl) {
+        if (!$horario) continue;
+        $lim = max(1, (int)$cf['perDay']); if (autoToday($A, $dep) >= $lim) continue;
+        $lastAt = 0; foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep && empty($x['pl'])) { $lastAt = max($lastAt, (int)$x['at']); }
+        $gap = (int)floor(17 * 3600 / $lim); if (time() - $lastAt < $gap) continue;
+      }
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); if (!is_array($st) || !isset($st['content'])) return;
       $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []];
       $pool = [];
@@ -204,7 +209,8 @@ function autoRun(): void {
         $d = $x['d']; $isBm = ($d['dep'] ?? '') === 'bm';
         if (($dep === 'bm') !== $isBm) continue;
         if (in_array($d['dep'] ?? '', ['pr', 'sj'], true)) continue;            // matérias dos outros departamentos em modo manual ficam para aprovação
-        if (!empty($d['plantao']) || (($d['created'] ?? 0) < $min && empty($d['lib']))) continue;     // plantão e texto velho: aprovação manual (salvo se a equipe conferiu e liberou)
+        if (empty($d['plantao']) !== !$pl) continue;                           // cada passada pega só o seu tipo
+        if ((($d['created'] ?? 0) < ($pl ? time() - 12 * 3600 : $min)) && empty($d['lib'])) continue;   // texto velho: aprovação manual (plantão vence em 12h)
         if (!isset(AUTO_EDS[$d['ed'] ?? ''])) continue;
         if (in_array($d['ext'] ?? $d['id'] ?? '', $A['done'], true)) continue;
         if (autoSens($d) && empty($d['libSens'])) continue;
@@ -214,16 +220,16 @@ function autoRun(): void {
       $d = $pick['d']; $nid = bin2hex(random_bytes(6)); $edN = AUTO_EDS[$d['ed']];
       $file = autoArte((string)$d['title'], $edN);
       $body = (string)$d['body'] . (!empty($d['sources']) ? "\nFontes: " . implode('; ', (array)$d['sources']) . '.' : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.";
-      $n = ['id' => $nid, 'created' => time(), 'ed' => $d['ed'], 'title' => $d['title'], 'description' => $d['description'] ?? '', 'body' => $body, 'plantao' => false, 'head' => false, 'author' => '', 'editor' => '', 'sponsored' => false,
+      $n = ['id' => $nid, 'created' => time(), 'ed' => $d['ed'], 'title' => $d['title'], 'description' => $d['description'] ?? '', 'body' => $body, 'plantao' => $pl, 'head' => false, 'author' => '', 'editor' => '', 'sponsored' => false,
         'video' => $d['video'] ?? '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'auto' => $dep] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
       $pb = rd('publico') ?: [];
       $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
       if ($pick['w'] === 'c') { array_splice($cx['drafts'], $pick['i'], 1); wr('caixa', $cx); }
       else array_splice($st['content']['drafts'], $pick['i'], 1);
-      $st['content']['draftsPublished'] = array_slice(array_merge([['title' => $d['title'], 'ed' => $d['ed'], 'dep' => $d['dep'] ?? '', 'at' => time(), 'plantao' => false, 'story' => false, 'auto' => true]], $st['content']['draftsPublished'] ?? []), 0, 30);
+      $st['content']['draftsPublished'] = array_slice(array_merge([['title' => $d['title'], 'ed' => $d['ed'], 'dep' => $d['dep'] ?? '', 'at' => time(), 'plantao' => $pl, 'story' => false, 'auto' => true]], $st['content']['draftsPublished'] ?? []), 0, 30);
       wr('estado', $st); wr('publico', $pb); bump();
       $A['done'][] = (string)($d['ext'] ?? $d['id'] ?? ''); $A['done'] = array_slice($A['done'], -2000);
-      array_unshift($A['pub'], ['id' => $nid, 'dep' => $dep, 'title' => $d['title'], 'ed' => $d['ed'], 'at' => time()]); $A['pub'] = array_slice($A['pub'], 0, 400);
+      array_unshift($A['pub'], ['id' => $nid, 'dep' => $dep, 'title' => $d['title'], 'ed' => $d['ed'], 'at' => time()] + ($pl ? ['pl' => true] : [])); $A['pub'] = array_slice($A['pub'], 0, 400);
       $did = true;
     }
     if ($did) wr('autopub', $A);
