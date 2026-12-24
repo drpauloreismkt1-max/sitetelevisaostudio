@@ -164,7 +164,8 @@ function tvs_head(string $title, string $desc, string $canon, string $img, strin
   $name = tvs_name();
   header('Content-Type: text/html; charset=utf-8');
   header('Cache-Control: public, max-age=300');
-  echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+  header("Content-Security-Policy: frame-ancestors 'self'");
+  echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>(function(){try{if(!/^https?:$/.test(location.protocol))return;var h=location.hostname.toLowerCase().replace(/^www\./,\'\');if(/(^|\.)claude\.ai$|(^|\.)claudeusercontent\.com$|^localhost$|^127\.0\.0\.1$|^\[::1\]$/.test(h))return;var ok=[\'portaltelevisaostudio.com.br\',\'televisaostudio.com.br\'];if(ok.indexOf(h)<0){location.replace(\'https://portaltelevisaostudio.com.br\'+location.pathname+location.search+location.hash);return}if(window.top!==window.self){try{var t=window.top.location.hostname.toLowerCase().replace(/^www\./,\'\');if(ok.indexOf(t)<0)throw 0}catch(e){try{window.top.location.replace(location.href)}catch(x){}document.addEventListener(\'DOMContentLoaded\',function(){document.body.innerHTML=\'<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;color:#fff;font:600 16px system-ui;text-align:center;padding:20px"><a href="https://portaltelevisaostudio.com.br\'+location.pathname+\'" target="_top" style="color:#ffb300">Abra este conteúdo no site oficial da Televisão Studio</a></div>\'})}}}catch(e){}})();</script><meta name="viewport" content="width=device-width,initial-scale=1">',
     '<title>', h($title), '</title><meta name="description" content="', h($desc), '">',
     '<link rel="canonical" href="', h($canon), '">',
     '<meta name="robots" content="', $index ? 'index,follow,max-image-preview:large,max-snippet:-1' : 'noindex,follow', '">',
