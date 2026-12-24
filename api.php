@@ -692,7 +692,7 @@ switch ($a) {
       $st = json_decode((string)(rdRaw('estado') ?? '{}'), true) ?: []; $cx = rd('caixa') ?: [];
       $L = [];
       foreach (array_merge($cx['drafts'] ?? [], $st['content']['drafts'] ?? []) as $d) $L[] = ['id' => $d['id'] ?? '', 'criado' => date('c', (int)($d['created'] ?? 0)), 'horas' => round((time() - (int)($d['created'] ?? 0)) / 3600, 1), 'dep' => $d['dep'] ?? '', 'ed' => $d['ed'] ?? '', 'plantao' => !empty($d['plantao']), 'sensivel' => autoSens($d), 'liberada' => !empty($d['lib']),
-        'title' => $d['title'] ?? '', 'description' => $d['description'] ?? '', 'body' => mb_substr((string)($d['body'] ?? ''), 0, 1500)];
+        'title' => $d['title'] ?? '', 'description' => $d['description'] ?? '', 'nota' => (string)($d['iaNote'] ?? ''), 'body' => mb_substr((string)($d['body'] ?? ''), 0, 1500)];
       out(['ok' => true, 'agora' => date('c'), 'rascunhos' => $L]);
     }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
@@ -771,13 +771,18 @@ switch ($a) {
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
     if ($a === 'pr_state' && rd('prdep') === null) locked(function () { if (rd('prdep') !== null) return; $P = prdep(); $P['cfg']['start'] = (new DateTime('today', new DateTimeZone('America/Sao_Paulo')))->getTimestamp(); wr('prdep', $P); }); // grava o início do departamento uma única vez
     if ($a === 'pr_state') prAviso();
-    if ($a === 'pr_state') { $P = prdep(); out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => prCan($P), 'hoje' => prToday($P), 'pautas' => array_values(array_filter($P['pautas'], fn($x) => ($x['st'] ?? '') === 'fila' && (int)($x['desde'] ?? 0) <= time())), 'feitos' => array_slice($P['done'], -400), 'recentes' => array_slice($P['pub'], 0, 30)]); }
+    if ($a === 'pr_state') { $P = prdep(); out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => prCan($P), 'hoje' => prToday($P), 'pautas' => array_values(array_filter($P['pautas'], fn($x) => ($x['st'] ?? '') === 'fila' && (int)($x['desde'] ?? 0) <= time())), 'feitos' => array_slice($P['done'], -400), 'recentes' => array_slice($P['pub'], 0, 30), 'agendadas' => array_values(array_map(fn($x) => ['id' => $x['id'], 'titulo' => $x['titulo'], 'liberadaEm' => date('c', (int)$x['desde'])], array_filter($P['pautas'], fn($x) => ($x['st'] ?? '') === 'fila' && (int)($x['desde'] ?? 0) > time())))]); }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
     if ($a === 'pr_note') { $m = mb_substr(trim(strip_tags((string)($in['msg'] ?? ''))), 0, 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $P = prdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(9, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P); }); out(['ok' => true]); }
     if ($a === 'pr_pauta_agent') { // pauta enviada pela equipe técnica a pedido do dono (prioridade; 'desde' segura a pauta até a data)
       $t = mb_substr(trim(strip_tags((string)($in['titulo'] ?? ''))), 0, 160); $o = mb_substr(trim(strip_tags((string)($in['orientacao'] ?? ''))), 0, 4000);
       if ($t === '' || $o === '') fail('Pauta sem título ou orientação.');
       $links = array_values(array_filter(array_map('trim', (array)($in['links'] ?? [])), fn($x) => preg_match('~^https://[^\s<>"]+$~', $x)));
+      $eid = preg_replace('/[^a-f0-9]/', '', (string)($in['id'] ?? ''));
+      if ($eid !== '') { // corrigir uma pauta existente (mantém a situação dela)
+        $ok = locked(function () use ($eid, $t, $o, $in) { $P = prdep(); $hit = false; foreach ($P['pautas'] as &$x) if (($x['id'] ?? '') === $eid) { $x['titulo'] = $t; $x['orientacao'] = $o; if (isset($in['links'])) $x['links'] = array_slice(array_values(array_filter(array_map('trim', (array)$in['links']), fn($u) => preg_match('~^https://[^\s<>"]+$~', $u))), 0, 12); $hit = true; } unset($x); if ($hit) { array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Pauta corrigida a pedido do dono: “' . mb_substr($t, 0, 80) . '”']); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P); } return $hit; });
+        if (!$ok) fail('Pauta não encontrada.', 404); out(['ok' => true, 'id' => $eid]);
+      }
       $x = ['id' => bin2hex(random_bytes(5)), 'titulo' => $t, 'orientacao' => $o, 'links' => array_slice($links, 0, 12), 'por' => 'Dono do portal', 'de' => 'portal', 'criada' => time(), 'st' => 'fila', 'prioridade' => true, 'desde' => max(0, (int)($in['desde'] ?? 0))];
       locked(function () use ($x) { $P = prdep(); array_unshift($P['pautas'], $x); $P['pautas'] = array_slice($P['pautas'], 0, 120); array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Pauta prioritária do dono: “' . mb_substr($x['titulo'], 0, 80) . '”' . ($x['desde'] > time() ? ' · liberada em ' . date('d/m', $x['desde']) : ' · entra na frente da fila')]); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P); });
       out(['ok' => true, 'id' => $x['id']]); }
