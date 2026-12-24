@@ -4616,7 +4616,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     ['Redação e ao vivo', ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo']],
     ['Comercial', ['anunciantes', 'pacotes', 'metrics']],
     ['Produção', ['producao']],
-    ['Gestão', ['messages', 'settings', 'assistente']]
+    ['Gestão', ['administracao', 'messages', 'settings', 'assistente']]
   ];
   var TM_ALL = [].concat.apply([], TM_GROUPS.map(function (g) { return g[1]; }));
   var TM_PROF = {
@@ -5697,6 +5697,25 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     ['Editor de imagem', 'Arte própria, sem foto de artista', '#ff7a00', '#ff3d00', '<rect x="-6" y="-4" width="12" height="9" rx="2"/><circle cx="-2" cy="-1" r="1.4"/><path d="M-6 4l4-3 3 2 2-1 3 2"/>', ['Montando a arte da Televisão Studio', 'Escrevendo cidade e data na arte', 'Conferindo no celular', 'Arte pronta', 'Mídia anexada']],
     ['Gestor da fila e da agenda', 'Adiados, cancelados e repetidos', '#ffb300', '#8a4b12', '<path d="M-6 -4h12M-6 0h12M-6 4h12"/><circle cx="4" cy="4" r="1.5"/>', ['Conferindo eventos dos próximos 10 dias', 'Atualizando adiados e cancelados', 'Barrando matéria repetida', 'Tirando da agenda o que já passou', 'Agenda em ordem']]
   ].forEach(function (a) { AG.push(a); });
+  // Departamento Administração: 15 agentes (5 jornalistas, 5 advogados, 5 administradores) revisam e acompanham todo o portal
+  var ADM0 = AG.length;
+  [
+    ['Editor-chefe geral', 'Qualidade, manchetes e equilíbrio', '#ffb300', '#ff3d00', '<path d="M-5 5h10M-4 5V-1l4-5 4 5v6"/><path d="M0 1v4"/>', ['Lendo tudo o que saiu na última hora', 'Conferindo a manchete do portal', 'Equilibrando as editorias', 'Aprovou a revisão', 'Portal em ordem']],
+    ['Checador de fatos', 'Cada fato contra a fonte', '#c9cbd1', '#ff7a00', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Abrindo as fontes da matéria', 'Conferindo nomes, datas e números', 'Procurando informação sem fonte', 'Fatos conferidos', 'Matéria checada']],
+    ['Revisor de texto', 'Português, clareza e títulos', '#ffd54a', '#ff7a00', '<path d="M-5 5l3-1 7-7-2-2-7 7z"/>', ['Lendo do começo ao fim', 'Corrigindo acentos e vírgulas', 'Ajustando o título', 'Corrigiu o texto', 'Texto revisado']],
+    ['Ombudsman', 'Imparcialidade e correções', '#ff7a00', '#b81e00', '<circle cx="0" cy="-2" r="3"/><path d="M-5 6c1-3 3-4 5-4s4 1 5 4"/>', ['Lendo como o leitor lê', 'Procurando opinião disfarçada', 'Conferindo se os dois lados falaram', 'Registrou a correção', 'Leitor respeitado']],
+    ['Editor de SEO e Google Notícias', 'Títulos, palavras-chave e Discover', '#ffb300', '#ff7a00', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Conferindo a palavra-chave no título', 'Olhando o sitemap de notícias', 'Conferindo a imagem para o Discover', 'Otimizou a matéria', 'Pronto para o Google']],
+    ['Advogado · Imprensa', 'Calúnia, difamação e direito de resposta', '#c9cbd1', '#6d6f77', '<path d="M0 -6v12M-6 -3h12M-6 -3l-2 5h4zM6 -3l-2 5h4z"/>', ['Lendo acusações e nomes citados', 'Conferindo “suspeito” e “investigado”', 'Avaliando risco de processo', 'Parecer jurídico emitido', 'Sem risco']],
+    ['Advogado · Direito autoral e imagem', 'Plágio, fotos e créditos', '#ffd54a', '#6d6f77', '<rect x="-6" y="-4" width="12" height="9" rx="2"/><circle cx="-2" cy="-1" r="1.4"/><path d="M-6 4l4-3 3 2 2-1 3 2"/>', ['Comparando o texto com a fonte', 'Conferindo a origem da imagem', 'Conferindo o crédito das fontes', 'Parecer jurídico emitido', 'Direitos respeitados']],
+    ['Advogado · LGPD e privacidade', 'Dados de leitores, vítimas e menores', '#ff7a00', '#6d6f77', '<rect x="-5" y="-1" width="10" height="7" rx="1.5"/><path d="M-3 -1v-2a3 3 0 0 1 6 0v2"/>', ['Procurando dados pessoais expostos', 'Conferindo vítimas e menores', 'Olhando os formulários do site', 'Parecer jurídico emitido', 'Privacidade protegida']],
+    ['Advogado · Publicidade médica', 'Normas do CFM nas matérias de saúde', '#ffb300', '#6d6f77', '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" transform="scale(.45) translate(-12 -12)"/>', ['Lendo as matérias de saúde', 'Procurando promessa de resultado', 'Conferindo o aviso médico', 'Parecer jurídico emitido', 'Dentro das normas']],
+    ['Advogado · Eleitoral e consumidor', 'Política, eventos e ingressos', '#c9cbd1', '#6d6f77', '<path d="M-6 -4h12v9h-12z"/><path d="M-3 -1h6M-3 2h4"/>', ['Lendo as matérias de política', 'Conferindo a agenda de eventos', 'Conferindo o aviso de ingressos', 'Parecer jurídico emitido', 'Sem risco']],
+    ['Diretor de operações', 'Todas as equipes funcionando', '#ff7a00', '#ff3d00', '<circle cx="0" cy="0" r="5.5"/><path d="M0 -3v3l2 2"/>', ['Conferindo se cada equipe publicou', 'Olhando a fila de rascunhos', 'Conferindo horários e limites', 'Registrou a operação', 'Tudo rodando']],
+    ['Analista de audiência', 'Números reais do Dashboard', '#ffb300', '#ff7a00', '<path d="M-6 5V1M-2 5V-3M2 5V-1M6 5V-6"/>', ['Lendo as visitas de hoje', 'Comparando com ontem', 'Vendo o que o leitor mais lê', 'Anotou as tendências', 'Análise pronta']],
+    ['Gestor comercial', 'Patrocínio e anunciantes', '#ffd54a', '#ff7a00', '<path d="M-6 -2h12v7h-12z"/><path d="M-3 -2v-2a3 3 0 0 1 6 0v2"/>', ['Olhando o mídia kit', 'Procurando editorias para patrocínio', 'Anotando oportunidades', 'Registrou as oportunidades', 'Pronto para vender']],
+    ['Gestor de segurança e tecnologia', 'Site no ar, velocidade e acessos', '#c9cbd1', '#ff7a00', '<path d="M-6 -4h12v8h-12z"/><path d="M-2 6h4M0 4v2"/>', ['Testando o site e o painel', 'Conferindo a velocidade', 'Olhando o sitemap e o robots', 'Sistema conferido', 'Tudo seguro']],
+    ['Diretor de estratégia e crescimento', 'Metas, Google e relatório do dia', '#ffb300', '#ff3d00', '<path d="M-6 5l4-4 3 2 5-6"/><path d="M2 -3h4v4"/>', ['Juntando o trabalho das equipes', 'Comparando com as metas', 'Escrevendo as recomendações', 'Fechou o relatório', 'Plano do dia pronto']]
+  ].forEach(function (a) { AG.push(a); });
   // órgãos cobertos: chave, nome, agente (posição no departamento), fontes oficiais, editoria do site
   var BM_ORG = [
     ['senado', 'Senado Federal', 1, 'Agência Senado · senado.leg.br', 'politica'],
@@ -6040,6 +6059,62 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (dl) { if (!confirm('Remover este evento da agenda?')) return; window.TVS_SRV.req('sj_evento_del', { id: dl.getAttribute('data-sj-del') }).then(function (j) { if (j.ok) { toast('Evento removido.'); sjLoad(true); } else toast(j.error || 'Erro.', true); }); return; }
     var cf = e.target.closest && e.target.closest('[data-sj-cfg]');
     if (cf) window.TVS_SRV.req('sj_cfg', { on: document.getElementById('sj-on').checked ? '1' : '0', perDay: document.getElementById('sj-pd').value }).then(function (j) { if (j.ok) { toast('Configurações salvas.'); sjLoad(true); } else toast(j.error || 'Erro.', true); });
+  });
+
+  /* ---------- Departamento Administração ---------- */
+  var ADD = { d: null, busy: false, err: '', rel: -1 };
+  function admLoad(force) {
+    if (ADD.busy || (ADD.d && !force) || !(window.TVS_SRV && window.TVS_SRV.on())) return;
+    ADD.busy = true;
+    window.TVS_SRV.req('adm_get').then(function (j) { ADD.busy = false; if (j.ok) { ADD.d = j; ADD.err = ''; } else ADD.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'administracao' || ST.tab === 'inicio') render(); }).catch(function () { ADD.busy = false; ADD.err = 'Sem conexão com o servidor.'; if (ST.tab === 'administracao') render(); });
+  }
+  function admMd(t) { return esc(t).replace(/^### (.*)$/gm, '<b style="display:block;margin-top:10px">$1</b>').replace(/^## (.*)$/gm, '<b style="display:block;margin-top:12px;font-size:15px">$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^- (.*)$/gm, '• $1').replace(/\n/g, '<br>'); }
+  function renderAdministracao() {
+    var srvOn = window.TVS_SRV && window.TVS_SRV.on(); if (srvOn) admLoad();
+    var d = ADD.d || { cfg: { gate: true }, hoje: { ok: 0, corrigida: 0, retirada: 0 }, fila: [], log: [], alertas: [], rel: [], retiradas: [] };
+    var abertos = d.alertas.filter(function (x) { return !x.visto; }).length;
+    var tag = function (t) { return '<span class="pr-tag">' + t + '</span>'; };
+    var when = function (t) { return new Date(t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+    var cor = { alto: '#ff5a4a', medio: '#ffb300', baixo: '#9aa0a6' };
+    var grp = function (t, a, b) { return '<p class="rd-team-h">' + t + '</p><div class="rd-team">' + AG.slice(ADM0 + a, ADM0 + b).map(function (x, k) { return agentCard(x, ADM0 + a + k); }).join('') + '</div>'; };
+    return PR_CSS +
+      '<section class="pr-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span>' + ['5 jornalistas', '5 advogados', '5 administradores'].map(tag).join('') + '</div>' +
+      '<h1>Departamento Administração</h1><p>15 agentes de IA revisam tudo o que acontece no portal, de hora em hora, dia e noite. Plantão, matérias de Saúde e do Dr. Paulo Reis só vão ao ar depois da aprovação deles; o resto é auditado logo depois de publicado. Eles corrigem sozinhos português, título e crédito de fonte e tiram do ar o que tiver risco jurídico, sempre avisando você aqui.</p></section>' +
+      (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : ADD.err ? '<span class="rd-flag">' + esc(ADD.err) + '</span>' : !ADD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
+      '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje.ok || 0) + '</b><span>matérias aprovadas hoje</span></div><div class="rd-stat"><b>' + (d.hoje.corrigida || 0) + '</b><span>corrigidas hoje</span></div><div class="rd-stat"><b>' + (d.hoje.retirada || 0) + '</b><span>tiradas do ar hoje</span></div><div class="rd-stat"><b>' + d.fila.length + '</b><span>esperando revisão antes de publicar</span></div></div>' +
+      '<section class="rd-sec"><h2 class="sec-title" style="display:flex;align-items:center;gap:10px">Alertas' + (abertos ? ' <span class="pr-st wt">' + abertos + ' novo' + (abertos > 1 ? 's' : '') + '</span>' : '') + '</h2><div class="pr-card">' +
+        (d.alertas.length ? d.alertas.slice(0, 15).map(function (x) { return '<div class="pr-it"><div style="min-width:0;border-left:3px solid ' + (cor[x.nivel] || cor.medio) + ';padding-left:10px"><b>' + esc(x.m) + '</b><small>' + when(x.t) + ' · ' + esc(AG[ADM0 + Math.max(0, Math.min(14, x.ag || 0))][0]) + (x.visto ? '' : ' · <b style="display:inline;color:#ffb300">novo</b>') + '</small></div></div>'; }).join('') + (abertos ? '<p style="margin:12px 0 0"><button class="btn btn-ghost" type="button" data-adm-visto>Marcar todos como vistos</button></p>' : '') : '<p class="muted" style="margin:0">Nenhum alerta. Quando a equipe tirar algo do ar ou segurar uma matéria para você decidir, aparece aqui.</p>') + '</div></section>' +
+      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="pr-24"><i></i>24h</span></h2><div id="adm-team">' +
+        grp('Jornalistas · 5 agentes', 0, 5) + grp('Advogados · 5 agentes', 5, 10) + grp('Administradores · 5 agentes', 10, 15) +
+      '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 40).map(function (e) { return feedRow({ t: when(e.t), i: ADM0 + Math.max(0, Math.min(14, e.ag || 0)), m: esc(e.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe começa na próxima rodada.</p>') + '</div></aside></div>' +
+      (d.fila.length ? '<section class="rd-sec"><h2 class="sec-title">Esperando revisão antes de publicar</h2><div class="pr-card">' + d.fila.map(function (f) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(f.title) + '</b><small>Dr. Paulo Reis · recebida ' + when(f.at) + '</small></div><span class="pr-st wt">Em revisão</span></div>'; }).join('') + '</div></section>' : '') +
+      '<section class="rd-sec"><h2 class="sec-title">Relatório do dia</h2><div class="pr-card">' + (d.rel.length ? d.rel.map(function (r, i) { var open = ADD.rel === i || (ADD.rel === -1 && i === 0); return '<div class="pr-it" style="display:block"><button type="button" data-adm-rel="' + i + '" style="all:unset;cursor:pointer;display:block;width:100%"><b>' + esc(r.data.split('-').reverse().join('/')) + (r.resumo ? ' — ' + esc(r.resumo) : '') + '</b><small>' + (open ? 'Toque para fechar' : 'Toque para ler') + '</small></button>' + (open ? '<div style="margin-top:10px;font-size:14px;line-height:1.55">' + admMd(r.texto) + '</div>' : '') + '</div>'; }).join('') : '<p class="muted" style="margin:0">O primeiro relatório sai no fim do dia (rodada das 22h).</p>') + '</div></section>' +
+      (d.retiradas.length ? '<section class="rd-sec"><h2 class="sec-title">Matérias tiradas do ar</h2><div class="pr-card">' + d.retiradas.map(function (r) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(r.title) + '</b><small>' + when(r.t) + ' · ' + esc(r.nota) + '</small></div>' + (isOwner() ? '<button class="btn btn-ghost" type="button" data-adm-restore="' + esc(r.id) + '">Recolocar no ar</button>' : '') + '</div>'; }).join('') + '</div></section>' : '') +
+      (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Configurações</h2><div class="pr-card"><label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="adm-gate"' + (d.cfg.gate === false ? '' : ' checked') + '> Revisão antes de publicar para Plantão, Saúde e Dr. Paulo Reis (desligada: essas matérias saem direto e são auditadas depois, como as outras)</label><button class="btn btn-primary" type="button" data-adm-cfg' + (srvOn ? '' : ' disabled') + '>Salvar</button></div></section>' : '') +
+      '<section class="rd-sec"><details class="rd-man"><summary>Como a Administração trabalha</summary><ul>' +
+        '<li>Antes de publicar: Plantão, matérias de Saúde e do Dr. Paulo Reis esperam a aprovação da equipe (rodada de hora em hora). Se houver problema, a matéria fica para a sua decisão na Redação.</li>' +
+        '<li>Depois de publicar: todas as outras matérias são lidas por jornalistas e advogados na rodada seguinte.</li>' +
+        '<li>Corrigem sozinhos: português, título, linha fina e crédito de fonte.</li>' +
+        '<li>Tiram do ar: o que tiver risco jurídico (acusação sem prova, exposição de vítima ou menor, plágio, promessa médica, risco eleitoral). Você recebe o alerta e pode recolocar no ar aqui.</li>' +
+        '<li>Os administradores acompanham se cada equipe está publicando, a audiência real, a segurança do site e entregam o relatório do dia.</li>' +
+        '<li>Os advogados de IA reduzem o risco, mas não substituem um advogado: em notificação, processo ou pedido de direito de resposta, eles preparam o caso e indicam levar a um advogado.</li>' +
+      '</ul></details></section>';
+  }
+  setInterval(function () {
+    var team = document.getElementById('adm-team');
+    if (!team || document.getElementById('adm').hidden) return;
+    var k = Math.floor(Math.random() * 15), i = ADM0 + k, a = AG[i];
+    RD.step[i] = ((RD.step[i] || 0) + 1) % a[5].length;
+    var s = RD.step[i], last = s === a[5].length - 1; RD.on[i] = !last;
+    var el = document.getElementById('ag-' + i);
+    if (el) { el.classList.toggle('on', RD.on[i]); document.getElementById('ag-st-' + i).textContent = a[5][s] + (last ? '' : '…'); document.getElementById('ag-pr-' + i).style.width = Math.round((s + 1) / a[5].length * 100) + '%'; document.getElementById('ag-pl-' + i).textContent = RD.on[i] ? 'Trabalhando' : 'Aguardando'; }
+  }, 1300);
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var rl = e.target.closest('[data-adm-rel]'); if (rl) { var i = +rl.getAttribute('data-adm-rel'); ADD.rel = (ADD.rel === i || (ADD.rel === -1 && i === 0)) ? -2 : i; render(); return; }
+    if (e.target.closest('[data-adm-visto]')) { window.TVS_SRV.req('adm_visto').then(function () { admLoad(true); }); return; }
+    var rs = e.target.closest('[data-adm-restore]'); if (rs) { if (!confirm('Recolocar esta matéria no ar?')) return; window.TVS_SRV.req('adm_restore', { id: rs.getAttribute('data-adm-restore') }).then(function (j) { if (j.ok) { toast(j.msg); admLoad(true); } else toast(j.error || 'Erro.', true); }); return; }
+    if (e.target.closest('[data-adm-cfg]')) window.TVS_SRV.req('adm_cfg', { gate: document.getElementById('adm-gate').checked ? '1' : '0' }).then(function (j) { if (j.ok) { toast(j.msg); admLoad(true); } else toast(j.error || 'Erro.', true); });
   });
 
   /* ---------- Departamento Dr. Paulo Reis ---------- */
@@ -6633,7 +6708,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['administracao', 'Administração', 'shield'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['shorts', 'Programas (Shorts)', 'tv'], ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -6790,6 +6865,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var tile = function (tab, n, t, d) { if (!tabAllowed([tab])) return ''; return '<button class="shortcut" data-tab-go="' + tab + '"><div class="ico">' + ico((TABS.filter(function (x) { return x[0] === tab; })[0] || [])[2] || (COLS[tab] ? COLS[tab].icon : 'gear')) + '</div><span class="count">' + n + '</span><div><h3>' + t + '</h3><p>' + d + '</p></div></button>'; };
     return (ST.host === 'servidor' ? '' : DEMO_NOTE) + '<div class="work-head"><h1>Olá, ' + esc(String(ST.account.name || ST.account.user || '').split(' ')[0]) + '</h1><button class="btn btn-ghost" data-demo-site>Ver o site</button></div>' +
       (tabAllowed(['metrics']) ? '<button type="button" class="ds-homebtn" data-tab-go="metrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span style="flex:1"><b>Dashboard · Métricas</b><small>Pessoas no site agora, acessos por dia, mês e ano, conteúdo e mídia kit</small></span><span class="go">Abrir</span></button>' : '') +
+      (tabAllowed(['administracao']) ? (function () { if (window.TVS_SRV && window.TVS_SRV.on()) admLoad(); var ab = ADD.d ? ADD.d.alertas.filter(function (x) { return !x.visto; }).length : 0; return '<button type="button" class="sj-homebtn" data-tab-go="administracao">' + ico('shield') + '<span style="flex:1"><b>Departamento Administração</b><small>15 agentes · jornalistas, advogados e administradores revisando tudo 24h' + (ab ? ' · <b style="display:inline;color:#160700">' + ab + ' alerta' + (ab > 1 ? 's' : '') + ' novo' + (ab > 1 ? 's' : '') + '</b>' : '') + '</small></span><span class="go" style="flex:0 0 auto;padding:8px 14px;border-radius:999px;background:#160700;color:#ffcf4a;font-weight:800">Abrir</span></button>'; })() : '') +
       (tabAllowed(['sertanejo']) ? '<button type="button" class="sj-homebtn" data-tab-go="sertanejo">' + ico('star') + '<span style="flex:1"><b>Departamento Sertanejo &amp; Rodeio</b><small>8 agentes · Agenda Sertaneja · shows, rodeios e festas em Goiás e no Brasil</small></span><span class="go" style="flex:0 0 auto;padding:8px 14px;border-radius:999px;background:#160700;color:#ffcf4a;font-weight:800">Abrir</span></button>' : '') +
       (tabAllowed(['drpaulo']) ? '<button type="button" class="pr-homebtn" data-tab-go="drpaulo">' + ico('cross') + '<span><b>Departamento Dr. Paulo Reis</b><small>10 agentes · 24h · matérias de saúde a partir do drpauloreismetabolica.com.br</small></span><span class="go">Abrir</span></button>' : '') +
       regraOuro(true) + '<p class="work-lead">' + (ST.account.prevLogin ? 'Seu acesso anterior foi em ' + fmtDate(ST.account.prevLogin) + '. Se não foi você, troque a senha em Segurança.' : 'Bem-vindo ao painel da Televisão Studio.') + '</p>' +
@@ -6990,7 +7066,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }

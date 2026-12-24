@@ -187,7 +187,7 @@ function autoRun(): void {
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G');
   $horario = !($h < 6 || $h >= 23);
   locked(function () use ($horario) {
-    $A = autoCfg(); $did = false;
+    $A = autoCfg(); $did = false; $gate = admGate();
     // 1ª passada: plantão sai na hora, 24h por dia, fora do limite diário e sem esperar o intervalo
     // 2ª passada: matérias comuns, só das 6h às 23h, respeitando o limite e o intervalo
     foreach ([true, false] as $pl) foreach (AUTO_DEPS as $dep => $depName) {
@@ -212,6 +212,7 @@ function autoRun(): void {
         if (empty($d['plantao']) !== !$pl) continue;                           // cada passada pega só o seu tipo
         if ((($d['created'] ?? 0) < ($pl ? time() - 12 * 3600 : $min)) && empty($d['lib'])) continue;   // texto velho: aprovação manual (plantão vence em 12h)
         if (!isset(AUTO_EDS[$d['ed'] ?? ''])) continue;
+        if (!empty($d['admNo']) || ($gate && admPrecisa($d) && empty($d['admOk']))) continue; // plantão e Saúde: só depois da Administração
         if (in_array($d['ext'] ?? $d['id'] ?? '', $A['done'], true)) continue;
         if (autoSens($d) && empty($d['libSens'])) continue;
         $pick = $x; break;
@@ -235,6 +236,45 @@ function autoRun(): void {
     if ($did) wr('autopub', $A);
   });
 }
+
+/* ---------- Departamento Administração: 15 agentes (jornalistas, advogados e administradores) revisam tudo ---------- */
+function admdep(): array {
+  $A = rd('admdep') ?: [];
+  $A['cfg'] = ($A['cfg'] ?? []) + ['gate' => true, 'start' => time()];
+  foreach (['fila', 'rev', 'log', 'alertas', 'rel', 'retiradas'] as $k) $A[$k] = $A[$k] ?? [];
+  return $A;
+}
+/** revisão antes de publicar ligada (plantão, Saúde e Dr. Paulo Reis) */
+function admGate(): bool { $A = rd('admdep') ?: []; return !isset($A['cfg']['gate']) || !empty($A['cfg']['gate']); }
+function admLog(array &$A, int $ag, string $m): void { array_unshift($A['log'], ['t' => time(), 'ag' => max(0, min(14, $ag)), 'm' => mb_substr($m, 0, 220)]); $A['log'] = array_slice($A['log'], 0, 80); }
+function admAlert(array &$A, string $nivel, string $m, int $ag = 10, string $nid = ''): void {
+  array_unshift($A['alertas'], ['id' => bin2hex(random_bytes(4)), 't' => time(), 'nivel' => in_array($nivel, ['baixo', 'medio', 'alto'], true) ? $nivel : 'medio', 'm' => mb_substr($m, 0, 400), 'ag' => $ag, 'nid' => $nid, 'visto' => false]);
+  $A['alertas'] = array_slice($A['alertas'], 0, 80);
+}
+/** aplica uma mudança numa notícia publicada (no painel e no site); devolve a notícia ou null */
+function admNewsEdit(string $id, callable $fn): ?array {
+  $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+  if (!is_array($st) || !isset($st['content'])) return null;
+  $got = null;
+  foreach (($st['content']['news'] ?? []) as $i => $n) if (($n['id'] ?? '') === $id) { $r = $fn($n); if ($r === false) array_splice($st['content']['news'], $i, 1); else $st['content']['news'][$i] = $r; $got = $n; break; }
+  foreach (($pb['news'] ?? []) as $i => $n) if (($n['id'] ?? '') === $id) { $r = $fn($n); if ($r === false) array_splice($pb['news'], $i, 1); else $pb['news'][$i] = $r; $got = $got ?? $n; break; }
+  if ($got === null) return null;
+  wr('estado', $st); wr('publico', $pb); bump();
+  return $got;
+}
+function admFix(array $n, array $fix): array {
+  foreach (['title' => 140, 'description' => 300, 'body' => 20000] as $k => $max) {
+    $v = trim(strip_tags((string)($fix[$k] ?? ''))); if ($v !== '') $n[$k] = mb_substr($v, 0, $max);
+  }
+  return $n;
+}
+function admUrl(string $id, string $title): string {
+  $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','é'=>'e','ê'=>'e','í'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ü'=>'u','ç'=>'c']);
+  $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
+  return 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $id;
+}
+/** rascunhos que só saem depois da Administração: plantão e Saúde */
+function admPrecisa(array $d): bool { return !empty($d['plantao']) || ($d['ed'] ?? '') === 'saude'; }
 
 /* ---------- Departamento Sertanejo & Rodeio ---------- */
 const SJ_SIGN = 'Redação Sertanejo & Rodeio · Televisão Studio';
@@ -775,6 +815,18 @@ switch ($a) {
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
       if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
       $nid = bin2hex(random_bytes(6)); $sign = trim((string)($P['cfg']['sign'] ?? '')) ?: PR_SIGN;
+      if (admGate()) { // revisão da Administração antes de ir ao ar
+        $full = $body . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . PR_AVISO;
+        $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => $sign, 'editor' => '', 'sponsored' => false,
+          'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'pr', 'tags' => $tags, 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+        $AD = admdep(); $AD['fila'][] = ['id' => $nid, 'tipo' => 'pr', 'at' => time(), 'pauta' => $pid, 'n' => $n]; $AD['fila'] = array_slice($AD['fila'], -40);
+        admLog($AD, 0, 'Recebeu do Dr. Paulo Reis para revisar antes de publicar: “' . mb_substr($title, 0, 90) . '”'); wr('admdep', $AD);
+        $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
+        array_unshift($P['pub'], ['id' => '', 'title' => $title, 'ext' => $ext, 'at' => time(), 'tags' => $tags, 'src' => $src, 'pauta' => $pid, 'adm' => $nid]); $P['pub'] = array_slice($P['pub'], 0, 300);
+        if ($pid !== '') foreach ($P['pautas'] as &$x) if ($x['id'] === $pid) { $x['st'] = 'revisao'; } unset($x);
+        array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Enviou para revisão da Administração: “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 60);
+        wr('prdep', $P); return ['adm' => true];
+      }
       $full = $body . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . PR_AVISO;
       $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => $sign, 'editor' => '', 'sponsored' => false,
         'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'pr', 'tags' => $tags, 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
@@ -791,6 +843,7 @@ switch ($a) {
     if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
     if (!empty($res['err'])) fail($res['err'], 409);
     if (!empty($res['fila'])) out(['ok' => true, 'fila' => true, 'msg' => 'Publicação automática desligada: a matéria foi para a fila de aprovação da Redação.']);
+    if (!empty($res['adm'])) out(['ok' => true, 'revisao' => true, 'msg' => 'Matéria enviada para a revisão da Administração. Ela vai ao ar assim que for aprovada (conta no limite do dia).']);
     $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
     out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id'], 'imagem' => $file ? true : false]);
@@ -798,6 +851,141 @@ switch ($a) {
   case 'sj_agenda':
     header('Cache-Control: public, max-age=300');
     out(['ok' => true, 'aviso' => SJ_AVISO, 'eventos' => array_map(fn($e) => array_intersect_key($e, array_flip(['id', 'titulo', 'artista', 'tipo', 'cidade', 'uf', 'local', 'data', 'fim', 'hora', 'ingressos', 'fonte', 'status', 'obs', 'news'])), sjAgenda())]);
+
+  /* ---------- Administração: agentes ---------- */
+  case 'adm_state':
+  case 'adm_note':
+  case 'adm_review':
+  case 'adm_approve':
+  case 'adm_alert':
+  case 'adm_report':
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    if ($a === 'adm_state') {
+      $A = admdep(); $tz = new DateTimeZone('America/Sao_Paulo'); $now = new DateTime('now', $tz);
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $cx = rd('caixa') ?: [];
+      $pend = [];
+      foreach ($A['fila'] as $f) $pend[] = ['tipo' => 'pr', 'id' => $f['id'], 'recebida' => date('c', (int)$f['at']), 'departamento' => 'Dr. Paulo Reis', 'title' => $f['n']['title'], 'description' => $f['n']['description'], 'body' => $f['n']['body'], 'ed' => 'saude'];
+      $lim = time() - 36 * 3600;
+      foreach (array_merge($cx['drafts'] ?? [], $st['content']['drafts'] ?? []) as $d) {
+        if (!admPrecisa($d) || !empty($d['admOk']) || !empty($d['admNo']) || in_array($d['dep'] ?? '', ['pr', 'sj'], true)) continue;
+        if ((int)($d['created'] ?? 0) < (!empty($d['plantao']) ? time() - 12 * 3600 : $lim)) continue;
+        $pend[] = ['tipo' => 'rascunho', 'id' => (string)($d['id'] ?? ''), 'recebida' => date('c', (int)($d['created'] ?? 0)), 'departamento' => ($d['dep'] ?? '') === 'bm' ? 'Brasília e Mundo' : 'Redação', 'plantao' => !empty($d['plantao']), 'ed' => $d['ed'] ?? '', 'title' => $d['title'] ?? '', 'description' => $d['description'] ?? '', 'body' => $d['body'] ?? '', 'sources' => $d['sources'] ?? []];
+      }
+      $rec = [];
+      foreach (($st['content']['news'] ?? []) as $n) {
+        if ((int)($n['created'] ?? 0) < time() - 30 * 3600) continue;
+        if (isset($A['rev'][$n['id'] ?? ''])) continue;
+        $rec[] = ['id' => $n['id'], 'publicada' => date('c', (int)$n['created']), 'ed' => $n['ed'] ?? '', 'departamento' => ($n['dep'] ?? '') === 'pr' ? 'Dr. Paulo Reis' : (($n['ed'] ?? '') === 'sertanejo' ? 'Sertanejo & Rodeio' : (($n['auto'] ?? '') === 'bm' ? 'Brasília e Mundo' : 'Redação')), 'plantao' => !empty($n['plantao']), 'title' => $n['title'] ?? '', 'description' => $n['description'] ?? '', 'body' => $n['body'] ?? '', 'url' => admUrl((string)$n['id'], (string)($n['title'] ?? ''))];
+        if (count($rec) >= 40) break;
+      }
+      $d0 = stRead('d-' . $now->format('Y-m-d')); $d1 = stRead('d-' . (clone $now)->modify('-1 day')->format('Y-m-d'));
+      $AU = autoCfg(); $hoje = $now->format('Y-m-d'); $pubHoje = 0; $porEd = [];
+      foreach (($st['content']['news'] ?? []) as $n) if ((new DateTime('@' . (int)($n['created'] ?? 0)))->setTimezone($tz)->format('Y-m-d') === $hoje) { $pubHoje++; $e = $n['ed'] ?? '?'; $porEd[$e] = ($porEd[$e] ?? 0) + 1; }
+      $last = 0; foreach (($st['content']['news'] ?? []) as $n) $last = max($last, (int)($n['created'] ?? 0));
+      $relHoje = false; foreach ($A['rel'] as $r) if (($r['data'] ?? '') === $hoje) $relHoje = true;
+      out(['ok' => true, 'agora' => $now->format('c'), 'cfg' => $A['cfg'], 'pendentes' => $pend, 'revisar' => $rec,
+        'operacao' => ['publicadasHoje' => $pubHoje, 'porEditoria' => $porEd, 'ultimaPublicacao' => $last ? date('c', $last) : null, 'rascunhosNaFila' => count($cx['drafts'] ?? []) + count($st['content']['drafts'] ?? []),
+          'redacaoHoje' => autoToday($AU, 'rd'), 'brasiliaHoje' => autoToday($AU, 'bm'), 'drPauloHoje' => prToday(prdep()), 'sertanejoHoje' => sjToday(sjdep()), 'agendaSertaneja' => count(sjAgenda()),
+          'audiencia' => ['hoje' => ['visitas' => (int)($d0['pv'] ?? 0), 'visitantes' => (int)($d0['uv'] ?? 0)], 'ontem' => ['visitas' => (int)($d1['pv'] ?? 0), 'visitantes' => (int)($d1['uv'] ?? 0)], 'agora' => stLive()]],
+        'relatorioDeHojeFeito' => $relHoje, 'alertasAbertos' => count(array_filter($A['alertas'], fn($x) => empty($x['visto']))), 'log' => array_slice($A['log'], 0, 12)]);
+    }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    $ag = max(0, min(14, (int)($in['ag'] ?? 0))); $nota = mb_substr(trim(strip_tags((string)($in['nota'] ?? $in['msg'] ?? ''))), 0, 400);
+    if ($a === 'adm_note') { if ($nota === '') fail('Mensagem vazia.'); locked(function () use ($ag, $nota) { $A = admdep(); admLog($A, $ag, $nota); wr('admdep', $A); }); out(['ok' => true]); }
+    if ($a === 'adm_alert') { if ($nota === '') fail('Alerta vazio.'); locked(function () use ($ag, $nota, $in) { $A = admdep(); admAlert($A, (string)($in['nivel'] ?? 'medio'), $nota, $ag, preg_replace('/[^a-z0-9]/', '', (string)($in['id'] ?? ''))); wr('admdep', $A); }); out(['ok' => true]); }
+    if ($a === 'adm_report') {
+      $tx = mb_substr(trim(strip_tags((string)($in['texto'] ?? ''))), 0, 12000); if ($tx === '') fail('Relatório vazio.');
+      $r = ['data' => (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'), 't' => time(), 'resumo' => mb_substr(trim(strip_tags((string)($in['resumo'] ?? ''))), 0, 400), 'texto' => $tx];
+      locked(function () use ($r) { $A = admdep(); $A['rel'] = array_values(array_filter($A['rel'], fn($x) => ($x['data'] ?? '') !== $r['data'])); array_unshift($A['rel'], $r); $A['rel'] = array_slice($A['rel'], 0, 40); admLog($A, 14, 'Entregou o relatório do dia ' . date('d/m', $r['t'])); wr('admdep', $A); });
+      out(['ok' => true]);
+    }
+    $id = preg_replace('/[^a-z0-9]/', '', (string)($in['id'] ?? '')); if ($id === '') fail('Informe o id.');
+    $fix = is_array($in['fix'] ?? null) ? $in['fix'] : [];
+    if ($a === 'adm_review') {
+      $sts = in_array($in['status'] ?? '', ['ok', 'corrigida', 'retirada'], true) ? $in['status'] : 'ok';
+      $res = locked(function () use ($id, $sts, $fix, $nota, $ag) {
+        $A = admdep();
+        if ($sts === 'retirada') {
+          $got = admNewsEdit($id, fn($n) => false); if (!$got) return ['err' => 'Notícia não encontrada.'];
+          array_unshift($A['retiradas'], ['t' => time(), 'nota' => $nota, 'ag' => $ag, 'n' => $got]); $A['retiradas'] = array_slice($A['retiradas'], 0, 60);
+          admAlert($A, 'alto', 'Matéria tirada do ar: “' . mb_substr((string)$got['title'], 0, 100) . '”. Motivo: ' . $nota, $ag, $id);
+          admLog($A, $ag, 'Tirou do ar por risco: “' . mb_substr((string)$got['title'], 0, 90) . '”');
+        } elseif ($sts === 'corrigida') {
+          $got = admNewsEdit($id, fn($n) => admFix($n, $fix)); if (!$got) return ['err' => 'Notícia não encontrada.'];
+          admLog($A, $ag, 'Corrigiu: “' . mb_substr((string)($fix['title'] ?? $got['title']), 0, 90) . '”' . ($nota !== '' ? ' · ' . $nota : ''));
+        } else admLog($A, $ag, 'Revisou e aprovou: ' . ($nota !== '' ? $nota : 'matéria ' . $id));
+        $A['rev'][$id] = ['st' => $sts, 'nota' => $nota, 'at' => time(), 'ag' => $ag];
+        if (count($A['rev']) > 900) { uasort($A['rev'], fn($x, $y) => $y['at'] <=> $x['at']); $A['rev'] = array_slice($A['rev'], 0, 700, true); }
+        wr('admdep', $A); return ['ok' => true];
+      });
+      if (!empty($res['err'])) fail($res['err'], 404);
+      out(['ok' => true]);
+    }
+    // adm_approve: decide sobre o que espera revisão antes de publicar
+    $okv = !empty($in['ok']); $tipo = ($in['tipo'] ?? '') === 'pr' ? 'pr' : 'rascunho';
+    $res = locked(function () use ($id, $okv, $tipo, $fix, $nota, $ag) {
+      $A = admdep();
+      if ($tipo === 'pr') {
+        $i = null; foreach ($A['fila'] as $k => $f) if ($f['id'] === $id) $i = $k; if ($i === null) return ['err' => 'Não está na fila.'];
+        $f = $A['fila'][$i]; array_splice($A['fila'], $i, 1); $n = admFix($f['n'], $fix);
+        $P = prdep();
+        if ($okv) {
+          $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: []; if (!is_array($st) || !isset($st['content'])) return ['err' => 'Estado do portal indisponível.'];
+          $n['created'] = time();
+          $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []); wr('estado', $st); wr('publico', $pb); bump();
+          foreach ($P['pub'] as &$x) if (($x['adm'] ?? '') === $id) { $x['id'] = $id; unset($x['adm']); } unset($x);
+          if (!empty($f['pauta'])) foreach ($P['pautas'] as &$x) if ($x['id'] === $f['pauta']) { $x['st'] = 'publicada'; $x['news'] = $id; $x['at'] = time(); } unset($x);
+          array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Administração aprovou e publicou: “' . mb_substr($n['title'], 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P);
+          $A['rev'][$id] = ['st' => 'ok', 'nota' => $nota, 'at' => time(), 'ag' => $ag]; admLog($A, $ag, 'Aprovou e publicou (Dr. Paulo Reis): “' . mb_substr($n['title'], 0, 90) . '”');
+          wr('admdep', $A); return ['url' => admUrl($id, $n['title'])];
+        }
+        // reprovada: vai para a aprovação do dono na Redação
+        $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []];
+        $cx['drafts'][] = ['id' => bin2hex(random_bytes(6)), 'ext' => 'pr-' . ($n['ext'] ?? $id), 'created' => time(), 'title' => $n['title'], 'description' => $n['description'], 'body' => $n['body'], 'ed' => 'saude', 'dep' => 'pr', 'org' => '', 'plantao' => false, 'head' => false, 'sugHead' => false,
+          'sources' => [], 'video' => $n['video'] ?? '', 'ia' => 'reprovado', 'iaNote' => 'Administração: ' . $nota, 'textoOk' => false, 'img' => ['stock' => 'indisponivel'], 'imgChoice' => '', 'arte' => ['v' => 0, 'st' => 'aprovada', 'note' => 'Arte gerada pelo painel a partir do título.'], 'arteOk' => false];
+        $cx['drafts'] = array_slice($cx['drafts'], -80); wr('caixa', $cx);
+        $P['pub'] = array_values(array_filter($P['pub'], fn($x) => ($x['adm'] ?? '') !== $id)); wr('prdep', $P); // não conta no limite do dia
+        admAlert($A, 'medio', 'Matéria do Dr. Paulo Reis segurada para a sua decisão: “' . mb_substr($n['title'], 0, 100) . '”. Motivo: ' . $nota, $ag);
+        admLog($A, $ag, 'Segurou para o dono decidir (Dr. Paulo Reis): “' . mb_substr($n['title'], 0, 90) . '”'); wr('admdep', $A); return ['ok' => true];
+      }
+      // rascunho de plantão ou Saúde (Redação / Brasília e Mundo)
+      $hit = false; $tt = '';
+      $cx = rd('caixa') ?: []; $cx['drafts'] = $cx['drafts'] ?? []; foreach ($cx['drafts'] as &$d) if ((string)($d['id'] ?? '') === $id) { $d = admFix($d, $fix); if ($okv) $d['admOk'] = true; else $d['admNo'] = $nota ?: 'Reprovada pela Administração'; $hit = true; $tt = (string)$d['title']; } unset($d);
+      if ($hit) wr('caixa', $cx);
+      else { $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); if (!is_array($st)) $st = ['content' => []]; $st['content']['drafts'] = $st['content']['drafts'] ?? []; foreach ($st['content']['drafts'] as &$d) if ((string)($d['id'] ?? '') === $id) { $d = admFix($d, $fix); if ($okv) $d['admOk'] = true; else $d['admNo'] = $nota ?: 'Reprovada pela Administração'; $hit = true; $tt = (string)$d['title']; } unset($d); if ($hit) { wr('estado', $st); bump(); } }
+      if (!$hit) return ['err' => 'Rascunho não encontrado.'];
+      if ($okv) admLog($A, $ag, 'Liberou para publicar: “' . mb_substr($tt, 0, 90) . '”');
+      else { admAlert($A, 'medio', 'Rascunho segurado para a sua decisão na Redação: “' . mb_substr($tt, 0, 100) . '”. Motivo: ' . $nota, $ag); admLog($A, $ag, 'Segurou para o dono decidir: “' . mb_substr($tt, 0, 90) . '”'); }
+      wr('admdep', $A); return ['ok' => true];
+    });
+    if (!empty($res['err'])) fail($res['err'], 404);
+    out(['ok' => true] + (isset($res['url']) ? ['url' => $res['url']] : []));
+
+  /* ---------- Administração: painel ---------- */
+  case 'adm_get':
+    me(); $A = admdep(); $tz = new DateTimeZone('America/Sao_Paulo'); $hoje = (new DateTime('now', $tz))->format('Y-m-d'); $c = ['ok' => 0, 'corrigida' => 0, 'retirada' => 0];
+    foreach ($A['rev'] as $r) if ((new DateTime('@' . (int)$r['at']))->setTimezone($tz)->format('Y-m-d') === $hoje) $c[$r['st']] = ($c[$r['st']] ?? 0) + 1;
+    out(['ok' => true, 'cfg' => $A['cfg'], 'hoje' => $c, 'fila' => array_map(fn($f) => ['id' => $f['id'], 'title' => $f['n']['title'], 'at' => $f['at']], $A['fila']), 'log' => $A['log'], 'alertas' => $A['alertas'], 'rel' => array_slice($A['rel'], 0, 15),
+      'retiradas' => array_map(fn($r) => ['id' => $r['n']['id'], 'title' => $r['n']['title'], 't' => $r['t'], 'nota' => $r['nota']], array_slice($A['retiradas'], 0, 20))]);
+  case 'adm_cfg':
+    owner(); $g = p('gate', 2) === '1';
+    locked(function () use ($g) { $A = admdep(); $A['cfg']['gate'] = $g; admLog($A, 10, $g ? 'O dono ligou a revisão antes de publicar.' : 'O dono desligou a revisão antes de publicar.'); wr('admdep', $A); });
+    out(['ok' => true, 'msg' => $g ? 'Revisão antes de publicar ligada.' : 'Revisão antes de publicar desligada: as matérias voltam a sair direto.']);
+  case 'adm_visto':
+    me(); locked(function () { $A = admdep(); foreach ($A['alertas'] as &$x) $x['visto'] = true; unset($x); wr('admdep', $A); }); out(['ok' => true]);
+  case 'adm_restore':
+    owner(); $id = preg_replace('/[^a-z0-9]/', '', p('id', 20));
+    $ok = locked(function () use ($id) {
+      $A = admdep(); foreach ($A['retiradas'] as $i => $r) if (($r['n']['id'] ?? '') === $id) {
+        $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: []; if (!is_array($st) || !isset($st['content'])) return false;
+        $st['content']['news'] = array_merge([$r['n']], $st['content']['news'] ?? []); $pb['news'] = array_merge([$r['n']], $pb['news'] ?? []); wr('estado', $st); wr('publico', $pb); bump();
+        array_splice($A['retiradas'], $i, 1); $A['rev'][$id] = ['st' => 'ok', 'nota' => 'Recolocada no ar pelo dono', 'at' => time(), 'ag' => 0]; admLog($A, 10, 'O dono recolocou no ar: “' . mb_substr((string)$r['n']['title'], 0, 90) . '”'); wr('admdep', $A); return true;
+      }
+      return false;
+    });
+    if (!$ok) fail('Matéria não encontrada entre as retiradas.', 404);
+    out(['ok' => true, 'msg' => 'Matéria de volta ao ar.']);
 
   case 'sj_state':
   case 'sj_publish':
