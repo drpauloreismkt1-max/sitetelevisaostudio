@@ -1,13 +1,19 @@
 <?php
-/* Imagem da notícia (tirada da arte publicada), para o Google e para o WhatsApp */
+/* Imagem da notícia em JPG 1200×675 (Google Notícias, Google Discover e WhatsApp).
+   Usa a foto da matéria/arte quando existe; senão monta uma arte da marca. Fica guardada em cache. */
 declare(strict_types=1);
 require __DIR__ . '/seo-base.php';
 $id = preg_replace('/[^a-f0-9]/', '', (string)($_GET['n'] ?? ''));
-$r = ($id !== '' && tvs_portal_on()) ? tvs_story_raster($id) : null;
-if (!$r) { header('Location: /compartilhar.jpg', true, 302); exit; }
-$bin = base64_decode($r[1], true);
-if ($bin === false) { header('Location: /compartilhar.jpg', true, 302); exit; }
-header('Content-Type: image/' . $r[0]);
-header('Cache-Control: public, max-age=86400');
+$n = null;
+if ($id !== '' && tvs_portal_on()) foreach (tvs_pub()['news'] ?? [] as $x) if ((string)($x['id'] ?? '') === $id) { $n = $x; break; }
+if (!$n) { header('Location: /compartilhar.jpg', true, 302); exit; }
+$f = tvs_og_jpg($n);
+if ($f === '' || !is_file($f)) {
+  $r = tvs_story_raster($id);
+  if ($r && ($bin = base64_decode($r[1], true)) !== false) { header('Content-Type: image/' . $r[0]); header('Cache-Control: public, max-age=86400'); echo $bin; exit; }
+  header('Location: /compartilhar.jpg', true, 302); exit;
+}
+header('Content-Type: image/jpeg');
+header('Cache-Control: public, max-age=604800');
 header('X-Content-Type-Options: nosniff');
-echo $bin;
+readfile($f);

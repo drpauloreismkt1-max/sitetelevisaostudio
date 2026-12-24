@@ -72,9 +72,61 @@ function tvs_story_raster(string $newsId): ?array {
 }
 function tvs_news_img(array $n): string {
   $f = (string)($n['file'] ?? '');
+  // foto de verdade (JPG/PNG/WebP) grande o bastante: usa direto
+  if (($n['fileKind'] ?? '') === 'image' && preg_match('~^uploads/[\w/.-]+\.(jpe?g|png|webp)$~i', $f)) { $sz = @getimagesize(__DIR__ . '/' . $f); if ($sz && $sz[0] >= 1200) return tvs_site() . '/' . $f; }
+  // senão: JPG 1200×675 gerado pelo portal (com a foto da arte, quando houver)
+  if (function_exists('imagettftext') && function_exists('imagejpeg')) return tvs_site() . '/imagem.php?n=' . rawurlencode((string)$n['id']);
   if (($n['fileKind'] ?? '') === 'image' && str_starts_with($f, 'uploads/') && !str_ends_with($f, '.svg')) return tvs_site() . '/' . $f;
   if (tvs_story_raster((string)$n['id'])) return tvs_site() . '/imagem.php?n=' . rawurlencode((string)$n['id']);
   return tvs_site() . '/compartilhar.jpg';
+}
+/** foto (binário) da matéria: arquivo enviado, foto dentro da arte ou do story */
+function tvs_news_photo(array $n): ?string {
+  $f = (string)($n['file'] ?? '');
+  if (($n['fileKind'] ?? '') === 'image' && preg_match('~^uploads/[\w/.-]+\.(jpe?g|png|webp)$~i', $f) && is_file(__DIR__ . '/' . $f)) return (string)file_get_contents(__DIR__ . '/' . $f);
+  $r = tvs_story_raster((string)($n['id'] ?? ''));
+  return $r ? (base64_decode($r[1], true) ?: null) : null;
+}
+/** monta (uma vez) o JPG 1200×675 da matéria e devolve o caminho do arquivo em cache */
+function tvs_og_jpg(array $n): string {
+  if (!function_exists('imagettftext') || !function_exists('imagejpeg')) return '';
+  $id = preg_replace('/[^a-f0-9]/', '', (string)($n['id'] ?? '')); if ($id === '') return '';
+  $dir = __DIR__ . '/uploads/og'; if (!is_dir($dir)) { @mkdir($dir, 0755, true); @file_put_contents("$dir/index.html", ''); }
+  $out = "$dir/$id-" . substr(md5((string)($n['title'] ?? '') . '|' . ($n['file'] ?? '') . '|v3'), 0, 8) . '.jpg';
+  if (is_file($out)) return $out;
+  $W = 1200; $H = 675; $im = imagecreatetruecolor($W, $H); if (!$im) return '';
+  $fb = __DIR__ . '/fonts/Inter-ExtraBold.otf'; $fm = __DIR__ . '/fonts/Inter-SemiBold.otf';
+  if (!is_file($fb) || !is_file($fm)) return '';
+  $c = fn($r, $g, $b, $a = 0) => imagecolorallocatealpha($im, $r, $g, $b, $a);
+  // fundo: foto (cortada para 16:9) ou degradê da marca
+  $photo = tvs_news_photo($n); $hasPhoto = false;
+  if ($photo && ($src = @imagecreatefromstring($photo))) {
+    $sw = imagesx($src); $sh = imagesy($src); $r = max($W / $sw, $H / $sh); $cw = (int)round($W / $r); $ch = (int)round($H / $r);
+    imagecopyresampled($im, $src, 0, 0, (int)(($sw - $cw) / 2), (int)(($sh - $ch) / 2), $W, $H, $cw, $ch); imagedestroy($src); $hasPhoto = true;
+    for ($y = 0; $y < $H; $y++) { $t = $y / $H; $a = (int)max(0, 127 - (int)(127 * min(1, 0.15 + $t * 1.1))); imageline($im, 0, $y, $W, $y, $c(8, 6, 5, $a)); }
+  } else {
+    for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x += 4) { $t = ($x / $W + $y / $H) / 2; $r = (int)(34 - 28 * $t); $g = (int)(19 - 15 * $t); $b = (int)(8 - 5 * $t); imagefilledrectangle($im, $x, $y, $x + 3, $y, $c(max(0, $r), max(0, $g), max(0, $b))); }
+    for ($i = 0; $i < 40; $i++) imagefilledellipse($im, (int)($W * .92), 0, 1300 - $i * 30, 1300 - $i * 30, $c(255, 122, 0, 126 - (int)($i * 0.32)));
+  }
+  imagefilledrectangle($im, 0, $H - 14, $W, $H, $c(255, 122, 0));
+  // selo da editoria
+  $tag = mb_strtoupper(!empty($n['sponsored']) ? 'Publicidade' : tvs_ed($n['ed'] ?? null));
+  $bb = imagettfbbox(22, 0, $fb, $tag); $tw = $bb[2] - $bb[0] + 44;
+  imagefilledrectangle($im, 64 + 26, 60, 64 + $tw - 26, 112, $c(255, 122, 0)); imagefilledellipse($im, 64 + 26, 86, 52, 52, $c(255, 122, 0)); imagefilledellipse($im, 64 + $tw - 26, 86, 52, 52, $c(255, 122, 0));
+  imagettftext($im, 22, 0, 64 + 22, 95, $c(22, 7, 0), $fb, $tag);
+  // título (até 4 linhas)
+  $title = trim((string)($n['title'] ?? '')); $size = mb_strlen($title) > 80 ? 46 : 54; $maxW = $W - 128; $lines = []; $l = '';
+  foreach (preg_split('/\s+/u', $title) as $w) { $try = trim("$l $w"); $b2 = imagettfbbox($size, 0, $fb, $try); if ($b2[2] - $b2[0] > $maxW && $l !== '') { $lines[] = $l; $l = $w; } else $l = $try; }
+  if ($l !== '') $lines[] = $l;
+  if (count($lines) > 4) { $lines = array_slice($lines, 0, 4); $lines[3] = rtrim($lines[3], ' ,.;:') . '…'; }
+  $lh = (int)($size * 1.36); $y0 = $H - 110 - (count($lines) - 1) * $lh;
+  foreach ($lines as $i => $t) { imagettftext($im, $size, 0, 66, $y0 + $i * $lh + 3, $c(0, 0, 0, 60), $fb, $t); imagettftext($im, $size, 0, 64, $y0 + $i * $lh, $c(255, 255, 255), $fb, $t); }
+  imagettftext($im, 20, 0, 64, $H - 44, $c(255, 179, 0), $fm, 'TELEVISÃO STUDIO · portaltelevisaostudio.com.br');
+  imageinterlace($im, true);
+  $ok = imagejpeg($im, $out, 84); imagedestroy($im);
+  if (!$ok) return '';
+  foreach (glob("$dir/$id-*.jpg") ?: [] as $old) if ($old !== $out) @unlink($old);
+  return $out;
 }
 function tvs_desc(array $n): string {
   $d = trim((string)($n['description'] ?? ''));
@@ -103,7 +155,7 @@ function tvs_head(string $title, string $desc, string $canon, string $img, strin
     '<meta name="robots" content="', $index ? 'index,follow,max-image-preview:large,max-snippet:-1' : 'noindex,follow', '">',
     '<meta property="og:site_name" content="', h($name), '"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="', h($type), '">',
     '<meta property="og:title" content="', h($title), '"><meta property="og:description" content="', h($desc), '"><meta property="og:url" content="', h($canon), '">',
-    '<meta property="og:image" content="', h($img), '"><meta name="twitter:card" content="summary_large_image">',
+    '<meta property="og:image" content="', h($img), '">', (str_contains($img, '/imagem.php') ? '<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">' : ''), '<meta name="twitter:card" content="summary_large_image">',
     '<link rel="icon" href="/logo.png"><meta name="theme-color" content="#0e0e10">', $extra,
     '<style>
 :root{--o1:#ffb300;--o2:#ff7a00;--o3:#ff3d00;--bg:#0b0b0d;--card:#151518;--line:#26262b;--tx:#f4f4f5;--mu:#a1a1aa}
