@@ -25,7 +25,12 @@ const HEAD = "<?php http_response_code(404); exit; ?>\n";
 const VID = ['video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm', 'video/x-m4v' => 'm4v', 'video/3gpp' => '3gp'];
 const IMG = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
 
-function out(array $a, int $code = 200): never { http_response_code($code); echo json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+function out(array $a, int $code = 200): never { http_response_code($code); sendJson((string)json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
+function sendJson(string $j): never {
+  // velocidade: o servidor não comprime JSON sozinho; comprime aqui quando o navegador aceita (o conteúdo público tem ~2 MB)
+  if (strlen($j) > 2048 && !headers_sent() && !ini_get('zlib.output_compression') && function_exists('gzencode') && str_contains((string)($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip')) { $z = gzencode($j, 6); if ($z !== false) { header('Content-Encoding: gzip'); header('Vary: Accept-Encoding'); $j = $z; } }
+  header('Content-Length: ' . strlen($j)); echo $j; exit;
+}
 function fail(string $m, int $code = 400): never { out(['ok' => false, 'error' => $m], $code); }
 function rd(string $n) {
   global $D; $f = "$D/$n.php";
@@ -255,8 +260,7 @@ switch ($a) {
     $raw = rdRaw('publico');
     if ($raw === null) out(['ok' => true, 'empty' => true]);
     $votes = rd('votos') ?: [];
-    echo '{"ok":true,"rev":' . rev() . ',"votes":' . json_encode((object)$votes) . ',"content":' . $raw . '}';
-    exit;
+    sendJson('{"ok":true,"rev":' . rev() . ',"votes":' . json_encode((object)$votes) . ',"content":' . $raw . '}');
 
   case 'contact':
     limit('contato', 5, 600);
