@@ -242,6 +242,7 @@ function prPublicar(array $n, string $ext, string $pauta, string $quem): ?array 
   $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
   if (!is_array($st) || !isset($st['content'])) return null;
   $n['created'] = time(); $n['dep'] = 'pr'; $n['ed'] = 'saude';
+  if (empty($n['file'])) { $n['file'] = autoArte((string)$n['title'], 'Saúde'); $n['fileKind'] = 'image'; }
   $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
   $st['content']['drafts'] = array_values(array_filter($st['content']['drafts'] ?? [], fn($x) => (string)($x['id'] ?? '') !== (string)($n['_draft'] ?? '-')));
   unset($n['_draft']); wr('estado', $st); wr('publico', $pb); bump();
@@ -279,6 +280,10 @@ function admNewsEdit(string $id, callable $fn): ?array {
   return $got;
 }
 function admFix(array $n, array $fix): array {
+  if (($fix['capa'] ?? '') !== '' && empty($n['file'])) { // capa para matéria sem imagem: a arte JPG 1200x675 da equipe de imagens, ou a arte do portal
+    require_once __DIR__ . '/seo-base.php'; $og = ($fix['capa'] === 'og' && !empty($n['id'])) ? tvs_og_file((string)$n['id']) : '';
+    $n['file'] = $og !== '' ? $og : autoArte((string)($n['title'] ?? ''), 'Saúde'); $n['fileKind'] = 'image';
+  }
   foreach (['title' => 140, 'description' => 300, 'body' => 20000] as $k => $max) {
     $v = trim(strip_tags((string)($fix[$k] ?? ''))); if ($v !== '') $n[$k] = mb_substr($v, 0, $max);
   }
