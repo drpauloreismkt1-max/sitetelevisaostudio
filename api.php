@@ -154,7 +154,7 @@ function autoToday(array $A, string $dep): int {
 }
 /** assunto sensível (crime, acusação, investigação, Justiça): sempre vai para aprovação manual */
 function autoSens(array $d): bool {
-  $t = mb_strtolower(($d['title'] ?? '') . ' ' . ($d['description'] ?? '') . ' ' . ($d['body'] ?? ''));
+  $t = mb_strtolower(($d['title'] ?? '') . ' ' . ($d['description'] ?? '')); // só título e linha fina: o texto pode citar a polícia ou um disque-denúncia sem ser matéria policial
   return (bool)preg_match('/\b(crime|criminos|homic[ií]d|assassin|latroc[ií]n|feminic[ií]d|estupr|abuso sexual|tr[aá]fico|fac[cç][aã]o|pres[oa]s?\b|pris[aã]o|detid[oa]|flagrante|investiga|inqu[eé]rito|indiciad|den[uú]ncia|denunciad|acusad|acusa[cç]|r[eé]u\b|condenad|processad|processo (judicial|criminal)|a[cç][aã]o (civil|penal)|opera[cç][aã]o (policial|da pol[ií]cia)|pol[ií]cia (civil|federal|militar)|mandado|busca e apreens|corrup[cç]|propina|lavagem de dinheiro|fraude|golpe|furto|roubo|assalt|sequestr|tiroteio|baleado|esfaquead|agress|viol[eê]ncia|stf|stj|tribunal|juiz|ju[ií]za|julgament|liminar|minist[eé]rio p[uú]blico|mp-go|mpf|delegad|pf\b|cpi\b|improbidade|cassa[cç])/u', $t);
 }
 /** arte própria (sem foto): fundo da marca, editoria e título */
@@ -207,7 +207,7 @@ function autoRun(): void {
         if (!empty($d['plantao']) || (($d['created'] ?? 0) < $min && empty($d['lib']))) continue;     // plantão e texto velho: aprovação manual (salvo se a equipe conferiu e liberou)
         if (!isset(AUTO_EDS[$d['ed'] ?? ''])) continue;
         if (in_array($d['ext'] ?? $d['id'] ?? '', $A['done'], true)) continue;
-        if (autoSens($d)) continue;
+        if (autoSens($d) && empty($d['libSens'])) continue;
         $pick = $x; break;
       }
       if (!$pick) continue;
@@ -624,15 +624,15 @@ switch ($a) {
       out(['ok' => true, 'agora' => date('c'), 'rascunhos' => $L]);
     }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
-    $lib = array_map('strval', (array)($in['liberar'] ?? [])); $ven = [];
+    $lib = array_map('strval', (array)($in['liberar'] ?? [])); $libS = array_map('strval', (array)($in['liberarSensiveis'] ?? [])); $ven = [];
     foreach ((array)($in['vencidas'] ?? []) as $v) if (is_array($v) && !empty($v['id'])) $ven[(string)$v['id']] = mb_substr(trim(strip_tags((string)($v['motivo'] ?? 'Assunto vencido'))), 0, 200);
-    $r = locked(function () use ($lib, $ven) {
+    $r = locked(function () use ($lib, $libS, $ven) {
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []];
       $nl = 0; $nv = 0; $rej = [];
-      foreach ($cx['drafts'] as $i => &$d) { if (in_array($d['id'] ?? '', $lib, true)) { $d['lib'] = 1; $nl++; } elseif (isset($ven[$d['id'] ?? ''])) { $rej[] = $d + ['iaNote' => 'REPROVADO: ' . $ven[$d['id']]]; unset($cx['drafts'][$i]); $nv++; } } unset($d);
+      foreach ($cx['drafts'] as $i => &$d) { if (in_array($d['id'] ?? '', $libS, true)) { $d['libSens'] = 1; $d['lib'] = 1; $nl++; } elseif (in_array($d['id'] ?? '', $lib, true)) { $d['lib'] = 1; $nl++; } elseif (isset($ven[$d['id'] ?? ''])) { $rej[] = $d + ['iaNote' => 'REPROVADO: ' . $ven[$d['id']]]; unset($cx['drafts'][$i]); $nv++; } } unset($d);
       $cx['drafts'] = array_values($cx['drafts']);
       if (is_array($st) && isset($st['content'])) {
-        foreach (($st['content']['drafts'] ?? []) as $i => &$d) { if (in_array($d['id'] ?? '', $lib, true)) { $d['lib'] = 1; $nl++; } elseif (isset($ven[$d['id'] ?? ''])) { $rej[] = $d; $rej[count($rej) - 1]['iaNote'] = 'REPROVADO: ' . $ven[$d['id']]; unset($st['content']['drafts'][$i]); $nv++; } } unset($d);
+        foreach (($st['content']['drafts'] ?? []) as $i => &$d) { if (in_array($d['id'] ?? '', $libS, true)) { $d['libSens'] = 1; $d['lib'] = 1; $nl++; } elseif (in_array($d['id'] ?? '', $lib, true)) { $d['lib'] = 1; $nl++; } elseif (isset($ven[$d['id'] ?? ''])) { $rej[] = $d; $rej[count($rej) - 1]['iaNote'] = 'REPROVADO: ' . $ven[$d['id']]; unset($st['content']['drafts'][$i]); $nv++; } } unset($d);
         $st['content']['drafts'] = array_values($st['content']['drafts'] ?? []);
         foreach ($rej as &$x) { $x['ia'] = 'reprovado'; } unset($x);
         $st['content']['draftsRejected'] = array_slice(array_merge($rej, $st['content']['draftsRejected'] ?? []), 0, 200);
