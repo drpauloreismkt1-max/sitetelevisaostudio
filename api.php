@@ -204,7 +204,7 @@ function autoRun(): void {
         $d = $x['d']; $isBm = ($d['dep'] ?? '') === 'bm';
         if (($dep === 'bm') !== $isBm) continue;
         if (in_array($d['dep'] ?? '', ['pr', 'sj'], true)) continue;            // matérias dos outros departamentos em modo manual ficam para aprovação
-        if (!empty($d['plantao']) || ($d['created'] ?? 0) < $min) continue;     // plantão e texto velho: aprovação manual
+        if (!empty($d['plantao']) || (($d['created'] ?? 0) < $min && empty($d['lib']))) continue;     // plantão e texto velho: aprovação manual (salvo se a equipe conferiu e liberou)
         if (!isset(AUTO_EDS[$d['ed'] ?? ''])) continue;
         if (in_array($d['ext'] ?? $d['id'] ?? '', $A['done'], true)) continue;
         if (autoSens($d)) continue;
@@ -612,6 +612,38 @@ switch ($a) {
 
 
   /* ---------- Agentes de IA: entregam rascunhos na fila do painel ---------- */
+  case 'agent_backlog':
+  case 'agent_backlog_set':
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    if ($a === 'agent_backlog') {
+      $st = json_decode((string)(rdRaw('estado') ?? '{}'), true) ?: []; $cx = rd('caixa') ?: [];
+      $L = [];
+      foreach (array_merge($cx['drafts'] ?? [], $st['content']['drafts'] ?? []) as $d) $L[] = ['id' => $d['id'] ?? '', 'criado' => date('c', (int)($d['created'] ?? 0)), 'horas' => round((time() - (int)($d['created'] ?? 0)) / 3600, 1), 'dep' => $d['dep'] ?? '', 'ed' => $d['ed'] ?? '', 'plantao' => !empty($d['plantao']), 'sensivel' => autoSens($d), 'liberada' => !empty($d['lib']),
+        'title' => $d['title'] ?? '', 'description' => $d['description'] ?? '', 'body' => mb_substr((string)($d['body'] ?? ''), 0, 1500)];
+      out(['ok' => true, 'agora' => date('c'), 'rascunhos' => $L]);
+    }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    $lib = array_map('strval', (array)($in['liberar'] ?? [])); $ven = [];
+    foreach ((array)($in['vencidas'] ?? []) as $v) if (is_array($v) && !empty($v['id'])) $ven[(string)$v['id']] = mb_substr(trim(strip_tags((string)($v['motivo'] ?? 'Assunto vencido'))), 0, 200);
+    $r = locked(function () use ($lib, $ven) {
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []];
+      $nl = 0; $nv = 0; $rej = [];
+      foreach ($cx['drafts'] as $i => &$d) { if (in_array($d['id'] ?? '', $lib, true)) { $d['lib'] = 1; $nl++; } elseif (isset($ven[$d['id'] ?? ''])) { $rej[] = $d + ['iaNote' => 'REPROVADO: ' . $ven[$d['id']]]; unset($cx['drafts'][$i]); $nv++; } } unset($d);
+      $cx['drafts'] = array_values($cx['drafts']);
+      if (is_array($st) && isset($st['content'])) {
+        foreach (($st['content']['drafts'] ?? []) as $i => &$d) { if (in_array($d['id'] ?? '', $lib, true)) { $d['lib'] = 1; $nl++; } elseif (isset($ven[$d['id'] ?? ''])) { $rej[] = $d; $rej[count($rej) - 1]['iaNote'] = 'REPROVADO: ' . $ven[$d['id']]; unset($st['content']['drafts'][$i]); $nv++; } } unset($d);
+        $st['content']['drafts'] = array_values($st['content']['drafts'] ?? []);
+        foreach ($rej as &$x) { $x['ia'] = 'reprovado'; } unset($x);
+        $st['content']['draftsRejected'] = array_slice(array_merge($rej, $st['content']['draftsRejected'] ?? []), 0, 200);
+        wr('estado', $st); bump();
+      }
+      wr('caixa', $cx);
+      return ['liberadas' => $nl, 'vencidas' => $nv];
+    });
+    @unlink("$D/autopub-ultimo.txt");
+    out(['ok' => true] + $r);
+
   case 'agent_drafts':
   case 'agent_recent':
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
