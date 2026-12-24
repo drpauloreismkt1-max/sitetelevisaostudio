@@ -368,6 +368,8 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .sh-ch{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line-2)}.sh-ch:first-of-type{border-top:0}.sh-ch.off .sh-ch-t{opacity:.55}.sh-ch-t{min-width:0;flex:1 1 220px}.sh-ch-t strong{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:16px}.sh-ch-t a{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sh-ch-t small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .sh-ch-b{display:flex;gap:8px;align-items:center}.sh-ch-b .btn{min-height:38px;padding:6px 12px;font-size:14px}.sh-tg{position:relative;display:inline-block;width:48px;height:28px}.sh-tg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1}.sh-tg i{position:absolute;inset:0;border-radius:99px;background:var(--surface-2);border:1px solid var(--line-2);transition:.2s}.sh-tg i:after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#888;transition:.2s}.sh-tg input:checked+i{background:linear-gradient(135deg,#ffb000,#ff5a1f);border-color:transparent}.sh-tg input:checked+i:after{left:23px;background:#fff}
 .sh-add{margin-top:12px;padding:12px;border-radius:14px;background:rgba(255,122,0,.07)}.sh-addrow{display:flex;gap:8px;margin-top:6px}.sh-addrow input{flex:1;min-width:0}
+.pk-spg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pk-spg .pk-f{min-width:0}.pk-sp select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:600 15px var(--body);padding:0 12px}.pk-spon{display:flex;align-items:center;gap:12px;margin:14px 0 10px;padding:12px;border-radius:14px;background:rgba(255,122,0,.08)}.pk-spb{flex-wrap:wrap}.pk-sp h3 small{font-weight:500;color:var(--muted);font-size:13px}
+@media (min-width:700px){.pk-spg{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tvh-card{background:var(--surface);border:1px solid var(--line-2);border-radius:18px;padding:16px;margin:0 0 14px}.tvh-k{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .tvh-now{border-color:rgba(255,122,0,.45);background:linear-gradient(180deg,rgba(255,122,0,.10),rgba(255,122,0,.02))}.tvh-nowrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.tvh-nowrow>div{flex:1;min-width:0}.tvh-nowrow strong{display:block;font-size:19px}.tvh-nowrow span{color:var(--muted);font-size:14px}
 .tvh-headrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.tvh-headrow h3{margin:0}
@@ -4102,6 +4104,18 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     ],
     extras: [['Comercial na TV do Início (1 mês)', 900, ''], ['Comercial em todos os espaços (1 mês)', 1500, ''], ['Matéria publicitária com produção', 600, ''], ['Matéria publicitária com material do cliente', 350, ''], ['Menção no programa', 200, 'por menção'], ['Participação em programa (entrevista)', 800, ''], ['Participação no podcast (convidado)', 1000, ''], ['Patrocínio de episódio do podcast', 500, 'por episódio']]
   };
+  var SP_DEF = { on: false, meses: 1, bonus: '', bonusMeses: 1, prices: [490, 890, 1290, 1650, 2000, 2390, 2690, 2990, 3250, 3500, 3750, 3990],
+    txt: 'Sua entrevista do programa STUDIO + passando na TV ao vivo do portal da Televisão Studio, com o seu nome, o tema e a categoria na grade de programação.',
+    itens: 'Exibição na TV ao vivo do portal, com a vinheta do programa\nSeu nome, tema e categoria na grade de programação\nHorários fixos e repetição automática ao longo do dia\nAviso antes do fim do contrato para renovar' };
+  function spLogo() {
+    if (window.TVS_IMG.sp || spLogo.busy) return; spLogo.busy = true;
+    fetch('img/studioplus-logo-t.webp').then(function (r) { return r.blob(); }).then(function (bl) { var fr = new FileReader(); fr.onload = function () { window.TVS_IMG.sp = fr.result; if (ST.tab === 'pacotes') pkPreview(); }; fr.readAsDataURL(bl); }).catch(function () { spLogo.busy = false; });
+  }
+  function spPk(P) { P.sp = Object.assign(pkClone(SP_DEF), P.sp || {}); if (!Array.isArray(P.sp.prices) || P.sp.prices.length !== 12) P.sp.prices = SP_DEF.prices.slice(); return P.sp; }
+  function spCalc(sp) {
+    var m = Math.max(1, Math.min(12, +sp.meses || 1)), val = +sp.prices[m - 1] || 0, bm = sp.bonus === 'extra' ? Math.max(1, Math.min(12, +sp.bonusMeses || 1)) : 0;
+    return { m: m, val: val, bonusTotal: sp.bonus === 'total', bm: bm, total: m + bm, pagar: sp.bonus === 'total' ? 0 : val };
+  }
   var PC_DEF = {
     client: '', validity: 15, p2: 600, p4: 1000, cut: 60, hours: 2, cuts: 4,
     incl: 'Estúdio montado com cenário e iluminação profissional\n3 câmeras e microfones profissionais\nOperador técnico durante toda a gravação\nEdição simples: corte do início e do final e correções feitas durante a gravação\nArquivo final em vídeo, em alta qualidade',
@@ -4118,6 +4132,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       ST.pkD.podcast.contact = ST.pkD.pacotes.contact;
       ST.pkD.studio = Object.assign(pkClone(LP_DEF), pkClone(c.studioLp || {})); ST.pkD.studio.hero = Object.assign(pkClone(LP_DEF.hero), ST.pkD.studio.hero || {});
       if (!ST.pkD.pacotes.places) ST.pkD.pacotes.places = pkClone(PK_DEF.places);
+      spPk(ST.pkD.pacotes);
       if (String(ST.pkD.podcast.incl || '').indexOf('com abertura e encerramento') > -1) ST.pkD.podcast.incl = PC_DEF.incl;
       if (String(ST.pkD.podcast.obs || '').indexOf('com legenda') > -1) ST.pkD.podcast.obs = PC_DEF.obs;
       if (!ST.pkD.pacotes.difs) ST.pkD.pacotes.difs = pkClone(PK_DEF.difs);
@@ -4244,6 +4259,35 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       });
     });
     pages.push(pFr('PROPOSTA COMERCIAL', b));
+    // 3b. STUDIO + (só quando ligado nesta proposta)
+    var sp = d.sp;
+    if (sp && sp.on) {
+      var sk = spCalc(Object.assign(pkClone(SP_DEF), sp)), lg = window.TVS_IMG.sp;
+      b = (lg ? '<image href="' + lg + '" x="' + (PW / 2 - 190) + '" y="190" width="380" height="310"/>' : T(PW / 2, 400, 'STUDIO +', 110, { f: FT, w: 900, a: 'middle', c: 'url(#og)' })) +
+        T(PW / 2, 570, 'PROGRAMA STUDIO +', 22, { c: '#ff7a00', w: 700, ls: 6, a: 'middle' }) +
+        T(PW / 2, 645, 'Sua entrevista na TV do portal', 58, { f: FT, w: 900, a: 'middle' }) +
+        TL(PW / 2, 710, wrapT(sp.txt || SP_DEF.txt, 66).slice(0, 4), 26, 38, { c: '#c9cbd1', a: 'middle' });
+      var cy = 710 + Math.min(4, wrapT(sp.txt || SP_DEF.txt, 66).length) * 38 + 40, cx = 90, cwd = PW - 180;
+      b += '<rect x="' + cx + '" y="' + cy + '" width="' + cwd + '" height="300" rx="32" fill="#1a0f06" stroke="url(#og)" stroke-width="4"/>';
+      b += T(cx + 50, cy + 80, sk.m + (sk.m === 1 ? ' MÊS' : ' MESES') + ' NA TV AO VIVO' + (sk.bm ? ' + ' + sk.bm + ' DE BÔNUS' : ''), 28, { w: 800, ls: 2 });
+      if (sk.bonusTotal) {
+        b += T(cx + 50, cy + 190, brl(sk.val), 60, { f: FT, w: 900, c: '#8f9198' }) + '<rect x="' + (cx + 46) + '" y="' + (cy + 166) + '" width="' + (brl(sk.val).length * 34) + '" height="5" fill="#ff5a1f"/>' +
+          T(cx + 50 + brl(sk.val).length * 34 + 40, cy + 190, 'BÔNUS: R$ 0', 60, { f: FT, w: 900, c: 'url(#og)' }) +
+          T(cx + 50, cy + 250, 'Cortesia da Televisão Studio para a sua entrevista.', 26, { c: '#c9cbd1' });
+      } else {
+        b += T(cx + 50, cy + 190, brl(sk.val), 72, { f: FT, w: 900, c: 'url(#og)' }) +
+          T(cx + 50, cy + 250, sk.bm ? 'Valor de ' + sk.m + (sk.m === 1 ? ' mês' : ' meses') + '. Bônus: +' + sk.bm + (sk.bm === 1 ? ' mês grátis' : ' meses grátis') + ', total de ' + sk.total + ' meses na TV.' : 'Valor total por ' + sk.m + (sk.m === 1 ? ' mês' : ' meses') + ' na TV ao vivo do portal.', 26, { c: '#c9cbd1' });
+      }
+      var iy = cy + 370;
+      b += T(90, iy, 'O QUE INCLUI', 22, { c: '#ff7a00', w: 700, ls: 6 }); iy += 56;
+      String(sp.itens || SP_DEF.itens).split('\n').filter(Boolean).slice(0, 6).forEach(function (it) {
+        if (iy > 1560) return;
+        var ls = wrapT(it, 70);
+        b += '<circle cx="104" cy="' + (iy - 8) + '" r="13" fill="url(#og)"/><path d="M98 ' + (iy - 8) + 'l5 5 9-10" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>' + TL(132, iy, ls, 26, 34, { c: '#e6e6ea' });
+        iy += ls.length * 34 + 22;
+      });
+      pages.push(pFr('PROPOSTA COMERCIAL', b));
+    }
     // 4. avulsos + contato
     b = T(90, 300, 'SERVIÇOS AVULSOS', 22, { c: '#ff7a00', w: 700, ls: 6 }) + TL(90, 380, ['Monte do seu jeito'], 64, 78, { f: FT, w: 900 }) +
       T(90, 440, 'Inclui participação em programas e no podcast da Televisão Studio.', 26, { c: '#c9cbd1' });
@@ -4331,7 +4375,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       '<style>.pk-f select{width:100%;min-height:46px;border-radius:12px;background:#000;color:inherit;border:1px solid #2e2e34;padding:0 12px;font:inherit;-webkit-appearance:none;appearance:none}.lp-tools{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.lp-tools .btn{min-height:36px;padding:0 12px;font-size:13px}</style><form class="pk-form" onsubmit="return false" style="max-width:760px">' + f + '</form>';
   }
   function renderPacotes() {
-    var D = pkDraft(), w = ST.pk, h = '';
+    var D = pkDraft(), w = ST.pk, h = ''; if (D.pacotes && D.pacotes.sp && D.pacotes.sp.on) spLogo();
     h += '<div class="work-head"><h1>Pacotes</h1></div><p class="work-lead">Monte e baixe as propostas comerciais da Televisão Studio. Todos os valores e textos são editáveis, e a prévia da proposta muda na hora. Toque em “Salvar alterações” para guardar.</p>' +
       '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Proposta de pacotes</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
       '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>Criar seu Podcast</b><small>Gravação de 2h ou 4h + cortes para redes sociais</small></button>' +
@@ -4357,6 +4401,17 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           pkIn('packs.' + i + '.items', 'O que inclui (um item por linha)', { ta: 1, rows: 4 }) +
           '<label class="pk-hl"><input type="radio" name="pk-hl" data-pk-hl="' + i + '"' + (p.hl ? ' checked' : '') + '> Destacar como “Mais vendido”</label></div>';
       }).join('') + '</div></div>';
+      var sp = spPk(D.pacotes), sk = spCalc(sp);
+      f += '<div class="pk-box pk-sp"><h3><img src="img/studioplus-logo.webp" alt="" width="54" height="44" style="vertical-align:middle;margin-right:8px">STUDIO + <small>(espaço na TV ao vivo do portal)</small></h3>' +
+        '<p class="pk-sub">Tabela de preços. Vale para todas as propostas. O cliente que participou do programa paga para a entrevista passar no portal, ou ganha como bônus.</p><div class="pk-spg">' +
+        sp.prices.map(function (v, i) { return pkIn('sp.prices.' + i, (i + 1) + (i ? ' meses' : ' mês'), { money: 1, cls: 'sm' }); }).join('') + '</div>' +
+        '<div class="pk-spon"><label class="pk-sw2">' + '<input type="checkbox" role="switch" data-pk-sp="on"' + (sp.on ? ' checked' : '') + '><i></i><em>' + (sp.on ? 'Nesta proposta' : 'Fora desta proposta') + '</em></label><b>Incluir o STUDIO + nesta proposta</b></div>' +
+        (sp.on ? '<div class="pk-row"><label class="pk-f sm"><span>Meses contratados</span><select data-pk-sp="meses">' + sp.prices.map(function (v, i) { return '<option value="' + (i + 1) + '"' + (sk.m === i + 1 ? ' selected' : '') + '>' + (i + 1) + (i ? ' meses' : ' mês') + ' · ' + brl(v) + '</option>'; }).join('') + '</select></label></div>' +
+          '<div class="pk-seg pk-spb"><span>Bônus</span><label><input type="radio" name="pk-spb" data-pk-sp="bonus" value=""' + (!sp.bonus ? ' checked' : '') + '> Sem bônus</label><label><input type="radio" name="pk-spb" data-pk-sp="bonus" value="total"' + (sp.bonus === 'total' ? ' checked' : '') + '> Cortesia total (sai de graça)</label><label><input type="radio" name="pk-spb" data-pk-sp="bonus" value="extra"' + (sp.bonus === 'extra' ? ' checked' : '') + '> Meses extras grátis</label></div>' +
+          (sp.bonus === 'extra' ? '<div class="pk-row"><label class="pk-f sm"><span>Meses de bônus</span><select data-pk-sp="bonusMeses">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return '<option value="' + n + '"' + (sk.bm === n ? ' selected' : '') + '>+' + n + (n === 1 ? ' mês' : ' meses') + '</option>'; }).join('') + '</select></label></div>' : '') +
+          '<div class="pk-tot"><span>' + (sk.bonusTotal ? sk.m + (sk.m === 1 ? ' mês' : ' meses') + ' · <s>' + brl(sk.val) + '</s> <b>Bônus: R$ 0</b>' : sk.bm ? sk.m + ' + ' + sk.bm + ' de bônus = <b>' + sk.total + ' meses na TV</b>' : sk.m + (sk.m === 1 ? ' mês' : ' meses') + ' na TV') + '</span><span>Valor do STUDIO +: <b>' + brl(sk.pagar) + '</b></span></div>' +
+          pkIn('sp.txt', 'Texto do STUDIO + na proposta', { ta: 1, rows: 3 }) + pkIn('sp.itens', 'O que inclui (um item por linha)', { ta: 1, rows: 4 })
+          : '<p class="pk-sub" style="margin:8px 0 0">Desligado: o STUDIO + não aparece no PDF desta proposta.</p>') + '</div>';
       f += '<div class="pk-box"><h3>Serviços avulsos</h3><div class="pk-ex">' + D.pacotes.extras.map(function (r, i) {
         return '<div class="pk-exr">' + pkIn('extras.' + i + '.0', i ? '' : 'Serviço') + pkIn('extras.' + i + '.1', i ? '' : 'Valor', { money: 1, cls: 'md' }) + pkIn('extras.' + i + '.2', i ? '' : 'Observação', { cls: 'md', ph: 'opcional' }) + '<button type="button" class="icon-btn danger" data-pk-exdel="' + i + '" aria-label="Remover serviço">' + ico('trash') + '</button></div>';
       }).join('') + '</div><button type="button" class="btn btn-ghost" data-pk-exadd>+ Adicionar serviço</button>' + pkIn('obs', 'Observação no fim da proposta', { ta: 1, rows: 2 }) + '</div>';
@@ -4484,6 +4539,12 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   });
   work.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.hasAttribute && t.hasAttribute('data-pk-sp')) {
+      var spx = spPk(pkDraft().pacotes), kk = t.getAttribute('data-pk-sp');
+      spx[kk] = kk === 'on' ? t.checked : kk === 'bonus' ? t.value : Number(t.value);
+      if (kk === 'on' && t.checked) spLogo();
+      ST.pkDirty = true; var y = window.scrollY; render(); window.scrollTo(0, y); return;
+    }
     if (t.hasAttribute('data-lp-hl')) { pkDraft().studio.prod.forEach(function (p, i) { p.hl = String(i) === t.getAttribute('data-lp-hl'); }); pkPreview(); return; }
     if (t.hasAttribute('data-pk-hl')) { pkDraft().pacotes.packs.forEach(function (p, i) { p.hl = String(i) === t.getAttribute('data-pk-hl'); }); pkPreview(); document.querySelectorAll('.pk-pack').forEach(function (el, i) { el.classList.toggle('hl', String(i) === t.getAttribute('data-pk-hl')); }); }
     if (t.hasAttribute('data-pk-tog')) {
