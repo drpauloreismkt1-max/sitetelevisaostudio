@@ -1733,7 +1733,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (Array.isArray(o.studioplus)) {
       var spHoje = window.TVS_TV.spDate(Math.floor(Date.now() / 1000) - 86400);
       o.studioplus = o.studioplus.filter(function (x) { var e = window.TVS_TV.spEnd(x); return e && e >= spHoje; }).map(function (x) {
-        var y = {}; ['id', 'nome', 'prof', 'tema', 'categoria', 'title', 'description', 'source', 'file', 'fileKind', 'url', 'dur', 'cover', 'ctStart', 'ctMonths', 'orientation'].forEach(function (k) { if (x[k] != null) y[k] = x[k]; }); return y;
+        var y = {}; ['id', 'nome', 'prof', 'tema', 'categoria', 'title', 'description', 'source', 'file', 'fileKind', 'url', 'dur', 'cover', 'ctStart', 'ctMonths', 'orientation', 'horas', 'repetir'].forEach(function (k) { if (x[k] != null) y[k] = x[k]; }); return y;
       });
     }
     return o;
@@ -2056,6 +2056,28 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         c.news[npi].plantao = get('on') === '1'; save(); refresh();
         return out({ msg: c.news[npi].plantao ? 'Notícia colocada no plantão.' : 'Notícia tirada do plantão. Ela continua na aba Notícias.' });
       }
+      function spParseHoras(v) {
+        var out = [], bad = '';
+        String(v || '').split(/[,;\s]+/).forEach(function (x) {
+          x = x.trim().toLowerCase(); if (!x) return;
+          var m = x.match(/^(\d{1,2})(?:[:h.](\d{2})?)?h?$/); if (!m || +m[1] > 23 || +(m[2] || 0) > 59) { bad = x; return; }
+          var h = ('0' + m[1]).slice(-2) + ':' + (m[2] || '00'); if (out.indexOf(h) < 0) out.push(h);
+        });
+        if (bad) return { err: 'Não entendi o horário “' + bad + '”. Use o formato 08:00, separado por vírgula.' };
+        return { list: out.sort() };
+      }
+      function spConflito(list, id, horas, dur) {
+        var m = function (h) { var p = h.split(':'); return +p[0] * 60 + +p[1]; }, d = Math.ceil((dur || 0) / 60), msg = '';
+        horas.forEach(function (h, i) {
+          var a = m(h);
+          horas.forEach(function (h2, j) { if (!msg && j > i && Math.abs(m(h2) - a) < d) msg = 'Os horários ' + h + ' e ' + h2 + ' ficam muito perto: a entrevista dura ' + window.TVS_TV.durTxt(dur) + '.'; });
+          list.forEach(function (o) {
+            if (msg || o.id === id) return; var od = Math.ceil((o.dur || 0) / 60);
+            window.TVS_TV.spHoras(o).forEach(function (oh) { var b = m(oh); if (!msg && a < b + od && b < a + d) msg = 'O horário ' + h + ' bate com a entrevista de ' + (o.nome || 'outro entrevistado') + ' às ' + oh + '. Escolha outro horário.'; });
+          });
+        });
+        return msg;
+      }
       function ctTake(it) {
         var st = String(get('ctStart') || ''), mo = parseInt(get('ctMonths'), 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(st)) fail('Informe a data de início do anúncio.');
@@ -2101,6 +2123,9 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           it.cliente = text(get('cliente'), 80); it.obs = text(get('obs'), 500); it.description = it.prof;
           it.dur = window.TVS_TV.durParse(get('dur'));
           if (!(it.dur > 0)) fail('Informe a duração do vídeo (ex.: 25:00). Ela é usada para montar a grade.');
+          var hp = spParseHoras(get('horas')); if (hp.err) fail(hp.err);
+          it.horas = hp.list; it.repetir = get('repetir') ? '1' : '0';
+          var cf = spConflito(c.studioplus || [], it.id, it.horas, it.dur); if (cf) fail(cf);
           var sst = String(get('ctStart') || ''), smo = parseInt(get('ctMonths'), 10);
           if (!/^\d{4}-\d{2}-\d{2}$/.test(sst)) fail('Informe a data em que a entrevista começa a passar.');
           if (!(smo >= 1)) fail('O tempo mínimo na grade é de 1 mês.');
@@ -2182,6 +2207,17 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       }
       if (a === 'delete' && col === 'advertisers') { (c.commercials || []).concat(c.news || []).forEach(function (x) { if (x.advId === get('id')) x.advId = ''; }); }
       if (a === 'delete') { var d = find(get('id')); if (d > -1) { var dref = col + ':' + list[d].id; list.splice(d, 1); if (c.highlights) c.highlights.items = c.highlights.items.map(function (r) { return r === dref ? '' : r; }); } save(); refresh(); return out({ msg: 'Excluído.' }); }
+      if (a === 'sp_time') {
+        c.studioplus = c.studioplus || []; var ti = -1; c.studioplus.forEach(function (x, k) { if (x.id === get('id')) ti = k; });
+        if (ti < 0) fail('Entrevista não encontrada.');
+        var tx = c.studioplus[ti], hs = window.TVS_TV.spHoras(tx).slice(), old = String(get('old') || ''), nw = String(get('new') || '');
+        if (nw && !/^\d{2}:\d{2}$/.test(nw)) fail('Escolha um horário.');
+        if (old) hs = hs.filter(function (h) { return h !== old; });
+        if (nw && hs.indexOf(nw) < 0) hs.push(nw);
+        hs.sort(); var cf2 = spConflito(c.studioplus, tx.id, hs, tx.dur); if (cf2) fail(cf2);
+        tx.horas = hs; tx.updated = now(); save(); refresh();
+        return out({ msg: nw ? '“' + (tx.nome || 'Entrevista') + '” agora passa às ' + nw + ', todos os dias do contrato.' : 'Horário tirado. A entrevista continua na repetição automática' + (tx.repetir === '0' ? ' (está desligada para ela).' : '.') });
+      }
       if (a === 'sp_renew' || a === 'sp_seen') {
         c.studioplus = c.studioplus || []; var spi = -1; c.studioplus.forEach(function (x, k) { if (x.id === get('id')) spi = k; });
         if (spi < 0) fail('Entrevista não encontrada.');
@@ -2429,7 +2465,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     function spOnAir(it, day) { var e = spEnd(it); return !!e && it.ctStart <= day && day <= e && it.dur > 0 && (it.source === 'upload' ? !!it.file : !!it.url); }
     function spList(c, t) {
       var day = spDate(t || Math.floor(Date.now() / 1000)), out = [];
-      (c.studioplus || []).forEach(function (it) { if (spOnAir(it, day)) { out.push(VIN); out.push(spItem(it)); } });
+      (c.studioplus || []).forEach(function (it) { if (it.repetir !== '0' && spOnAir(it, day)) { out.push(VIN); out.push(spItem(it)); } });
       return out.length ? out : [VIN];
     }
     function rotation(c, wd, ds) {
@@ -2441,8 +2477,19 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       if (spMode(c)) { if (id === VIN.id) return VIN; var s = c.studioplus || []; for (var j = 0; j < s.length; j++) if (s[j].id === id) return spItem(s[j]); return null; }
       var l = c.programs || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null;
     }
+    function spHoras(it) { return (Array.isArray(it.horas) ? it.horas : []).filter(function (h) { return /^\d{2}:\d{2}$/.test(h); }); }
     function overrides(c, ds) {
-      if (spMode(c)) return [];
+      if (spMode(c)) {
+        var so = [], sde = ds + 86400;
+        [ds - 86400, ds].forEach(function (d) {
+          var day = spDate(d + 3600);
+          (c.studioplus || []).forEach(function (it) {
+            if (!spOnAir(it, day)) return;
+            spHoras(it).forEach(function (h) { var hm = h.split(':'), at = d + (+hm[0]) * 3600 + (+hm[1]) * 60; so.push({ id: it.id, at: at, end: at + it.dur, kind: 'grade' }); });
+          });
+        });
+        return so.filter(function (x) { return x.end > ds && x.at < sde; }).sort(function (a, b) { return a.at - b.at; });
+      }
       var o = [], de = ds + 86400, tv = c.tv || {};
       [ds - 86400, ds].forEach(function (d) {
         ((c.gradeWeek || {})[weekday(d)] || []).forEach(function (r) {
@@ -2458,7 +2505,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     // monta a programação de um dia: lista de trechos {id, start, end, off, kind}
     function plan(c, t) {
       var ds = dayStart(t), de = ds + 86400, R = rotation(c, weekday(ds), ds), n = R.length, ov = overrides(c, ds), segs = [];
-      if (n === 1 && R[0].vinheta) return [{ id: VIN.id, start: ds, end: de, off: 0, kind: 'auto' }];
+      var idleV = n === 1 && R[0].vinheta; if (idleV) { R = []; n = 0; }
       var total = R.reduce(function (s, p) { return s + p.dur; }, 0), i = 0, off = 0;
       if (total) {
         var anchor = (c.tv && c.tv.anchor) || 0, pos = (((ds - anchor) % total) + total) % total;
@@ -2476,7 +2523,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           cur = e; if (n) { if (off > 0) { i = (i + 1) % n; } off = 0; if (n > 1 && R[i].id === a.id) i = (i + 1) % n; }
           continue;
         }
-        if (!n) { var gap = Math.min(nx ? nx.at : de, de); segs.push({ id: null, start: cur, end: gap, off: 0 }); cur = gap; continue; }
+        if (!n) { var gap = Math.min(nx ? nx.at : de, de); segs.push({ id: idleV ? VIN.id : null, start: cur, end: gap, off: 0, kind: idleV ? 'idle' : undefined }); cur = gap; continue; }
         var p = R[i], end = cur + (p.dur - off), stop = Math.min(end, nx ? nx.at : Infinity, de);
         segs.push({ id: p.id, start: cur, end: stop, off: off, kind: 'auto' });
         if (stop >= end) { i = (i + 1) % n; off = 0; } else off += stop - cur;
@@ -2493,7 +2540,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       }
       return { seg: null, prog: null, offset: 0, segs: segs, idx: -1 };
     }
-    return { plan: plan, now: now, byId: byId, durParse: durParse, durTxt: durTxt, hhmm: hhmm, dayStart: dayStart, rotation: rotation, playable: playable, weekday: weekday, spMode: spMode, spEnd: spEnd, spDate: spDate, spOnAir: spOnAir, VIN: VIN };
+    return { plan: plan, now: now, byId: byId, durParse: durParse, durTxt: durTxt, hhmm: hhmm, dayStart: dayStart, rotation: rotation, playable: playable, weekday: weekday, spMode: spMode, spHoras: spHoras, spEnd: spEnd, spDate: spDate, spOnAir: spOnAir, VIN: VIN };
   })();
   window.TVS_STORE = {
     api: apiS,
@@ -3223,9 +3270,9 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (st && st.prog && !embedBlocked()) {
       var p = st.prog, off = Math.max(0, Math.floor(st.offset)), isLive = p.live && p.liveOn;
       clearTimeout(tvTimer);
-      if (p.vinheta && window.TVS_TV.rotation(C).length < 2) {
-        // STUDIO + sem entrevista contratada: vinheta em loop com a chamada
-        var mid = new Date(); mid.setHours(24, 0, 30, 0); tvTimer = setTimeout(tvRefresh, Math.min(2147483000, mid - Date.now()));
+      if (p.vinheta && st.seg.kind === 'idle') {
+        // STUDIO + sem entrevista neste horário: vinheta em loop com a chamada
+        tvTimer = setTimeout(tvRefresh, Math.min(2147483000, Math.max(1000, (st.seg.end - Date.now() / 1000) * 1000 + 800)));
         return '<div class="live-btn live-on sp-idle"><video class="sp-loop" src="' + esc(p.file) + '" poster="' + esc(p.cover) + '" autoplay muted loop playsinline disablepictureinpicture></video>' +
           '<div class="sp-cta"><b>Quer ser entrevistado no STUDIO +?</b><a class="btn btn-primary" href="/studio/#orcamento">Fale com a gente</a></div></div>';
       }
@@ -3885,6 +3932,9 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         { type: 'media', name: 'file', accept: 'video', label: 'Vídeo da entrevista', showIf: isUpload },
         { type: 'url', name: 'url', label: 'Link do YouTube', showIf: notUpload },
         { type: 'text', name: 'dur', label: 'Duração do vídeo', max: 10, ph: 'ex.: 25:00 ou 1:02:30', hint: 'Preenchida sozinha quando possível. Formato horas:minutos:segundos.' },
+        { type: 'heading', name: '_h3', label: 'Horário na TV' },
+        { type: 'text', name: 'horas', label: 'Horários em que a entrevista passa (todos os dias do contrato)', max: 200, ph: 'Ex.: 08:00, 12:30, 20:00', hint: 'Separe os horários por vírgula. Pode deixar em branco: aí ela passa só na repetição automática. Você também muda o horário depois, tocando na entrevista na grade.' },
+        { type: 'check', name: 'repetir', label: 'Também passar nos horários livres (repetição automática)', def: '1' },
         { type: 'heading', name: '_h2', label: 'Contrato' },
         { type: 'text', name: 'cliente', label: 'Cliente que contratou (só no painel)', max: 80, ph: 'Se ficar em branco, usa o nome do entrevistado' },
         { type: 'date', name: 'ctStart', label: 'Começa a passar na TV em', defFn: ctToday },
@@ -6923,7 +6973,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (col === 'socials') return esc(it.url || 'Sem link — não aparece no site');
     if (col === 'studioplus') {
       var si = spInfo(it), cls = si.st === 'exp' || si.st === 'none' ? ' off' : si.st === 'soon' ? ' warn' : '';
-      return '<span class="tag' + cls + '">' + esc(si.label) + '</span>' + esc([it.tema, it.categoria, it.cliente && it.cliente !== it.nome ? 'cliente: ' + it.cliente : '', it.dur > 0 ? window.TVS_TV.durTxt(it.dur) : 'sem duração'].filter(Boolean).join(' · '));
+      return '<span class="tag' + cls + '">' + esc(si.label) + '</span>' + esc([it.tema, it.categoria, it.cliente && it.cliente !== it.nome ? 'cliente: ' + it.cliente : '', it.dur > 0 ? window.TVS_TV.durTxt(it.dur) : 'sem duração', window.TVS_TV.spHoras(it).length ? 'às ' + window.TVS_TV.spHoras(it).join(', ') : 'só repetição'].filter(Boolean).join(' · '));
     }
     if (col === 'programs') {
       var pt = [];
@@ -7315,6 +7365,14 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var g = e.target.closest('[data-tab-go]'); if (g) { ST.tab = g.getAttribute('data-tab-go'); render(); window.scrollTo(0, 0); return; }
     var n = e.target.closest('[data-new]'); if (n) return openForm(n.getAttribute('data-new'), null);
     var ed = e.target.closest('[data-edit]'); if (ed) { var ecol = colAt(ed); var it = (ST.content[ecol] || []).find(function (x) { return x.id === ed.getAttribute('data-edit'); }); return openForm(ecol, it); }
+    var spt = e.target.closest('[data-spt-open], [data-spt-save], [data-spt-del], [data-spt-cancel]');
+    if (spt) {
+      if (spt.hasAttribute('data-spt-open')) { var k2 = spt.getAttribute('data-spt-open'); ST.tvRow = ST.tvRow === k2 ? null : k2; render(); return; }
+      if (spt.hasAttribute('data-spt-cancel')) { ST.tvRow = null; render(); return; }
+      var li2 = spt.closest('[data-spt-id]'), fx2 = li2.getAttribute('data-spt-k') === 'grade', nv2 = spt.hasAttribute('data-spt-del') ? '' : ((li2.querySelector('.tvx-in') || {}).value || '');
+      if (!spt.hasAttribute('data-spt-del') && !/^\d{2}:\d{2}$/.test(nv2)) { toast('Escolha um horário.', true); return; }
+      return api({ action: 'sp_time', id: li2.getAttribute('data-spt-id'), old: fx2 ? li2.getAttribute('data-spt-h') : '', 'new': nv2 }).then(function (j) { ST.tvRow = null; toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); });
+    }
     var spr = e.target.closest('[data-sp-renew], [data-sp-seen]');
     if (spr) { var isR = spr.hasAttribute('data-sp-renew'); return api({ action: isR ? 'sp_renew' : 'sp_seen', id: spr.getAttribute(isR ? 'data-sp-renew' : 'data-sp-seen'), months: spr.getAttribute('data-m') || '1' }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); }
     var tvb = e.target.closest('[data-tv-now], [data-tv-end]');
@@ -7416,21 +7474,25 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         '<div class="sp-al-b2"><button class="btn btn-ghost" data-edit="' + esc(it.id) + '">Editar contrato</button><button class="btn btn-ghost" data-sp-seen="' + esc(it.id) + '">' + (exp ? 'Ok, não vou renovar' : 'Já vi, não vou renovar') + '</button></div></div>';
     }).join('') + '</div>';
     // 2) no ar agora
-    var st = TV.now(c), p = st.prog, idle = TV.rotation(c).length < 2;
+    var st = TV.now(c), p = st.prog, idle = st.seg && st.seg.kind === 'idle';
     h += '<div class="tvh-card tvh-now"><p class="tvh-k">No ar agora</p>' + (!p ? '<p class="muted" style="margin:0">Carregando…</p>' : p.vinheta
-      ? '<div class="tvh-nowrow"><div><strong>Vinheta do STUDIO +</strong><span>' + (idle ? 'Nenhuma entrevista no ar hoje. A TV mostra a vinheta em repetição com a chamada “Quer ser entrevistado? Fale com a gente”.' : 'A seguir, a próxima entrevista.') + '</span></div></div>'
+      ? '<div class="tvh-nowrow"><div><strong>Vinheta do STUDIO +</strong><span>' + (idle ? 'Nenhuma entrevista neste horário. A TV mostra a vinheta em repetição com a chamada “Quer ser entrevistado? Fale com a gente”' + (isFinite(st.seg.end) && st.seg.end < TV.dayStart(st.seg.start) + 86400 ? ', até ' + TV.hhmm(st.seg.end) : '') + '.' : 'A seguir, a próxima entrevista.') + '</span></div></div>'
       : '<div class="tvh-nowrow"><div><strong>' + esc(p.title || '') + '</strong><span>' + esc(p.cat || '') + ' · desde ' + TV.hhmm(st.seg.start) + ', termina às ' + TV.hhmm(st.seg.end) + '</span></div></div>') + '</div>';
     // 3) grade
     var off = ST.tvDay, di = tvDayInfo(off), labels = ['Hoje', 'Amanhã'];
-    h += '<div class="tvh-card"><div class="tvh-headrow"><h3>Grade</h3></div>' +
+    h += '<div class="tvh-card"><div class="tvh-headrow"><h3>Grade</h3></div><p class="hint" style="margin:-4px 0 10px">Toque numa entrevista para escolher ou mudar o horário em que ela passa.</p>' +
       '<div class="tvh-days" role="group" aria-label="Dia">' + [0, 1, 2, 3, 4, 5, 6].map(function (o) { var d = tvDayInfo(o); return '<button data-tvh-day="' + o + '" aria-pressed="' + (o === off) + '">' + (labels[o] || DIAS[d.wd]) + '<small>' + (o < 2 ? DIAS[d.wd] : ctBR(TV.spDate(d.ds + 3600)).slice(0, 5)) + '</small></button>'; }).join('') + '</div>';
     var segs = TV.plan(c, di.ds + 3600).filter(function (sg) { return sg.id && sg.id !== TV.VIN.id && (sg.end - sg.start) >= 60 && (off > 0 || sg.end > di.t0); });
     if (!segs.length) h += '<p class="muted">Nenhuma entrevista neste dia. Cadastre uma entrevista com contrato em vigor e ela entra na grade sozinha.</p>';
     var allN = segs.length, LIM = 12; if (!ST.tvAll && allN > LIM) segs = segs.slice(0, LIM);
     h += '<ol class="tvh-list">' + segs.map(function (sg) {
       var pr = TV.byId(c, sg.id); if (!pr) return '';
-      var isNow = off === 0 && sg.start <= di.t0 && sg.end > di.t0;
-      return '<li class="' + (isNow ? 'now' : '') + '"><div class="tvh-row" style="cursor:default"><b>' + TV.hhmm(sg.start) + '</b><span class="tvh-t">' + esc(pr.title) + (isNow ? ' <em>no ar</em>' : '') + '<small class="sp-sub">' + esc(pr.cat || '') + '</small></span></div></li>';
+      var isNow = off === 0 && sg.start <= di.t0 && sg.end > di.t0, hm = TV.hhmm(sg.start), key = sg.id + '|' + sg.start, open = ST.tvRow === key, fx = sg.kind === 'grade';
+      var row = '<li class="' + (isNow ? 'now ' : '') + (fx ? 'fx ' : '') + (open ? 'open' : '') + '" data-spt-id="' + esc(sg.id) + '" data-spt-h="' + hm + '" data-spt-k="' + (sg.kind || '') + '"><button class="tvh-row" data-spt-open="' + esc(key) + '" aria-expanded="' + open + '"><b>' + hm + '</b><span class="tvh-t">' + esc(pr.title) + (isNow ? ' <em>no ar</em>' : '') + '<small class="sp-sub">' + esc(pr.cat || '') + '</small></span>' + (fx ? '<span class="tvh-b fixo">Horário fixo</span>' : '<span class="tvh-b auto">Automático</span>') + '<i class="tvh-ch">›</i></button>';
+      if (open) row += '<div class="tvh-ed"><label>' + (fx ? 'Mudar para' : 'Passar às') + ' <input type="time" class="tvx-in" value="' + hm + '"></label><div class="tvx-acts">' +
+        '<button class="btn btn-primary" data-spt-save>' + (fx ? 'Mudar horário' : 'Fixar neste horário') + '</button>' + (fx ? '<button class="btn btn-ghost" data-spt-del>Tirar este horário</button>' : '') + '<button class="btn btn-ghost" data-spt-cancel>Cancelar</button></div>' +
+        '<p class="hint" style="margin:8px 0 0">' + (fx ? 'Este horário vale para todos os dias do contrato.' : 'Ao fixar, a entrevista passa neste horário todos os dias do contrato.') + '</p></div>';
+      return row + '</li>';
     }).join('') + '</ol>' + (allN > LIM ? '<button class="btn btn-ghost" data-tvh-all style="width:100%;margin-top:8px;min-height:40px">' + (ST.tvAll ? 'Mostrar menos' : 'Ver o dia todo (' + allN + ' entrevistas)') + '</button>' : '') + '</div>';
     // 4) entrevistas
     h += '<div class="tvh-vids">' + renderList('studioplus').replace('<div class="work-head"><h1>', '<div class="work-head" style="margin-top:8px"><h1 style="font-size:22px">') + '</div>';
@@ -7629,7 +7691,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     cfg.fields.forEach(function (fd) { v[fd.name] = item && item[fd.name] != null ? String(item[fd.name]) : (fd.defFn ? fd.defFn() : (fd.def || '')); });
     if (item && col === 'stories') v.duration = String(item.duration != null ? item.duration : 24);
     if (col === 'programs') { v.dur = item && item.dur ? window.TVS_TV.durTxt(item.dur) : ''; v.live = item && item.live ? '1' : ''; if (item && !item.source) v.source = 'youtube'; }
-    if (col === 'studioplus') v.dur = item && item.dur ? window.TVS_TV.durTxt(item.dur) : '';
+    if (col === 'studioplus') { v.dur = item && item.dur ? window.TVS_TV.durTxt(item.dur) : ''; v.horas = item && Array.isArray(item.horas) ? item.horas.join(', ') : ''; v.repetir = item && item.repetir === '0' ? '' : '1'; }
     FORM.values = v;
     drawForm();
     if ((col === 'programs' || col === 'studioplus') && item && !item.dur && !item.live && item.source !== 'upload' && item.url) durFromYT(item.url);
