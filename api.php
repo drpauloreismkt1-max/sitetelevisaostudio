@@ -621,7 +621,7 @@ switch ($a) {
     if ($a === 'og_pending') {
       $L = []; $P = rd('publico') ?: [];
       foreach (($P['news'] ?? []) as $n) {
-        $id = (string)($n['id'] ?? ''); if (!preg_match('/^[a-f0-9]{6,32}$/', $id) || tvs_og_file($id) !== '') continue;
+        $id = (string)($n['id'] ?? ''); if (!preg_match('/^[a-f0-9]{6,32}$/', $id) || tvs_og_file($id) !== '' || tvs_big_photo($n) !== '') continue;
         $L[] = ['id' => $id, 'title' => (string)($n['title'] ?? ''), 'editoria' => !empty($n['sponsored']) ? 'Publicidade' : tvs_ed($n['ed'] ?? null), 'foto' => tvs_news_photo($n) !== null ? tvs_site() . '/imagem.php?n=' . $id . '&foto=1' : ''];
         if (count($L) >= 200) break;
       }

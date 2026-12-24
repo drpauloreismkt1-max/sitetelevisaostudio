@@ -80,14 +80,20 @@ function tvs_og_file(string $id): string {
 }
 function tvs_news_img(array $n): string {
   $f = (string)($n['file'] ?? '');
+  // foto/capa original grande o bastante (ex.: capa do post do blog do Dr. Paulo Reis): usa direto, sem nada por cima
+  $big = tvs_big_photo($n); if ($big !== '') return tvs_site() . '/' . $big;
   $og = tvs_og_file((string)($n['id'] ?? '')); if ($og !== '') return tvs_site() . '/' . $og;
-  // foto de verdade (JPG/PNG/WebP) grande o bastante: usa direto
-  if (($n['fileKind'] ?? '') === 'image' && preg_match('~^uploads/[\w/.-]+\.(jpe?g|png|webp)$~i', $f)) { $sz = @getimagesize(__DIR__ . '/' . $f); if ($sz && $sz[0] >= 1200) return tvs_site() . '/' . $f; }
   // senão: JPG 1200×675 gerado pelo portal (com a foto da arte, quando houver)
   if (function_exists('imagettftext') && function_exists('imagejpeg')) return tvs_site() . '/imagem.php?n=' . rawurlencode((string)$n['id']);
   if (($n['fileKind'] ?? '') === 'image' && str_starts_with($f, 'uploads/') && !str_ends_with($f, '.svg')) return tvs_site() . '/' . $f;
   if (tvs_story_raster((string)$n['id'])) return tvs_site() . '/imagem.php?n=' . rawurlencode((string)$n['id']) . '&foto=1';
   return tvs_site() . '/compartilhar.jpg';
+}
+/** arquivo de imagem da própria matéria com pelo menos 1200 px de largura (JPG/PNG/WebP), ou '' */
+function tvs_big_photo(array $n): string {
+  $f = (string)($n['file'] ?? '');
+  if (($n['fileKind'] ?? '') !== 'image' || !preg_match('~^uploads/[\w/.-]+\.(jpe?g|png|webp)$~i', $f)) return '';
+  $sz = @getimagesize(__DIR__ . '/' . $f); return ($sz && $sz[0] >= 1200) ? $f : '';
 }
 /** foto (binário) da matéria: arquivo enviado, foto dentro da arte ou do story */
 function tvs_news_photo(array $n): ?string {
