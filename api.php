@@ -237,6 +237,22 @@ function autoRun(): void {
   });
 }
 
+/** publica uma matéria do Dr. Paulo Reis (já montada) no painel e no site e registra no departamento */
+function prPublicar(array $n, string $ext, string $pauta, string $quem): ?array {
+  $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+  if (!is_array($st) || !isset($st['content'])) return null;
+  $n['created'] = time(); $n['dep'] = 'pr'; $n['ed'] = 'saude';
+  $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
+  $st['content']['drafts'] = array_values(array_filter($st['content']['drafts'] ?? [], fn($x) => (string)($x['id'] ?? '') !== (string)($n['_draft'] ?? '-')));
+  unset($n['_draft']); wr('estado', $st); wr('publico', $pb); bump();
+  $P = prdep(); $hit = false;
+  foreach ($P['pub'] as &$x) if (($x['adm'] ?? '') === $n['id']) { $x['id'] = $n['id']; unset($x['adm']); $hit = true; } unset($x);
+  if (!$hit) { array_unshift($P['pub'], ['id' => $n['id'], 'title' => $n['title'], 'ext' => $ext, 'at' => time(), 'tags' => $n['tags'] ?? [], 'src' => '', 'pauta' => $pauta]); $P['pub'] = array_slice($P['pub'], 0, 300); }
+  foreach ($P['pautas'] as &$x) if ($pauta !== '' && ($x['id'] ?? '') === $pauta) { $x['st'] = 'publicada'; $x['news'] = $n['id']; $x['at'] = time(); } unset($x);
+  array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => $quem . ' publicou: “' . mb_substr($n['title'], 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P);
+  return $n;
+}
+
 /* ---------- Departamento Administração: 15 agentes (jornalistas, advogados e administradores) revisam tudo ---------- */
 function admdep(): array {
   $A = rd('admdep') ?: [];
@@ -1157,7 +1173,44 @@ switch ($a) {
 
   case 'pr_get':
     me(); $P = prdep(); $pubIds = array_column($P['pub'], 'id');
-    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => PR_SIGN, 'tags' => PR_TAGS, 'hoje' => prToday($P), 'podePublicar' => prCan($P), 'pautas' => array_slice($P['pautas'], 0, 60), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log'], 'fonte' => prFonte()]);
+    $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $cx = rd('caixa') ?: []; $esp = []; $seen = [];
+    foreach (array_merge($cx['drafts'] ?? [], $st['content']['drafts'] ?? []) as $d) if (($d['dep'] ?? '') === 'pr' && !isset($seen[$d['id'] ?? ''])) { $seen[$d['id'] ?? ''] = 1; $esp[] = ['id' => $d['id'] ?? '', 'at' => (int)($d['created'] ?? 0), 'title' => $d['title'] ?? '', 'description' => $d['description'] ?? '', 'body' => $d['body'] ?? '', 'nota' => preg_replace('/^Administração:\s*/u', '', (string)($d['iaNote'] ?? '')), 'notaAdm' => strpos((string)($d['iaNote'] ?? ''), 'Administração:') === 0]; }
+    $rv = array_map(fn($f) => ['id' => $f['id'], 'at' => (int)$f['at'], 'title' => $f['n']['title'], 'description' => $f['n']['description'], 'body' => $f['n']['body']], admdep()['fila']);
+    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => PR_SIGN, 'tags' => PR_TAGS, 'hoje' => prToday($P), 'podePublicar' => prCan($P), 'pautas' => array_slice($P['pautas'], 0, 60), 'pub' => array_values(array_filter(array_slice($P['pub'], 0, 80), fn($x) => ($x['id'] ?? '') !== '')), 'log' => $P['log'], 'fonte' => prFonte(), 'espera' => $esp, 'revisao' => $rv, 'agora' => time()]);
+  case 'pr_decidir': // o dono (ou colaborador) decide: publicar ou recusar uma matéria do Dr. Paulo Reis
+    $u = me(); $id = preg_replace('/[^a-f0-9]/', '', p('id', 20)); $acao = p('acao', 10) === 'publicar' ? 'publicar' : 'recusar'; $orig = p('origem', 10) === 'revisao' ? 'revisao' : 'espera';
+    $fix = ['title' => (string)($_POST['title'] ?? ''), 'description' => (string)($_POST['description'] ?? ''), 'body' => (string)($_POST['body'] ?? '')];
+    if ($id === '') fail('Matéria inválida.');
+    $quem = trim((string)($u['name'] ?? '')) ?: 'O dono';
+    $res = locked(function () use ($id, $acao, $orig, $fix, $quem) {
+      $A = admdep();
+      if ($orig === 'revisao') {
+        $i = null; foreach ($A['fila'] as $k => $f) if ($f['id'] === $id) $i = $k; if ($i === null) return ['err' => 'Esta matéria já saiu da fila de revisão.'];
+        $f = $A['fila'][$i]; array_splice($A['fila'], $i, 1);
+        if ($acao === 'publicar') { $n = prPublicar(admFix($f['n'], $fix), (string)($f['n']['ext'] ?? $id), (string)($f['pauta'] ?? ''), $quem); if (!$n) return ['err' => 'Estado do portal indisponível.'];
+          $A['rev'][$n['id']] = ['st' => 'ok', 'nota' => 'Publicada por ' . $quem, 'at' => time(), 'ag' => 0]; admLog($A, 0, $quem . ' publicou direto (Dr. Paulo Reis): “' . mb_substr($n['title'], 0, 90) . '”'); wr('admdep', $A); return ['ok' => true, 'url' => admUrl($n['id'], $n['title'])]; }
+        $P = prdep(); $P['pub'] = array_values(array_filter($P['pub'], fn($x) => ($x['adm'] ?? '') !== $id)); array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => $quem . ' recusou: “' . mb_substr($f['n']['title'], 0, 90) . '”']); wr('prdep', $P);
+        admLog($A, 0, $quem . ' recusou (Dr. Paulo Reis): “' . mb_substr($f['n']['title'], 0, 90) . '”'); wr('admdep', $A); return ['ok' => true];
+      }
+      // matéria esperando decisão (rascunho do departamento)
+      $cx = rd('caixa') ?: []; $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $d = null;
+      foreach (($cx['drafts'] ?? []) as $k => $x) if ((string)($x['id'] ?? '') === $id) { $d = $x; array_splice($cx['drafts'], $k, 1); wr('caixa', $cx); break; }
+      if (!$d && is_array($st)) foreach (($st['content']['drafts'] ?? []) as $x) if ((string)($x['id'] ?? '') === $id) $d = $x;
+      if (!$d || ($d['dep'] ?? '') !== 'pr') return ['err' => 'Matéria não encontrada.'];
+      if ($acao === 'publicar') {
+        $P = prdep(); $sign = trim((string)($P['cfg']['sign'] ?? '')) ?: PR_SIGN;
+        $n = admFix(['id' => bin2hex(random_bytes(6)), 'title' => $d['title'] ?? '', 'description' => $d['description'] ?? '', 'body' => $d['body'] ?? '', 'plantao' => false, 'head' => false, 'author' => $sign, 'editor' => '', 'sponsored' => false, 'video' => $d['video'] ?? '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', '_draft' => $id], $fix);
+        $n = prPublicar($n, (string)($d['ext'] ?? $id), '', $quem); if (!$n) return ['err' => 'Estado do portal indisponível.'];
+        $P = prdep(); foreach ($P['pautas'] as &$x) if (($x['st'] ?? '') === 'revisao' && ($x['news'] ?? '') === '') { $x['st'] = 'publicada'; $x['news'] = $n['id']; $x['at'] = time(); break; } unset($x); wr('prdep', $P);
+        $A['rev'][$n['id']] = ['st' => 'ok', 'nota' => 'Publicada por ' . $quem, 'at' => time(), 'ag' => 0]; admLog($A, 0, $quem . ' decidiu e publicou (Dr. Paulo Reis): “' . mb_substr($n['title'], 0, 90) . '”'); wr('admdep', $A);
+        return ['ok' => true, 'url' => admUrl($n['id'], $n['title'])];
+      }
+      if (is_array($st) && isset($st['content'])) { $st['content']['drafts'] = array_values(array_filter($st['content']['drafts'] ?? [], fn($x) => (string)($x['id'] ?? '') !== $id)); $d['ia'] = 'reprovado'; $st['content']['draftsRejected'] = array_slice(array_merge([$d], $st['content']['draftsRejected'] ?? []), 0, 200); wr('estado', $st); bump(); }
+      $P = prdep(); array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => $quem . ' recusou: “' . mb_substr((string)$d['title'], 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P);
+      return ['ok' => true];
+    });
+    if (!empty($res['err'])) fail($res['err'], 404);
+    out(['ok' => true, 'msg' => $acao === 'publicar' ? 'Matéria publicada.' : 'Matéria recusada.'] + (isset($res['url']) ? ['url' => $res['url']] : []));
   case 'pr_pauta_add':
     $u = me(); $t = p('titulo', 160); $o = mb_substr(trim(strip_tags((string)($_POST['orientacao'] ?? ''))), 0, 3000);
     if ($t === '' && $o === '') fail('Escreva o assunto da pauta.');

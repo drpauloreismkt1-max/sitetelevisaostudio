@@ -5780,7 +5780,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (d.plantao) return 7;
     return ({ cidade: 1, politica: 2, economia: 3, esportes: 4, entretenimento: 5, horoscopo: 5, saude: 6, internacional: 2 })[d.ed] || 0;
   }
-  function pendDep(dep) { return ((ST.content && ST.content.drafts) || []).filter(function (d) { return (dep === 'bm') === bmOf(d) && !(d.textoOk && d.imgChoice && d.arteOk); }).length; }
+  function pendDep(dep) { return ((ST.content && ST.content.drafts) || []).filter(function (d) { return d.dep !== 'pr' && (dep === 'bm') === bmOf(d) && !(d.textoOk && d.imgChoice && d.arteOk); }).length; }
   function renderBrasilia() {
     var c = ST.content;
     if (!c.bmSeed && !BMF.seeding) { BMF.seeding = 1; api({ action: 'bm_seed', list: JSON.stringify(BM_SEED) }).then(function () { if (ST.tab === 'brasilia') render(); }); }
@@ -6159,18 +6159,42 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     window.TVS_SRV.req('pr_get').then(function (j) { PRD.busy = false; if (j.ok) { PRD.d = j; PRD.err = ''; } else PRD.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'drpaulo') render(); }).catch(function () { PRD.busy = false; PRD.err = 'Sem conexão com o servidor.'; if (ST.tab === 'drpaulo') render(); });
   }
   function prWhen(t) { return t ? fmtDate(t) : ''; }
+  function prDecide(d) {
+    var esp = d.espera || [], rv = d.revisao || [];
+    var when = function (t) { return new Date(t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+    var card = function (x, orig) {
+      return '<details class="prd-it"' + (orig === 'espera' ? ' open' : '') + '><summary><b>' + esc(x.title) + '</b><small>' + (orig === 'espera' ? 'Escrita ' + when(x.at) + ' · esperando a sua decisão' : 'Recebida ' + when(x.at) + ' · a Administração revisa na próxima rodada (aos 37 min de cada hora)') + '</small></summary>' +
+        (x.nota ? '<p class="prd-nota"><b>' + (x.notaAdm ? 'Por que a Administração segurou:' : 'Observação:') + '</b> ' + esc(x.nota) + '</p>' : '') +
+        '<div class="field"><label>Título</label><input data-prd-f="title" value="' + esc(x.title) + '"></div>' +
+        '<div class="field"><label>Linha fina</label><textarea data-prd-f="description" rows="2">' + esc(x.description) + '</textarea></div>' +
+        '<div class="field"><label>Texto</label><textarea data-prd-f="body" rows="12">' + esc(x.body) + '</textarea></div>' +
+        '<div class="prd-acts"><button type="button" class="btn btn-primary" data-prd-act="publicar" data-prd-id="' + esc(x.id) + '" data-prd-orig="' + orig + '">Publicar agora</button><button type="button" class="btn btn-ghost" data-prd-act="recusar" data-prd-id="' + esc(x.id) + '" data-prd-orig="' + orig + '">Recusar</button></div><p class="muted" style="font-size:12px;margin:8px 0 0">Se você mudar o título, a linha fina ou o texto, a matéria é publicada com as suas mudanças.</p></details>';
+    };
+    return '<style>.prd-it{border:1px solid var(--line,#26262b);border-radius:16px;padding:14px;margin-top:10px;background:#0c0c0e}.prd-it summary{cursor:pointer;list-style:none}.prd-it summary::-webkit-details-marker{display:none}.prd-it summary b{display:block;font-size:15px}.prd-it summary small{display:block;color:var(--muted,#a3a5ad);font-size:12.5px;margin-top:4px}.prd-it .field{margin-top:12px}.prd-it textarea,.prd-it input{width:100%}.prd-nota{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,179,0,.1);border:1px solid rgba(255,179,0,.35);font-size:13.5px}.prd-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}</style>' +
+      '<section class="rd-sec"><h2 class="sec-title" style="display:flex;align-items:center;gap:10px">Esperando a sua aprovação' + (esp.length ? ' <span class="pr-st wt">' + esp.length + '</span>' : '') + '</h2><div class="pr-card">' + (esp.length ? esp.map(function (x) { return card(x, 'espera'); }).join('') : '<p class="muted" style="margin:0">Nenhuma matéria esperando você. Quando a Administração segurar uma matéria do Dr. Paulo Reis, ela aparece aqui com o motivo.</p>') + '</div></section>' +
+      (rv.length ? '<section class="rd-sec"><h2 class="sec-title">Em revisão na Administração</h2><div class="pr-card">' + rv.map(function (x) { return card(x, 'revisao'); }).join('') + '</div></section>' : '');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-prd-act]'); if (!b) return;
+    var act = b.getAttribute('data-prd-act'), box = b.closest('.prd-it'), o = { id: b.getAttribute('data-prd-id'), origem: b.getAttribute('data-prd-orig'), acao: act };
+    if (act === 'recusar' && !confirm('Recusar esta matéria? Ela não será publicada.')) return;
+    if (act === 'publicar') box.querySelectorAll('[data-prd-f]').forEach(function (f) { o[f.getAttribute('data-prd-f')] = f.value; });
+    b.disabled = true;
+    window.TVS_SRV.req('pr_decidir', o).then(function (j) { b.disabled = false; if (j.ok) { toast(j.msg || 'Pronto.'); PRD.d = null; prLoad(true); } else toast(j.error || 'Não foi possível.', true); }).catch(function () { b.disabled = false; toast('Sem conexão com o servidor.', true); });
+  });
   function renderDrPaulo() {
     var srvOn = window.TVS_SRV && window.TVS_SRV.on(); if (srvOn) prLoad();
     var d = PRD.d || { cfg: { on: true, perDay: 2, sign: '' }, hoje: 0, pautas: [], pub: [], log: [], fonte: [], tags: [], sign: '' };
     var fila = d.pautas.filter(function (x) { return x.st === 'fila' || x.st === 'escrevendo'; });
     var pode = d.podePublicar === true;
-    var st = function (x) { return x.st === 'publicada' ? '<span class="pr-st ok">Publicada</span>' : x.st === 'escrevendo' ? '<span class="pr-st wt">Escrevendo</span>' : x.st === 'descartada' ? '<span class="pr-st">Descartada</span>' : '<span class="pr-st wt">Na fila</span>'; };
+    var st = function (x) { if (x.st === 'fila' && x.desde && x.desde > (d.agora || 0)) return '<span class="pr-st wt">Agendada · ' + new Date(x.desde * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + '</span>'; if (x.st === 'revisao') return '<span class="pr-st wt">Em revisão</span>'; return x.st === 'publicada' ? '<span class="pr-st ok">Publicada</span>' : x.st === 'escrevendo' ? '<span class="pr-st wt">Escrevendo</span>' : x.st === 'descartada' ? '<span class="pr-st">Descartada</span>' : '<span class="pr-st wt">Na fila</span>'; };
     var newsLink = function (p) { return 'noticia.php?n=' + encodeURIComponent((p.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') + '-' + p.id); };
     return PR_CSS +
       '<section class="pr-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span><span class="live-dot">AO VIVO</span>' + ['Saúde', 'Cirurgia metabólica', 'Cirurgia do diabetes', 'Diabetes tipo 2'].map(function (t) { return '<span class="pr-tag">' + t + '</span>'; }).join('') + '</div>' +
       '<h1>Departamento Dr. Paulo Reis</h1><p>Jornalismo e marketing de saúde: 10 agentes de IA transformam os posts e vídeos novos do site <b>drpauloreismetabolica.com.br</b> em matérias para a população, com SEO para o Google e para as buscas por IA. Publicação automática, ' + (d.cfg.perDay || 2) + ' matérias por dia, das 7h às 21h e com intervalo mínimo de 4 horas. Pautas da equipe passam na frente da fila.</p></section>' +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais do departamento aparecem quando o painel está ligado ao servidor.</span>' : PRD.err ? '<span class="rd-flag">' + esc(PRD.err) + '</span>' : !PRD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje || 0) + '/' + (d.cfg.perDay || 3) + '</b><span>matérias publicadas hoje</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias publicadas no total</span></div><div class="rd-stat"><b>' + fila.length + '</b><span>pautas na fila</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Manual' : pode ? 'Liberado' : 'Aguardando') + '</b><span>' + (d.cfg.on === false ? 'ligue nas configurações' : pode ? 'pode publicar agora' : 'próxima janela de publicação') + '</span></div></div>' +
+      prDecide(d) +
       '<div class="pr-grid2" style="margin-top:18px"><section class="pr-card"><h2 class="sec-title" style="margin-top:0">Nova pauta</h2>' +
         '<div class="field"><label for="pr-t">Assunto</label><input id="pr-t" maxlength="160" placeholder="Ex.: Mutirão de cirurgia metabólica no Instituto"></div>' +
         '<div class="field"><label for="pr-o">Orientação para a redação</label><textarea id="pr-o" maxlength="3000" placeholder="O que a matéria deve abordar, o público, o enfoque… A equipe só usa o que estiver no conteúdo do Dr. Paulo Reis."></textarea></div>' +
@@ -6489,7 +6513,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       '<span class="fq-foot"><span class="fq-bar"><i style="width:' + Math.round(n / 3 * 100) + '%"></i></span><small>' + n + ' de 3</small><span class="fq-go' + (nx === 'publicar' ? ' pub' : '') + '">' + STEP_GO[nx] + ' ›</span></span></span></button>';
   }
   function filaSection(c, dep) {
-    var inDep = function (d) { return (dep === 'bm') === bmOf(d); };
+    var inDep = function (d) { return d.dep !== 'pr' && (dep === 'bm') === bmOf(d); };
     var all = filaOrd((c.drafts || []).filter(inDep)), pend = all.filter(function (d) { return nextOf(d) !== 'publicar'; }), ready = all.filter(function (d) { return nextOf(d) === 'publicar'; });
     var pub = (c.draftsPublished || []).filter(inDep), plc = pend.filter(function (d) { return d.plantao; }).length;
     var tab = function (k, l, n) { return '<button class="chip" data-fq-tab="' + k + '" aria-pressed="' + (ST.fq === k) + '">' + l + '<b>' + n + '</b></button>'; };
