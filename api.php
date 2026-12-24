@@ -247,7 +247,7 @@ function sjToday(array $P): int {
 function sjCan(array $P, bool $why = false) {
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G'); $r = true;
   if (sjToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
-  elseif ($h < 7 || $h >= 22) $r = 'Fora do horário de publicação (7h às 22h).';
+  elseif ($h < 6 || $h >= 23) $r = 'Fora do horário de publicação (6h às 23h).';
   elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 3 * 3600 - 300) $r = 'Intervalo mínimo de 3 horas entre matérias.';
   return $why ? $r : $r === true;
 }
