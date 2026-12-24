@@ -1465,7 +1465,7 @@ main,.work{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:ma
 .news-card{position:relative}.head-badge{position:absolute;top:12px;right:12px;z-index:3;background:#ffd166;color:#160700;font-size:11px;font-weight:900;letter-spacing:.12em;padding:4px 10px;border-radius:99px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
 </style>
 
-<div class="demo-switch" role="group" aria-label="Alternar entre site e painel">
+<div class="demo-switch" hidden role="group" aria-label="Alternar entre site e painel">
   <button id="dsSite" aria-pressed="true">Site</button><button id="dsAdm" aria-pressed="false">Painel</button>
 </div>
 
@@ -1840,7 +1840,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     clearTimeout(SRV.timer);
     try { var P = srvPayload(); if (!P.empty) navigator.sendBeacon('api.php?a=' + P.a, fdOf(Object.assign({ a: P.a, tok: SRV.tok }, P.data))); } catch (e) {}
   });
-  function srvOut() { SRV.admin = false; SRV.tok = ''; SRV.account = null; try { localStorage.removeItem('tvs_tok'); } catch (e) {} if (window.TVS_SHOW && document.body.classList.contains('admin')) window.TVS_SHOW('site'); }
+  function srvOut() { SRV.admin = false; SRV.tok = ''; SRV.account = null; try { localStorage.removeItem('tvs_tok'); } catch (e) {} if (window.TVS_SHOW && document.body.classList.contains('admin')) window.TVS_SHOW('site'); if (window.TVS_SW_UPDATE) window.TVS_SW_UPDATE(); }
   function srvFull() {
     return srvReq('full').then(function (j) {
       if (!j.ok) { var e = new Error(j.error || 'Erro no servidor.'); e.status = j.status; throw e; }
@@ -1875,9 +1875,9 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   /* tela de login do painel */
   function srvGate(done) {
     SRV.ready.then(function () {
-      if (!SRV.on) { SRV.local = true; done(); return; }
+      if (!SRV.on && !SRV.can) { SRV.local = true; done(); return; } // só na prévia do Claude; no site de verdade o painel sempre pede login
       if (SRV.admin) { done(); return; }
-      var tryTok = SRV.tok ? srvFull().then(function () { done(); return true; }).catch(function () { SRV.tok = ''; try { localStorage.removeItem('tvs_tok'); } catch (e) {} return false; }) : Promise.resolve(false);
+      var tryTok = SRV.tok ? srvFull().then(function () { done(); return true; }).catch(function () { SRV.tok = ''; try { localStorage.removeItem('tvs_tok'); } catch (e) {} if (window.TVS_SW_UPDATE) window.TVS_SW_UPDATE(); return false; }) : Promise.resolve(false);
       tryTok.then(function (ok) { if (!ok) srvReq('ping', null, true).then(function (p) { srvLoginUI(!!p.setup, done); if (p.write === false) document.querySelector('#srvLogin .sl-err').textContent = 'Atenção: o servidor não consegue gravar nas pastas "dados" e "uploads". Ajuste a permissão dessas pastas para 755 no Gerenciador de Arquivos.'; }); });
     });
   }
@@ -1905,7 +1905,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       if (setup) { fd.append('state', ser(DB)); fd.append('public', ser(pubSnap())); }
       srvReq(setup ? 'setup' : 'login', fd).then(function (j) {
         if (!j.ok) throw new Error(j.error || 'Não foi possível entrar.');
-        SRV.tok = j.token; try { localStorage.setItem('tvs_tok', j.token); localStorage.setItem('tvs_dono', '1'); } catch (x) {}
+        SRV.tok = j.token; try { localStorage.setItem('tvs_tok', j.token); localStorage.setItem('tvs_dono', '1'); } catch (x) {} if (window.TVS_SW_UPDATE) window.TVS_SW_UPDATE();
         return srvFull();
       }).then(function () {
         o.hidden = true; document.body.style.overflow = ''; done();
@@ -2476,7 +2476,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     try { localStorage.setItem('tvs_dono', '1'); } catch (e) {}
     sw.hidden = false; window.TVS_SHOW('admin'); return true; // o endereço continua #painel-tvs: dá para salvar na tela de início
   }
-  sw.hidden = !(isDono() || inClaude() || location.hash === '#painel-tvs');
+  // o botão Painel só aparece para quem está com o acesso aberto neste aparelho (dono ou colaborador logado)
+  function temSessao() { try { return !!localStorage.getItem('tvs_tok'); } catch (e) { return false; } }
+  window.TVS_SW_UPDATE = function () { sw.hidden = !(temSessao() || inClaude() || location.hash === '#painel-tvs'); };
+  window.TVS_SW_UPDATE();
   window.addEventListener('hashchange', abrirSecreto);
   window.TVS_OPEN_SECRET = abrirSecreto;
   bS.addEventListener('click', function () { window.TVS_SHOW('site'); });
