@@ -612,6 +612,32 @@ switch ($a) {
 
 
   /* ---------- Agentes de IA: entregam rascunhos na fila do painel ---------- */
+  case 'og_pending':
+  case 'og_upload':
+    // equipe de imagens: matérias que ainda não têm o JPG 1200×675 e o envio dele
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    require_once __DIR__ . '/seo-base.php';
+    if ($a === 'og_pending') {
+      $L = []; $P = rd('publico') ?: [];
+      foreach (($P['news'] ?? []) as $n) {
+        $id = (string)($n['id'] ?? ''); if (!preg_match('/^[a-f0-9]{6,32}$/', $id) || tvs_og_file($id) !== '') continue;
+        $L[] = ['id' => $id, 'title' => (string)($n['title'] ?? ''), 'editoria' => !empty($n['sponsored']) ? 'Publicidade' : tvs_ed($n['ed'] ?? null), 'foto' => tvs_news_photo($n) !== null ? tvs_site() . '/imagem.php?n=' . $id . '&foto=1' : ''];
+        if (count($L) >= 200) break;
+      }
+      out(['ok' => true, 'faltam' => $L]);
+    }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    $id = preg_replace('/[^a-f0-9]/', '', (string)($in['id'] ?? '')); $bin = base64_decode((string)($in['jpg'] ?? ''), true);
+    if ($id === '' || $bin === false || strlen($bin) < 5000 || strlen($bin) > 900000) fail('Imagem inválida.');
+    $sz = @getimagesizefromstring($bin); if (!$sz || ($sz['mime'] ?? '') !== 'image/jpeg' || $sz[0] !== 1200 || $sz[1] !== 675) fail('A imagem precisa ser JPG de 1200×675.');
+    $dir = __DIR__ . '/uploads/og'; if (!is_dir($dir)) { @mkdir($dir, 0755, true); @file_put_contents("$dir/index.html", ''); }
+    foreach (glob("$dir/$id-*.jpg") ?: [] as $old) @unlink($old);
+    $fn = "$dir/$id-" . substr(sha1($bin), 0, 8) . '.jpg';
+    if (file_put_contents($fn, $bin) === false) fail('Não foi possível gravar a imagem.', 500);
+    @chmod($fn, 0644);
+    out(['ok' => true, 'url' => tvs_site() . '/uploads/og/' . basename($fn)]);
+
   case 'agent_backlog':
   case 'agent_backlog_set':
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');

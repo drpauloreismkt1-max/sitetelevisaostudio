@@ -1,26 +1,17 @@
 <?php
-/* Imagem da notícia em JPG 1200×675 (Google Notícias, Google Discover e WhatsApp).
-   Usa a foto da matéria/arte quando existe; senão monta uma arte da marca. Fica guardada em cache. */
+/* Imagem da notícia (Google Notícias, Discover e WhatsApp): JPG 1200×675 pronto; senão gera (se o servidor tiver GD);
+   com ?foto=1, devolve só a foto de dentro da arte (usada pela equipe de imagens). */
 declare(strict_types=1);
 require __DIR__ . '/seo-base.php';
 $id = preg_replace('/[^a-f0-9]/', '', (string)($_GET['n'] ?? ''));
-if (isset($_GET['diag'])) { // diagnóstico técnico (sem dados pessoais)
-  header('Content-Type: application/json');
-  $fb = __DIR__ . '/fonts/Inter-ExtraBold.otf'; $dir = __DIR__ . '/uploads/og';
-  echo json_encode(['gd' => function_exists('imagecreatetruecolor'), 'ttf' => function_exists('imagettftext'), 'jpeg' => function_exists('imagejpeg'), 'ft' => (gd_info()['FreeType Support'] ?? null), 'font' => is_file($fb),
-    'bbox' => @imagettfbbox(22, 0, $fb, 'TESTE'), 'uploads_w' => is_writable(__DIR__ . '/uploads'), 'og_dir' => is_dir($dir), 'og_w' => is_dir($dir) && is_writable($dir), 'err' => error_get_last()]);
-  exit;
-}
 $n = null;
 if ($id !== '' && tvs_portal_on()) foreach (tvs_pub()['news'] ?? [] as $x) if ((string)($x['id'] ?? '') === $id) { $n = $x; break; }
 if (!$n) { header('Location: /compartilhar.jpg', true, 302); exit; }
-$f = tvs_og_jpg($n);
-if ($f === '' || !is_file($f)) {
-  $r = tvs_story_raster($id);
-  if ($r && ($bin = base64_decode($r[1], true)) !== false) { header('Content-Type: image/' . $r[0]); header('Cache-Control: public, max-age=86400'); echo $bin; exit; }
-  header('Location: /compartilhar.jpg', true, 302); exit;
+$send = function (string $type, string $bin, int $age) { header('Content-Type: ' . $type); header('Cache-Control: public, max-age=' . $age); header('X-Content-Type-Options: nosniff'); echo $bin; exit; };
+if (!isset($_GET['foto'])) {
+  $og = tvs_og_file($id); if ($og !== '') $send('image/jpeg', (string)file_get_contents(__DIR__ . '/' . $og), 604800);
+  $f = tvs_og_jpg($n); if ($f !== '' && is_file($f)) $send('image/jpeg', (string)file_get_contents($f), 604800);
 }
-header('Content-Type: image/jpeg');
-header('Cache-Control: public, max-age=604800');
-header('X-Content-Type-Options: nosniff');
-readfile($f);
+$ph = tvs_news_photo($n);
+if ($ph !== null && ($sz = @getimagesizefromstring($ph))) $send((string)$sz['mime'], $ph, 86400);
+header('Location: /compartilhar.jpg', true, 302);

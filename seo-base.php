@@ -59,7 +59,10 @@ function tvs_raster_of(string $f): ?array {
     if ($m[1] !== 'svg') return [$m[1] === 'jpg' ? 'jpeg' : $m[1], base64_encode((string)file_get_contents($path))];
     $svg = (string)file_get_contents($path);
   }
-  if ($svg !== '' && preg_match('#data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)#', $svg, $m)) return [$m[1], $m[2]];
+  if ($svg !== '' && preg_match_all('#data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)#', $svg, $mm, PREG_SET_ORDER)) {
+    usort($mm, fn($a, $b) => strlen($b[2]) <=> strlen($a[2])); // a maior imagem da arte é a foto (a menor é o logo)
+    if (strlen($mm[0][2]) > 60000) return [$mm[0][1], $mm[0][2]];
+  }
   return null;
 }
 function tvs_story_raster(string $newsId): ?array {
@@ -70,14 +73,20 @@ function tvs_story_raster(string $newsId): ?array {
   foreach (tvs_pub()['news'] ?? [] as $n) if ((string)($n['id'] ?? '') === $newsId) return tvs_raster_of((string)($n['file'] ?? ''));
   return null;
 }
+/** JPG 1200×675 já pronto da matéria (gerado pelo portal ou pela equipe de imagens) */
+function tvs_og_file(string $id): string {
+  $id = preg_replace('/[^a-f0-9]/', '', $id); if ($id === '') return '';
+  $g = glob(__DIR__ . "/uploads/og/$id-*.jpg") ?: []; return $g ? 'uploads/og/' . basename($g[0]) : '';
+}
 function tvs_news_img(array $n): string {
   $f = (string)($n['file'] ?? '');
+  $og = tvs_og_file((string)($n['id'] ?? '')); if ($og !== '') return tvs_site() . '/' . $og;
   // foto de verdade (JPG/PNG/WebP) grande o bastante: usa direto
   if (($n['fileKind'] ?? '') === 'image' && preg_match('~^uploads/[\w/.-]+\.(jpe?g|png|webp)$~i', $f)) { $sz = @getimagesize(__DIR__ . '/' . $f); if ($sz && $sz[0] >= 1200) return tvs_site() . '/' . $f; }
   // senão: JPG 1200×675 gerado pelo portal (com a foto da arte, quando houver)
   if (function_exists('imagettftext') && function_exists('imagejpeg')) return tvs_site() . '/imagem.php?n=' . rawurlencode((string)$n['id']);
   if (($n['fileKind'] ?? '') === 'image' && str_starts_with($f, 'uploads/') && !str_ends_with($f, '.svg')) return tvs_site() . '/' . $f;
-  if (tvs_story_raster((string)$n['id'])) return tvs_site() . '/imagem.php?n=' . rawurlencode((string)$n['id']);
+  if (tvs_story_raster((string)$n['id'])) return tvs_site() . '/imagem.php?n=' . rawurlencode((string)$n['id']) . '&foto=1';
   return tvs_site() . '/compartilhar.jpg';
 }
 /** foto (binário) da matéria: arquivo enviado, foto dentro da arte ou do story */
@@ -155,7 +164,7 @@ function tvs_head(string $title, string $desc, string $canon, string $img, strin
     '<meta name="robots" content="', $index ? 'index,follow,max-image-preview:large,max-snippet:-1' : 'noindex,follow', '">',
     '<meta property="og:site_name" content="', h($name), '"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="', h($type), '">',
     '<meta property="og:title" content="', h($title), '"><meta property="og:description" content="', h($desc), '"><meta property="og:url" content="', h($canon), '">',
-    '<meta property="og:image" content="', h($img), '">', (str_contains($img, '/imagem.php') ? '<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">' : ''), '<meta name="twitter:card" content="summary_large_image">',
+    '<meta property="og:image" content="', h($img), '">', (str_contains($img, '/uploads/og/') || (str_contains($img, '/imagem.php') && !str_contains($img, 'foto=1')) ? '<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">' : ''), '<meta name="twitter:card" content="summary_large_image">',
     '<link rel="icon" href="/logo.png"><meta name="theme-color" content="#0e0e10">', $extra,
     '<style>
 :root{--o1:#ffb300;--o2:#ff7a00;--o3:#ff3d00;--bg:#0b0b0d;--card:#151518;--line:#26262b;--tx:#f4f4f5;--mu:#a1a1aa}
