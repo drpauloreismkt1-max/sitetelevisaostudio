@@ -2025,7 +2025,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         c.propContrato = Object.assign({}, c.propContrato || {}, { contratada: hd.contratada }); save(); return out({ msg: 'Contrato registrado.' });
       }
       if (a === 'prop_save') {
-        var which = get('which') === 'podcast' ? 'propPodcast' : get('which') === 'contrato' ? 'propContrato' : 'propPacotes', pd = null;
+        var which = get('which') === 'podcast' ? 'propPodcast' : get('which') === 'contrato' ? 'propContrato' : get('which') === 'studio' ? 'studioLp' : 'propPacotes', pd = null;
         try { pd = JSON.parse(get('data') || 'null'); } catch (e) {}
         if (!pd || typeof pd !== 'object' || JSON.stringify(pd).length > 900000) fail('Dados da proposta inválidos.');
         c[which] = pd; save(); return out({ msg: 'Proposta salva.' });
@@ -3938,6 +3938,8 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     incl: 'Estúdio montado com cenário e iluminação profissional\n3 câmeras e microfones profissionais\nOperador técnico durante toda a gravação\nEdição simples: corte do início e do final e correções feitas durante a gravação\nArquivo final em vídeo, em alta qualidade',
     obs: 'Cortes opcionais: o cliente escolhe os trechos e envia as minutagens em até 15 dias. Não incluímos legendas nem vinhetas. Tempo não usado não vira crédito.'
   };
+  var LP_DEF = {"showPrices": true, "showAd": true, "showExtras": true, "hero": {"kick": "Produtora\nEstúdio de gravação\nCanal de TV", "title": "Seu conteúdo com", "hl": "qualidade de televisão", "sub": "Podcast, entrevistas, comerciais e vídeos para redes sociais gravados num estúdio de verdade, com equipe de TV, e com a força de um portal de notícias e de um canal de televisão para divulgar."}, "svcTitle": "Tudo o que sua marca precisa para aparecer bem em vídeo", "svcLead": "Escolha um serviço ou combine vários. Cada projeto recebe um orçamento sob medida.", "services": [{"ic": "mic", "name": "Podcast e videocast", "desc": "Estúdio montado para conversas com até 4 pessoas, várias câmeras e áudio limpo.", "items": "Cenário e iluminação prontos\nAté 3 câmeras e 4 microfones\nEpisódio editado e cortes para redes", "price": "Sob consulta · por gravação"}, {"ic": "tv", "name": "Entrevistas e programas de TV", "desc": "Seu programa ou entrevista com cara de televisão, pronto para ir ao ar.", "items": "Roteiro, pauta e apresentação\nGravação multicâmera\nExibição na Televisão Studio", "price": "Sob consulta · por episódio"}, {"ic": "brief", "name": "Vídeo institucional", "desc": "Apresente sua empresa, seus serviços e sua equipe com qualidade profissional.", "items": "Roteiro e direção\nGravação no estúdio ou na empresa\nVersões para site e redes", "price": "Sob consulta · por projeto"}, {"ic": "cross", "name": "Vídeos para médicos e clínicas", "desc": "Conteúdo educativo de saúde que gera confiança, dentro das normas do CFM.", "items": "Roteiro educativo e ético\nGravação e edição\nCortes para Instagram e YouTube", "price": "Sob consulta · por projeto"}, {"ic": "film", "name": "Comerciais para TV e redes", "desc": "Comerciais de 15 e 30 segundos para vender mais, na TV e na internet.", "items": "Criação e roteiro\nGravação e locução\nVeiculação na TV e no portal", "price": "Sob consulta · por comercial"}, {"ic": "phone", "name": "Conteúdo para redes sociais", "desc": "Reels, Shorts e TikTok gravados em lote para você postar o mês inteiro.", "items": "Gravação de vários vídeos por sessão\nEdição vertical com legendas\nCalendário de postagens", "price": "Sob consulta · pacote mensal"}, {"ic": "green", "name": "Locação de estúdio e chroma key", "desc": "Use nossa estrutura com equipe técnica para o seu próprio projeto.", "items": "Fundo infinito e chroma key\nIluminação e áudio profissionais\nTécnico de gravação incluso", "price": "Sob consulta · por hora"}, {"ic": "live", "name": "Transmissão ao vivo", "desc": "Lives, palestras, lançamentos e eventos transmitidos com várias câmeras.", "items": "Transmissão no YouTube e redes\nMulticâmera e grafismo na tela\nGravação para usar depois", "price": "Sob consulta · por evento"}], "prodTitle": "Presença constante em vídeo, sem dor de cabeça", "prodLead": "Para quem quer publicar toda semana. A gente grava, edita e entrega pronto para postar.", "prod": [{"name": "Start", "for": "Para quem está começando a gravar", "items": "1 gravação por mês no estúdio\n4 cortes verticais para redes\nEdição com legendas", "price": 0, "per": "/mês", "hl": false}, {"name": "Profissional", "for": "Para quem quer postar toda semana", "items": "4 gravações por mês\n16 cortes verticais para redes\nRoteiro e calendário de postagens\nCapa e título otimizados para o YouTube", "price": 0, "per": "/mês", "hl": true}, {"name": "TV & Marca", "for": "Para empresas que querem aparecer na TV", "items": "Programa ou quadro próprio na grade da TV\nMatérias de marca no portal\nComerciais na programação\nCortes para todas as redes", "price": 0, "per": "/mês", "hl": false}], "adTitle": "Anuncie no portal e na TV", "adLead": "Sua marca na programação da Televisão Studio e no portal de notícias, para quem assiste, lê e compartilha.", "faq": [{"q": "Preciso levar equipamento?", "a": "Não. O estúdio já tem câmeras, microfones, iluminação, cenário e equipe técnica. Você só traz o conteúdo e a vontade de gravar."}, {"q": "Quanto tempo leva para receber o vídeo editado?", "a": "Depende do tamanho do projeto. Gravações simples, como podcast e cortes, costumam ser entregues em poucos dias. O prazo exato vem no orçamento."}, {"q": "Vocês fazem o roteiro?", "a": "Sim. Podemos criar o roteiro, a pauta e as perguntas da entrevista, ou trabalhar em cima do material que você já tem."}, {"q": "Atendem médicos e clínicas?", "a": "Sim. Os vídeos de saúde são produzidos respeitando as normas de publicidade médica do Conselho Federal de Medicina: conteúdo educativo, sem promessa de resultado e sem sensacionalismo."}, {"q": "Meu vídeo pode passar na TV?", "a": "Sim, nos pacotes que incluem exibição. O conteúdo entra na programação da Televisão Studio e pode ganhar matéria no portal de notícias."}, {"q": "Como funciona o pagamento?", "a": "Os valores e as condições de pagamento são combinados no orçamento, de acordo com o serviço escolhido."}], "orcTitle": "Vamos tirar seu projeto do papel?", "orcLead": "Conte o que você precisa. A equipe comercial responde com uma proposta sob medida."};
+  var LP_IC = [['mic', 'Microfone'], ['tv', 'TV'], ['brief', 'Empresa'], ['cross', 'Saúde'], ['film', 'Filme'], ['phone', 'Celular'], ['green', 'Estúdio'], ['live', 'Ao vivo'], ['news', 'Notícia']];
   ST.pk = 'pacotes';
   function pkClone(o) { return JSON.parse(JSON.stringify(o)); }
   function pkDraft() {
@@ -3945,6 +3947,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       var c = ST.content;
       ST.pkD = { pacotes: pkClone(c.propPacotes || PK_DEF), podcast: pkClone(c.propPodcast || PC_DEF) };
       ST.pkD.podcast.contact = ST.pkD.pacotes.contact;
+      ST.pkD.studio = Object.assign(pkClone(LP_DEF), pkClone(c.studioLp || {})); ST.pkD.studio.hero = Object.assign(pkClone(LP_DEF.hero), ST.pkD.studio.hero || {});
       if (!ST.pkD.pacotes.places) ST.pkD.pacotes.places = pkClone(PK_DEF.places);
       if (String(ST.pkD.podcast.incl || '').indexOf('com abertura e encerramento') > -1) ST.pkD.podcast.incl = PC_DEF.incl;
       if (String(ST.pkD.podcast.obs || '').indexOf('com legenda') > -1) ST.pkD.podcast.obs = PC_DEF.obs;
@@ -4123,7 +4126,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     pages.push(pFrame(2, tot, 'PROPOSTA · PODCAST', b));
     return pages;
   }
-  function pkPages(which) { var D = pkDraft(); return which === 'contrato' ? ctrPages(ctrD()) : which === 'podcast' ? podcastSVG(D.podcast) : pacotesSVG(D.pacotes); }
+  function pkPages(which) { var D = pkDraft(); if (which === 'studio') return []; return which === 'contrato' ? ctrPages(ctrD()) : which === 'podcast' ? podcastSVG(D.podcast) : pacotesSVG(D.pacotes); }
   function pkGet(o, path) { return path.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
   function pkSet(o, path, v) { var ks = path.split('.'), last = ks.pop(), t = ks.reduce(function (a, k) { return a[k]; }, o); t[last] = v; }
   function pkIn(path, label, o) {
@@ -4136,12 +4139,36 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var inp = '<input type="checkbox" role="switch" data-pk-tog="' + path + '"' + (on ? ' checked' : '') + ' aria-label="Mostrar na proposta"><i></i>';
     return bare ? '<span class="pk-sw2">' + inp + '</span>' : '<label class="pk-sw2" title="Mostrar na proposta">' + inp + '<em>' + (on ? 'Aparece' : 'Oculto') + '</em></label>';
   }
+  function lpPanel() {
+    var L = pkDraft().studio, f = '';
+    var tools = function (g, i, n) { return '<div class="lp-tools">' + (i > 0 ? '<button type="button" class="btn btn-ghost" data-lp-up="' + g + '.' + i + '" aria-label="Subir">↑ Subir</button>' : '') + '<button type="button" class="btn btn-ghost" data-lp-del="' + g + '.' + i + '">Remover</button></div>'; };
+    var icSel = function (i) { var v = (L.services[i] || {}).ic || 'film'; return '<label class="pk-f sm"><span>Ícone</span><select data-pk-k="services.' + i + '.ic">' + LP_IC.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>'; };
+    f += '<div class="pk-box"><h3>Página</h3><p class="pk-sub">Tudo aqui é editável. Mude só o que quiser: o que você não mexer continua como está. Depois toque em “Salvar alterações” e a página <b>portaltelevisaostudio.com.br/studio</b> atualiza na hora.</p>' +
+      '<div class="pk-row pk-tr">' + pkTog('showPrices', L.showPrices !== false) + '<span class="pk-sub" style="margin:0">Mostrar os valores na página (desligado: tudo aparece como “Sob consulta”). Pacote com valor 0 aparece como “Sob consulta”.</span></div>' +
+      '<div class="pk-row pk-tr">' + pkTog('showAd', L.showAd !== false) + '<span class="pk-sub" style="margin:0">Mostrar a seção “Anuncie”, com os pacotes de anúncio da aba “Proposta de pacotes”.</span></div>' +
+      '<div class="pk-row pk-tr">' + pkTog('showExtras', L.showExtras !== false) + '<span class="pk-sub" style="margin:0">Mostrar os serviços avulsos de anúncio.</span></div></div>';
+    f += '<div class="pk-box"><h3>Abertura</h3>' + pkIn('hero.kick', 'Etiquetas no topo (uma por linha)', { ta: 1, rows: 3 }) + '<div class="pk-row">' + pkIn('hero.title', 'Título (parte branca)') + pkIn('hero.hl', 'Título (parte laranja)') + '</div>' + pkIn('hero.sub', 'Texto de apresentação', { ta: 1, rows: 4 }) + '</div>';
+    f += '<div class="pk-box"><h3>Serviços</h3>' + pkIn('svcTitle', 'Título da seção') + pkIn('svcLead', 'Texto da seção', { ta: 1, rows: 2 }) + (L.services || []).map(function (x, i) {
+      return '<div class="pk-pack"><div class="pk-row">' + icSel(i) + pkIn('services.' + i + '.name', 'Nome do serviço') + '</div>' + pkIn('services.' + i + '.desc', 'Descrição curta', { ta: 1, rows: 2 }) + pkIn('services.' + i + '.items', 'O que inclui (um item por linha)', { ta: 1, rows: 3 }) + pkIn('services.' + i + '.price', 'Preço (texto livre, ex.: “A partir de R$ 300” ou “Sob consulta”)') + tools('services', i) + '</div>';
+    }).join('') + '<button type="button" class="btn btn-ghost" data-lp-add="services">+ Adicionar serviço</button></div>';
+    f += '<div class="pk-box"><h3>Pacotes de produção de vídeo</h3>' + pkIn('prodTitle', 'Título da seção') + pkIn('prodLead', 'Texto da seção', { ta: 1, rows: 2 }) + '<div class="pk-packs">' + (L.prod || []).map(function (p, i) {
+      return '<div class="pk-pack' + (p.hl ? ' hl' : '') + '"><div class="pk-row">' + pkIn('prod.' + i + '.name', 'Nome') + pkIn('prod.' + i + '.price', 'Valor (0 = sob consulta)', { money: 1 }) + pkIn('prod.' + i + '.per', 'Período', { cls: 'sm' }) + '</div>' + pkIn('prod.' + i + '.for', 'Para quem é') + pkIn('prod.' + i + '.items', 'O que inclui (um item por linha)', { ta: 1, rows: 4 }) +
+        '<label class="pk-hl"><input type="radio" name="lp-hl" data-lp-hl="' + i + '"' + (p.hl ? ' checked' : '') + '> Destacar como “Recomendado”</label>' + tools('prod', i) + '</div>';
+    }).join('') + '</div><button type="button" class="btn btn-ghost" data-lp-add="prod">+ Adicionar pacote</button></div>';
+    f += '<div class="pk-box"><h3>Seção “Anuncie”</h3>' + pkIn('adTitle', 'Título da seção') + pkIn('adLead', 'Texto da seção', { ta: 1, rows: 2 }) + '<p class="pk-sub">Os pacotes de anúncio, os serviços avulsos e os valores desta seção vêm da aba <b>Proposta de pacotes</b>: edite lá e eles mudam aqui também. Os números de audiência da proposta não aparecem na página.</p></div>';
+    f += '<div class="pk-box"><h3>Perguntas frequentes</h3>' + (L.faq || []).map(function (x, i) { return '<div class="pk-pack">' + pkIn('faq.' + i + '.q', 'Pergunta') + pkIn('faq.' + i + '.a', 'Resposta', { ta: 1, rows: 3 }) + tools('faq', i) + '</div>'; }).join('') + '<button type="button" class="btn btn-ghost" data-lp-add="faq">+ Adicionar pergunta</button></div>';
+    f += '<div class="pk-box"><h3>Formulário de orçamento</h3>' + pkIn('orcTitle', 'Título') + pkIn('orcLead', 'Texto', { ta: 1, rows: 2 }) + '<p class="pk-sub">Os pedidos chegam na aba Mensagens. O botão de WhatsApp, o endereço e o horário vêm de Configurações; as fotos do estúdio, da aba Studios; o portfólio, da aba Programas.</p></div>';
+    return '<div class="pk-acts"><button class="btn btn-primary" data-pk-save>Salvar alterações</button><a class="btn btn-ghost" href="/studio/" target="_blank" rel="noopener">Ver a página</a><span class="pk-dirty"' + (ST.pkDirty ? '' : ' hidden') + '>Alterações não salvas</span></div>' +
+      '<style>.pk-f select{width:100%;min-height:46px;border-radius:12px;background:#000;color:inherit;border:1px solid #2e2e34;padding:0 12px;font:inherit;-webkit-appearance:none;appearance:none}.lp-tools{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.lp-tools .btn{min-height:36px;padding:0 12px;font-size:13px}</style><form class="pk-form" onsubmit="return false" style="max-width:760px">' + f + '</form>';
+  }
   function renderPacotes() {
     var D = pkDraft(), w = ST.pk, h = '';
     h += '<div class="work-head"><h1>Pacotes</h1></div><p class="work-lead">Monte e baixe as propostas comerciais da Televisão Studio. Todos os valores e textos são editáveis, e a prévia da proposta muda na hora. Toque em “Salvar alterações” para guardar.</p>' +
       '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Proposta de pacotes</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
       '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>Criar seu Podcast</b><small>Gravação de 2h ou 4h + cortes para redes sociais</small></button>' +
-      '<button data-pk-w="contrato" aria-pressed="' + (w === 'contrato') + '"><b>Contrato</b><small>Contrato de veiculação com os dados do anunciante</small></button></div>';
+      '<button data-pk-w="contrato" aria-pressed="' + (w === 'contrato') + '"><b>Contrato</b><small>Contrato de veiculação com os dados do anunciante</small></button>' +
+      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button></div>';
+    if (w === 'studio') return h + lpPanel();
     var f = '';
     if (w === 'contrato') f = ctrPanel(); else {
     f += '<div class="pk-box"><h3>Cliente e validade</h3><div class="pk-row">' + pkIn('client', 'Nome do cliente', { ph: 'Ex.: Loja Bella Moda' }) + pkIn('validity', 'Validade (dias)', { num: 1, step: 1, cls: 'sm' }) + '</div></div>';
@@ -4185,6 +4212,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   }
   var pkT = 0;
   function pkPreview() {
+    if (ST.pk === 'studio') { ST.pkDirty = true; var d0 = document.querySelector('.pk-dirty'); if (d0) d0.hidden = false; return; }
     clearTimeout(pkT); pkT = setTimeout(function () {
       var el = document.getElementById('pk-prev'); if (!el) return;
       el.innerHTML = pkPages(ST.pk).map(function (svg, i) { return '<img src="' + svgUrl(svg) + '" alt="Página ' + (i + 1) + ' da proposta">'; }).join('');
@@ -4196,6 +4224,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function pkSave(quiet) {
     var D = pkDraft();
     var jobs = [api({ action: 'prop_save', which: 'pacotes', data: JSON.stringify(D.pacotes) }), api({ action: 'prop_save', which: 'podcast', data: JSON.stringify(D.podcast) })];
+    if (D.studio) jobs.push(api({ action: 'prop_save', which: 'studio', data: JSON.stringify(D.studio) }));
     if (D.contrato) { var cc = pkClone(D.contrato); cc.q = ''; jobs.push(api({ action: 'prop_save', which: 'contrato', data: JSON.stringify(cc) })); }
     return Promise.all(jobs)
       .then(function () { ST.pkDirty = false; var dt = document.querySelector('.pk-dirty'); if (dt) dt.hidden = true; if (!quiet) toast('Propostas salvas.'); });
@@ -4264,6 +4293,9 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (e.target.closest('[data-pk-view]')) { pkView(); return; }
     if (e.target.closest('[data-pk-save]')) { pkSave().catch(function (er) { toast(er.message, true); }); return; }
     if (e.target.closest('[data-pk-phdel]')) { var D0 = pkDraft().pacotes; D0.photo = ''; D0.photoOn = false; ST.pkDirty = true; render(); return; }
+    if ((t = e.target.closest('[data-lp-add]'))) { var L0 = pkDraft().studio, g = t.getAttribute('data-lp-add'); L0[g] = L0[g] || []; L0[g].push(g === 'services' ? { ic: 'film', name: 'Novo serviço', desc: '', items: '', price: 'Sob consulta' } : g === 'prod' ? { name: 'Novo pacote', for: '', items: '', price: 0, per: '/mês', hl: false } : { q: 'Nova pergunta', a: '' }); ST.pkDirty = true; render(); return; }
+    if ((t = e.target.closest('[data-lp-del]'))) { if (!confirm('Remover este item da landing page?')) return; var pr = t.getAttribute('data-lp-del').split('.'); pkDraft().studio[pr[0]].splice(+pr[1], 1); ST.pkDirty = true; render(); return; }
+    if ((t = e.target.closest('[data-lp-up]'))) { var pu = t.getAttribute('data-lp-up').split('.'), arr = pkDraft().studio[pu[0]], iu = +pu[1]; if (iu > 0) { var tmp = arr[iu - 1]; arr[iu - 1] = arr[iu]; arr[iu] = tmp; ST.pkDirty = true; render(); } return; }
     if (e.target.closest('[data-pk-exadd]')) { pkDraft().pacotes.extras.push(['Novo serviço', 0, '']); ST.pkDirty = true; render(); return; }
     if ((t = e.target.closest('[data-pk-exdel]'))) { pkDraft().pacotes.extras.splice(+t.getAttribute('data-pk-exdel'), 1); ST.pkDirty = true; render(); return; }
   }
@@ -4283,9 +4315,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   });
   work.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.hasAttribute('data-lp-hl')) { pkDraft().studio.prod.forEach(function (p, i) { p.hl = String(i) === t.getAttribute('data-lp-hl'); }); pkPreview(); return; }
     if (t.hasAttribute('data-pk-hl')) { pkDraft().pacotes.packs.forEach(function (p, i) { p.hl = String(i) === t.getAttribute('data-pk-hl'); }); pkPreview(); document.querySelectorAll('.pk-pack').forEach(function (el, i) { el.classList.toggle('hl', String(i) === t.getAttribute('data-pk-hl')); }); }
     if (t.hasAttribute('data-pk-tog')) {
-      pkSet(ST.pk === 'contrato' ? ctrD() : pkDraft().pacotes, t.getAttribute('data-pk-tog'), t.checked);
+      pkSet(ST.pk === 'contrato' ? ctrD() : ST.pk === 'studio' ? pkDraft().studio : pkDraft().pacotes, t.getAttribute('data-pk-tog'), t.checked);
       if (ST.pk === 'contrato' && t.getAttribute('data-pk-tog') === 'estudio') { render(); return; }
       var row = t.closest('.pk-tr, .pk-plc'); if (row) row.classList.toggle('off', !t.checked);
       var em = t.parentNode.querySelector('em'); if (em) em.textContent = t.checked ? 'Aparece' : 'Oculto';
