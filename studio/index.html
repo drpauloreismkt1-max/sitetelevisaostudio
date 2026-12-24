@@ -145,7 +145,7 @@ footer{padding:36px 0 120px;border-top:1px solid var(--line);color:var(--muted);
 <section id="portfolio"><div class="wrap">
   <p class="eyebrow reveal">Portfólio</p>
   <h2 class="h2 reveal">Produções que já estão no ar</h2>
-  <p class="lead reveal">Programas e entrevistas gravados aqui e exibidos na Televisão Studio.</p>
+  <p class="lead reveal">Gravações de clientes, programas e entrevistas feitos aqui e exibidos na Televisão Studio.</p>
   <div class="rail" id="pfRail"></div>
 </div></section>
 
@@ -268,7 +268,8 @@ footer{padding:36px 0 120px;border-top:1px solid var(--line);color:var(--muted);
     var tour = ((c && c.studios) || []).filter(function (x) { return x.fileKind === 'video' && media(x.file); })[0];
     var hv = document.getElementById('heroVid');
     if (tour && !matchMedia('(prefers-reduced-motion: reduce)').matches) { hv.src = media(tour.file); hv.play && hv.play().catch(function () {}); }
-    var pf = ((c && c.programs) || []).filter(function (p) { return p.title && !/^teste$/i.test(String(p.description || '').trim()) && (ytId(p.url) || (p.fileKind === 'video' && media(p.file))); }).slice(0, 8);
+    var vids = ((c && c.videos) || []).filter(function (v) { return v.category !== 'estudio'; }).map(function (v) { return Object.assign({ cat: 'Gravação de cliente' }, v, { fileKind: v.fileKind || 'video' }); });
+    var pf = vids.concat((c && c.programs) || []).filter(function (p) { return p.title && !/^teste$/i.test(String(p.description || '').trim()) && (ytId(p.url) || (p.fileKind === 'video' && media(p.file))); }).slice(0, 8);
     var rail = document.getElementById('pfRail');
     if (!pf.length) { document.getElementById('portfolio').style.display = 'none'; return; }
     rail.innerHTML = pf.map(function (p) {

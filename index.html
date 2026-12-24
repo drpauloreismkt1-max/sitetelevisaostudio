@@ -3474,6 +3474,8 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       });
       currentLists = { videos: list };
       var chip = function (k, l) { return '<button class="chip" data-filter="' + k + '" aria-pressed="' + (videoFilter === k) + '">' + l + '</button>'; };
+      if (!C.videos.length) return '<h1 class="page-title">Vídeos</h1><p class="page-lead">Bastidores, gravações de clientes e o dia a dia do studio.</p>' +
+        '<div class="section">' + emptyBox('Vídeos em breve', 'Aqui vão aparecer as gravações de clientes e o dia a dia do studio. Enquanto isso, veja os programas do nosso canal.') + '<p style="margin-top:14px"><a class="btn btn-primary" href="#programas">Ver os programas</a></p></div>' + footer();
       return '<h1 class="page-title">Vídeos</h1><p class="page-lead">Bastidores, gravações de clientes e o dia a dia do studio.</p>' +
         '<div class="chips">' + chip('todos', 'Todos') + chip('clientes', 'Gravações de clientes') + chip('estudio', 'Dia a dia do studio') + chip('horizontais', 'Horizontais') + chip('verticais', 'Verticais') + '</div>' +
         (list.length ? '<div class="grid">' + list.map(function (v) { return card(v, 'videos'); }).join('') + '</div>' : emptyBox('Nenhum vídeo nesta categoria', 'Escolha outro filtro para ver mais vídeos.')) + footer();
