@@ -549,7 +549,20 @@ function migrRedes(): void {
     if ($doRedes) @file_put_contents($flag, (string)time());
   });
 }
-if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); } catch (Throwable $e) {} }
+/* uma vez só: endereço oficial (pedido do dono em 24/12/2026) */
+function migrEndereco(): void {
+  global $D; $flag = "$D/.migr-end-1"; if (is_file($flag)) return;
+  $END = 'Rua 10, nº 250, Qd. B-6, Lt. 5/9, 2º andar, Sala 202, Ed. Trade Center, Setor Oeste, Goiânia - GO, CEP 74120-020';
+  locked(function () use ($END, $flag) {
+    $S = json_decode((string)(rdRaw('estado') ?? 'null')); $P = json_decode((string)(rdRaw('publico') ?? 'null'));
+    if (!is_object($S) || !isset($S->content) || !is_object($P)) return;
+    if (!isset($S->content->settings) || !is_object($S->content->settings)) $S->content->settings = new stdClass;
+    if (!isset($P->settings) || !is_object($P->settings)) $P->settings = new stdClass;
+    $S->content->settings->address = $END; $P->settings->address = $END;
+    wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, (string)time());
+  });
+}
+if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); } catch (Throwable $e) {} }
 
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
