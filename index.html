@@ -365,6 +365,9 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .sp-al-k{margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ff9a3d}.sp-al.exp .sp-al-k{color:#ff6b6b}.sp-al strong{display:block;font-size:18px}.sp-al>span{color:var(--muted);font-size:14px}.sp-al-d{margin:8px 0 10px}
 .sp-al-b,.sp-al-b2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sp-al-b2{margin-top:8px}.sp-al-b span{font-weight:700;font-size:14px}.sp-al .btn{min-height:38px;padding:6px 12px;font-size:14px}
 .sp-sub{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}.tag.warn{background:rgba(255,122,0,.2);color:#ff9a3d}.sp-old summary{cursor:pointer;list-style:none}.sp-old summary small{color:var(--muted)}
+.sh-ch{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line-2)}.sh-ch:first-of-type{border-top:0}.sh-ch.off .sh-ch-t{opacity:.55}.sh-ch-t{min-width:0;flex:1 1 220px}.sh-ch-t strong{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:16px}.sh-ch-t a{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sh-ch-t small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.sh-ch-b{display:flex;gap:8px;align-items:center}.sh-ch-b .btn{min-height:38px;padding:6px 12px;font-size:14px}.sh-tg{position:relative;display:inline-block;width:48px;height:28px}.sh-tg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1}.sh-tg i{position:absolute;inset:0;border-radius:99px;background:var(--surface-2);border:1px solid var(--line-2);transition:.2s}.sh-tg i:after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#888;transition:.2s}.sh-tg input:checked+i{background:linear-gradient(135deg,#ffb000,#ff5a1f);border-color:transparent}.sh-tg input:checked+i:after{left:23px;background:#fff}
+.sh-add{margin-top:12px;padding:12px;border-radius:14px;background:rgba(255,122,0,.07)}.sh-addrow{display:flex;gap:8px;margin-top:6px}.sh-addrow input{flex:1;min-width:0}
 .tvh-card{background:var(--surface);border:1px solid var(--line-2);border-radius:18px;padding:16px;margin:0 0 14px}.tvh-k{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .tvh-now{border-color:rgba(255,122,0,.45);background:linear-gradient(180deg,rgba(255,122,0,.10),rgba(255,122,0,.02))}.tvh-nowrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.tvh-nowrow>div{flex:1;min-width:0}.tvh-nowrow strong{display:block;font-size:19px}.tvh-nowrow span{color:var(--muted);font-size:14px}
 .tvh-headrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.tvh-headrow h3{margin:0}
@@ -1497,7 +1500,7 @@ main,.work{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:ma
     <span class="brand-text"><small>Televisão</small><strong>Studio</strong></span>
   </a>
   <nav class="topnav" aria-label="Principal">
-    <a href="#inicio">Início</a><a href="#noticias">Notícias</a><a href="#aovivo">Ao vivo</a><a href="#programas">Programas</a><a href="#videos">Vídeos</a>
+    <a href="#inicio">Início</a><a href="#noticias">Notícias</a><a href="#aovivo">Ao vivo</a><a href="#programas">Cortes da TV</a><a href="#videos">Vídeos</a>
     <a href="#studios">Studios</a><a href="#redes">Redes sociais</a><a href="#localizacao">Localização</a><a href="#contato">Contato</a>
   </nav>
   <button class="install-btn" id="installBtn" hidden>Instalar app</button>
@@ -2275,6 +2278,15 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         c.settings.shortsHidden = hl0; save(); refresh();
         return out({ msg: get('hide') === '1' ? 'Vídeo ocultado do site.' : 'Vídeo de volta no site.' });
       }
+      if (a === 'shorts_channels') {
+        c.settings = c.settings || {}; var lst = []; try { lst = JSON.parse(get('list') || '[]'); } catch (e) { fail('Dados inválidos.'); }
+        if (!Array.isArray(lst) || lst.length > 10) fail('Lista de canais inválida.');
+        var seenC = {}, outC = [];
+        lst.forEach(function (x) { if (!x || !/^UC[A-Za-z0-9_-]{22}$/.test(x.id) || seenC[x.id]) return; seenC[x.id] = 1; outC.push({ id: x.id, name: text(x.name || 'Canal do YouTube', 80), url: url(x.url) || 'https://www.youtube.com/channel/' + x.id, on: !!x.on, main: !!x.main }); });
+        var mains = outC.filter(function (x) { return x.main; }); if (mains.length !== 1 && outC.length) { outC.forEach(function (x) { x.main = false; }); (outC.filter(function (x) { return x.on; })[0] || outC[0]).main = true; }
+        c.settings.shortsChannels = outC;
+        save(); refresh(); return out({ msg: get('msg') || 'Canais salvos.' });
+      }
       if (a === 'shorts_onoff') {
         c.settings = c.settings || {}; c.settings.shortsOn = get('on') === '1'; save(); refresh();
         return out({ msg: c.settings.shortsOn ? 'Os vídeos do canal voltaram a aparecer no site.' : 'Os vídeos do canal foram tirados do site.' });
@@ -2851,6 +2863,9 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 
   /* ---------- Shorts do canal no YouTube (aba Programas) ---------- */
   var SHORTS = [], shortsLoaded = false;
+  var SH_DEF = [{ id: 'UC9UAT66RDfVKLoKHGf4fdfw', name: 'PAULO REIS TV', url: 'https://www.youtube.com/@drpauloreistv', on: true, main: true }];
+  function shChannels(st) { return Array.isArray((st || {}).shortsChannels) ? st.shortsChannels : SH_DEF; }
+  window.TVS_SH = { list: shChannels, def: SH_DEF };
   function shortsList() {
     var hid = (S.shortsHidden || []);
     if (S.shortsOn === false) return [];
@@ -3524,7 +3539,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         '<section class="hero"><h1><small>Televisão</small>' + esc((S.siteName || 'Televisão Studio').replace(/^Televis[aã]o\s+/i, '')) + '</h1><div><p>' + esc(S.tagline || '') + '</p></div></section>' +
         '<div class="section">' + heroCTA() + '</div>' +
         '<section class="section"><div class="shortcuts">' +
-          shortcut('#programas', I.tv, 'Programas', 'Os vídeos curtos do nosso canal no YouTube.', shortsList().length ? plural(shortsList().length, 'vídeo', 'vídeos') : '', 'feature') +
+          shortcut('#programas', I.tv, 'Cortes da TV', 'Os melhores momentos da TV, em vídeos curtos.', shortsList().length ? plural(shortsList().length, 'vídeo', 'vídeos') : '', 'feature') +
           shortcut('#videos', I.film, 'Vídeos', 'Gravações de clientes e o dia a dia do studio.', C.videos.length ? String(C.videos.length) : '') +
           shortcut('#studios', I.camera, 'Studios', 'Conheça nossos espaços de gravação.', '', '', studioPhoto ? file(studioPhoto) : '') +
           shortcut('#redes', I.share, 'Redes sociais', 'Siga a Televisão Studio.', '') +
@@ -3534,7 +3549,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         '</div></section>' +
         homeNews() +
         (hl.length ? '<section class="section"><div class="section-head"><h2>Destaques</h2><a href="#videos">Ver todos os vídeos</a></div><div class="hl-grid">' + hl.map(hlTile).join('') + '</div></section>' : '') +
-        (sh.length ? '<section class="section"><div class="section-head"><h2>Programas</h2><a href="#programas">Ver todos</a></div><div class="rail">' + sh.slice(0, 10).map(function (p) { return card(p, 'shorts', 'v'); }).join('') + '</div></section>' : '') +
+        (sh.length ? '<section class="section"><div class="section-head"><h2>Cortes da TV</h2><a href="#programas">Ver todos</a></div><div class="rail">' + sh.slice(0, 10).map(function (p) { return card(p, 'shorts', 'v'); }).join('') + '</div></section>' : '') +
         newsletterBox() + footer();
     },
     noticias: function () {
@@ -3586,9 +3601,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     programas: function () {
       var sh = shortsList();
       currentLists = { shorts: sh };
-      var ch = safeUrl(S.youtubeChannel);
+      var mc = shChannels(S).filter(function (x) { return x.main && x.on; })[0] || shChannels(S).filter(function (x) { return x.on; })[0];
+      var ch = mc && safeUrl(mc.url) ? mc.url + (mc.url.indexOf('?') < 0 ? '?sub_confirmation=1' : '') : safeUrl(S.youtubeChannel);
       if (!ch || /^https?:\/\/(www\.)?youtube\.com\/?$/i.test(ch)) ch = 'https://www.youtube.com/@drpauloreistv?sub_confirmation=1';
-      return '<h1 class="page-title">Programas</h1><p class="page-lead">Os vídeos curtos do nosso canal no YouTube. Toque para assistir aqui mesmo. Os novos entram sozinhos.</p>' +
+      return '<h1 class="page-title">Cortes da TV</h1><p class="page-lead">Os melhores momentos dos nossos canais no YouTube, em vídeos curtos. Toque para assistir aqui mesmo. Os novos entram sozinhos.</p>' +
         (ch ? '<div class="section"><a class="btn btn-primary" href="' + esc(ch) + '" target="_blank" rel="noopener">' + socIcon('youtube') + 'Inscrever-se no canal</a></div>' : '') +
         '<div class="section">' + (sh.length ? '<div class="grid">' + sh.map(function (p) { return card(p, 'shorts', 'v'); }).join('') + '</div>' : (shortsLoaded ? emptyBox('Nenhum vídeo ainda', 'Em breve, os vídeos do nosso canal estarão aqui.') : '<div class="empty">Carregando os vídeos do canal…</div>')) + '</div>' + footer();
     },
@@ -3667,7 +3683,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (r === 'noticias') newsMoreBind(); else if (newsMoreObs) { newsMoreObs.disconnect(); newsMoreObs = null; }
     if (r === 'aovivo') tvBindVid(); else { clearTimeout(tvTimer); tvSound = false; }
     bindPortal(); adSeen(main);
-    document.title = (r === 'inicio' ? '' : ({ noticias: 'Notícias', agenda: 'Agenda Sertaneja', aovivo: 'Ao vivo', programas: 'Programas', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato' })[r] + ' | ') + (S.siteName || 'Televisão Studio');
+    document.title = (r === 'inicio' ? '' : ({ noticias: 'Notícias', agenda: 'Agenda Sertaneja', aovivo: 'Ao vivo', programas: 'Cortes da TV', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato' })[r] + ' | ') + (S.siteName || 'Televisão Studio');
   }
   /* audiência: contagem anônima (sem cookie). Quem está logado no painel não entra na conta. */
   function trackOn() { if (!/^https?:$/.test(location.protocol) || /claude|localhost|127\.0\.0\.1/i.test(location.hostname)) return false; try { if (localStorage.getItem('tvs_tok')) return false; } catch (e) {} return !document.body.classList.contains('admin'); }
@@ -6927,8 +6943,8 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['administracao', 'Administração', 'shield'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
-    ['shorts', 'Programas (Shorts)', 'tv'], ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
+    ['inicio', 'Visão geral', 'home'], ['administracao', 'Administração', 'shield'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
 
@@ -7106,6 +7122,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       tile('producao', '10 agentes', 'Produção', 'Pauta, roteiro e produção de programas, podcasts e vídeos.') +
       tile('assistente', 'IA', 'Assistente IA', 'Resumo do dia, perguntas, comercial, produção e Você no Studio.') +
       (isOwner() && !ST.viewAs ? tile('team', (ST.team || []).length, 'Equipe', 'Pessoas que ajudam a gerenciar o portal e o que cada uma acessa.') : '') +
+      tile('shorts', window.TVS_SH.list((c.settings || {})).filter(function (x) { return x.on; }).length + ' canal(is)', 'Cortes da TV', 'Shorts dos canais do YouTube no site.') +
       tile('highlights', hlState().mode === 'manual' ? 'Escolhidos' : 'Automático', 'Destaques', 'Os 4 vídeos da Home.') +
       tile('studios', c.studios.length, 'Studios', 'Fotos e vídeos dos espaços.') +
       tile('messages', unread ? unread + ' nova' + (unread > 1 ? 's' : '') : ST.messages.length, 'Mensagens', 'Contatos recebidos pelo site.') +
@@ -7135,8 +7152,8 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       '<p class="sec-title">Contato</p>' +
       '<div class="two">' + field('whatsapp', 'WhatsApp com DDD', s.whatsapp, { inputmode: 'tel', ph: '11999998888', hint: 'Só números. O botão de agendar abre esta conversa.' }) + field('phone', 'Telefone para exibir', s.phone, { inputmode: 'tel', ph: '(11) 3333-4444' }) + '</div>' +
       field('email', 'E-mail', s.email, { type: 'email', hint: 'As mensagens do formulário também são enviadas para cá, se a hospedagem permitir.' }) +
-      field('youtubeChannel', 'Link do canal no YouTube', s.youtubeChannel, { type: 'url', ph: 'https://youtube.com/@televisaostudio', hint: 'Mostra o botão “Inscrever-se no canal” em Programas.' }) +
-      '<p class="hint" style="margin:4px 0 14px">O vídeo da TV do Ao vivo agora vem da aba <b>Programas</b>.</p>' +
+      field('youtubeChannel', 'Link do canal no YouTube', s.youtubeChannel, { type: 'url', ph: 'https://youtube.com/@televisaostudio', hint: 'Mostra o botão “Inscrever-se no canal” em Cortes da TV quando nenhum canal principal estiver definido na aba Cortes da TV.' }) +
+      '<p class="hint" style="margin:4px 0 14px">A TV do Ao vivo agora passa o programa <b>STUDIO +</b> (aba TV ao vivo).</p>' +
       '<p class="sec-title">Localização</p>' +
       field('address', 'Endereço completo', s.address, { ph: 'Rua, número, bairro, cidade - UF, CEP', hint: 'O mapa e os botões do Google Maps e Waze usam este endereço.' }) +
       field('hours', 'Horário de atendimento', s.hours, { max: 120 }) +
@@ -7394,23 +7411,61 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       if (ST.tab === 'shorts') render();
     }).catch(function () { ST.shorts = []; ST.shortsErr = 'Não foi possível buscar os vídeos do canal agora.'; if (ST.tab === 'shorts') render(); });
   }
+  function shChansAdm() { return window.TVS_SH.list((ST.content && ST.content.settings) || {}).map(function (x) { return Object.assign({}, x); }); }
+  function shSaveChans(list, msg) { return api({ action: 'shorts_channels', list: JSON.stringify(list), msg: msg }).then(function (j) { toast(j.msg); ST.shorts = null; render(); setTimeout(function () { loadShortsPanel(true); }, 900); }).catch(function (er) { toast(er.message, true); }); }
   function renderShorts() {
-    var S0 = (ST.content && ST.content.settings) || {}, hid = S0.shortsHidden || [], on = S0.shortsOn !== false;
+    var S0 = (ST.content && ST.content.settings) || {}, hid = S0.shortsHidden || [], on = S0.shortsOn !== false, chs = shChansAdm();
     if (ST.shorts === null) loadShortsPanel(false);
-    var h = '<div class="work-head"><h1>Programas</h1><button class="btn btn-ghost" data-sh-refresh>' + ico('up') + 'Buscar novos</button></div>' +
-      '<p class="work-lead">Os Shorts do canal <b>Dr Paulo Reis TV</b> entram sozinhos na aba Programas do site, sem você fazer nada. O portal confere o canal a cada 15 minutos. Aqui você só escolhe se algum vídeo não deve aparecer.</p>' +
-      '<label class="lv-sw" style="margin-bottom:14px"><input type="checkbox" data-sh-on' + (on ? ' checked' : '') + '><span>Mostrar os Shorts do canal no site<small>Desligue para tirar todos da aba Programas.</small></span></label>';
+    var h = '<div class="work-head"><h1>Cortes da TV</h1><button class="btn btn-ghost" data-sh-refresh>' + ico('up') + 'Buscar novos</button></div>' +
+      '<p class="work-lead">Os Shorts dos canais do YouTube ligados aqui entram sozinhos na aba <b>Cortes da TV</b> do site, misturados do mais novo para o mais antigo. O portal confere os canais a cada 15 minutos.</p>' +
+      '<label class="lv-sw" style="margin-bottom:14px"><input type="checkbox" data-sh-on' + (on ? ' checked' : '') + '><span>Mostrar os Cortes da TV no site<small>Desligue para tirar todos os vídeos da aba.</small></span></label>';
+    // canais
+    h += '<div class="tvh-card"><p class="tvh-k">Canais integrados</p>' + (chs.length ? chs.map(function (c, i) {
+      return '<div class="sh-ch' + (c.on ? '' : ' off') + '"><div class="sh-ch-t"><strong>' + esc(c.name || 'Canal') + (c.main ? ' <span class="tvh-b fixo">Principal</span>' : '') + '</strong><a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, '')) + '</a>' +
+        '<small>' + (c.on ? 'Ligado: os cortes aparecem no site' : 'Desligado: os cortes deste canal não aparecem') + (c.main ? ' · o botão “Inscrever-se no canal” leva a este canal' : '') + '</small></div>' +
+        '<div class="sh-ch-b"><label class="sh-tg"><input type="checkbox" data-shc-on="' + i + '"' + (c.on ? ' checked' : '') + '><i></i><span class="sr-only">Ligar canal</span></label>' +
+        (c.main ? '' : '<button class="btn btn-ghost" data-shc-main="' + i + '">Tornar principal</button>') + '<button class="icon-btn danger" data-shc-del="' + i + '" aria-label="Remover canal">' + ico('trash') + '</button></div></div>';
+    }).join('') : '<p class="muted">Nenhum canal integrado.</p>') +
+      '<div class="sh-add"><label for="sh-url"><b>Adicionar canal</b></label><div class="sh-addrow"><input id="sh-url" class="lv-in" type="url" inputmode="url" placeholder="https://www.youtube.com/@nomedocanal" autocomplete="off"><button class="btn btn-primary" data-shc-add>Adicionar</button></div>' +
+      '<label class="check" style="margin-top:8px"><input type="checkbox" id="sh-main"> Tornar este o canal principal</label><p class="hint" style="margin:6px 0 0">Cole o link do canal (pode ser o endereço com @). O portal encontra o canal sozinho.</p></div></div>';
     if (ST.shortsErr) h += '<p class="g-warn">' + esc(ST.shortsErr) + '</p>';
-    if (ST.shorts === null) return h + '<div class="empty">Buscando os vídeos do canal…</div>';
-    if (!ST.shorts.length) return h + '<div class="empty"><strong>Nenhum Short encontrado</strong>Quando você postar um Short no canal, ele aparece aqui sozinho.</div>';
-    return h + '<div class="items">' + ST.shorts.map(function (x) {
+    if (ST.shorts === null) return h + '<div class="empty">Buscando os vídeos dos canais…</div>';
+    if (!ST.shorts.length) return h + '<div class="empty"><strong>Nenhum Short encontrado</strong>Quando um canal ligado postar um Short, ele aparece aqui sozinho.</div>';
+    return h + '<h3 style="margin:18px 0 8px">Vídeos (' + ST.shorts.length + ')</h3><div class="items">' + ST.shorts.map(function (x) {
       var off = hid.indexOf(x.id) > -1;
       return '<div class="item"><div class="mini v"><img src="https://i.ytimg.com/vi/' + esc(x.id) + '/mqdefault.jpg" alt=""></div><div class="meta"><strong>' + esc(x.title || 'Sem título') + '</strong><span>' +
-        (off ? '<span class="tag off">Oculto no site</span>' : '<span class="tag">No site</span>') + esc(x.published ? fmtDate(Math.round(x.published / 1000)) : '') + '</span></div><div class="acts">' +
+        (off ? '<span class="tag off">Oculto no site</span>' : '<span class="tag">No site</span>') + esc([x.channelName || '', x.published ? fmtDate(Math.round(x.published / 1000)) : ''].filter(Boolean).join(' · ')) + '</span></div><div class="acts">' +
         '<a class="btn btn-ghost" href="https://www.youtube.com/shorts/' + esc(x.id) + '" target="_blank" rel="noopener" style="min-height:38px">Ver</a>' +
         '<button class="btn ' + (off ? 'btn-primary' : 'btn-ghost') + '" data-sh-hide="' + esc(x.id) + '" data-v="' + (off ? '0' : '1') + '" style="min-height:38px">' + (off ? 'Mostrar' : 'Ocultar') + '</button></div></div>';
     }).join('') + '</div>';
   }
+  work.addEventListener('click', function (e) {
+    if (ST.tab !== 'shorts') return;
+    var t = e.target.closest && e.target.closest('[data-shc-add], [data-shc-main], [data-shc-del]'); if (!t) return;
+    var chs = shChansAdm();
+    if (t.hasAttribute('data-shc-del')) {
+      if (!twoTap(t, 'Toque de novo para remover')) return;
+      var gone = chs.splice(+t.getAttribute('data-shc-del'), 1)[0];
+      return shSaveChans(chs, 'Canal “' + (gone && gone.name || '') + '” removido dos Cortes da TV.');
+    }
+    if (t.hasAttribute('data-shc-main')) { var k = +t.getAttribute('data-shc-main'); chs.forEach(function (x, i) { x.main = i === k; if (i === k) x.on = true; }); return shSaveChans(chs, '“' + chs[k].name + '” agora é o canal principal.'); }
+    var inp = document.getElementById('sh-url'), u = (inp && inp.value || '').trim(), mk = (document.getElementById('sh-main') || {}).checked;
+    if (!u) { toast('Cole o link do canal do YouTube.', true); return; }
+    t.disabled = true; t.textContent = 'Procurando…';
+    window.TVS_SRV.req('yt_channel', { url: u }).then(function (j) {
+      if (!j.ok) throw new Error(j.error || 'Não encontrei esse canal.');
+      if (chs.some(function (x) { return x.id === j.id; })) throw new Error('Esse canal já está integrado.');
+      if (mk || !chs.length) chs.forEach(function (x) { x.main = false; });
+      chs.push({ id: j.id, name: j.name, url: j.url, on: true, main: !!(mk || !chs.length) });
+      return shSaveChans(chs, 'Canal “' + j.name + '” integrado. Os cortes aparecem em alguns minutos.');
+    }).catch(function (er) { toast(er.message || 'Não foi possível adicionar o canal.', true); t.disabled = false; t.textContent = 'Adicionar'; });
+  });
+  work.addEventListener('change', function (e) {
+    if (ST.tab !== 'shorts' || !e.target.hasAttribute || !e.target.hasAttribute('data-shc-on')) return;
+    var chs = shChansAdm(), k = +e.target.getAttribute('data-shc-on'); chs[k].on = e.target.checked;
+    if (!e.target.checked && chs[k].main) { var nx = chs.filter(function (x) { return x.on; })[0]; if (nx) { chs[k].main = false; nx.main = true; } }
+    shSaveChans(chs, chs[k].on ? 'Canal “' + chs[k].name + '” ligado.' : 'Canal “' + chs[k].name + '” desligado: os cortes dele saem do site.');
+  });
   work.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-sh-hide], [data-sh-refresh]'); if (!t) return;
     if (t.hasAttribute('data-sh-refresh')) { ST.shorts = null; render(); loadShortsPanel(true); return; }

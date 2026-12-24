@@ -2,7 +2,7 @@
 /* =========================================================
    TELEVISÃO STUDIO — Shorts do canal no YouTube
    Lê a lista pública de Shorts do canal (sem senha, sem chave)
-   e devolve em JSON para a aba Programas do portal.
+   e devolve em JSON para a aba Cortes da TV do portal (um ou mais canais).
    Guarda uma cópia por 15 minutos para não consultar o YouTube a cada visita.
    ========================================================= */
 declare(strict_types=1);
@@ -16,10 +16,19 @@ const TVS_SHORTS_CANAL_PADRAO = 'UC9UAT66RDfVKLoKHGf4fdfw'; // PAULO REIS TV - P
 const TVS_SHORTS_VALIDADE = 900; // 15 minutos
 
 $s = tvs_settings();
-$canal = trim((string)($s['shortsChannelId'] ?? '')) ?: TVS_SHORTS_CANAL_PADRAO;
-if (!preg_match('/^UC[A-Za-z0-9_-]{22}$/', $canal)) $canal = TVS_SHORTS_CANAL_PADRAO;
-
-$cache = rtrim(sys_get_temp_dir(), '/') . '/tvs-shorts-' . $canal . '.json';
+/* canais ligados (aba Cortes da TV do painel). Sem lista salva: o canal Paulo Reis TV */
+$canais = [];
+foreach ((array)($s['shortsChannels'] ?? []) as $c) {
+  if (!is_array($c) || empty($c['on'])) continue;
+  $id = (string)($c['id'] ?? ''); if (!preg_match('/^UC[A-Za-z0-9_-]{22}$/', $id)) continue;
+  $canais[$id] = mb_substr((string)($c['name'] ?? ''), 0, 80);
+}
+if (!$canais && !is_array($s['shortsChannels'] ?? null)) {
+  $velho = trim((string)($s['shortsChannelId'] ?? ''));
+  $canais[preg_match('/^UC[A-Za-z0-9_-]{22}$/', $velho) ? $velho : TVS_SHORTS_CANAL_PADRAO] = 'PAULO REIS TV';
+}
+$chave = substr(md5(implode(',', array_keys($canais))), 0, 12);
+$cache = rtrim(sys_get_temp_dir(), '/') . '/tvs-shorts-v2-' . $chave . '.json';
 $forcar = isset($_GET['atualizar']);
 if (!$forcar && is_file($cache) && time() - (int)filemtime($cache) < TVS_SHORTS_VALIDADE) { readfile($cache); exit; }
 
@@ -57,15 +66,23 @@ function tvs_ler_feed(string $xml, bool $soShorts): array {
   return $out;
 }
 
-/* 1º: a lista só de Shorts do canal; 2º: a lista geral, filtrando os Shorts */
-$lista = tvs_ler_feed(tvs_baixar('https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH' . substr($canal, 2)), false);
-if (!$lista) $lista = tvs_ler_feed(tvs_baixar('https://www.youtube.com/feeds/videos.xml?channel_id=' . $canal), true);
-
+/* para cada canal: 1º a lista só de Shorts; 2º a lista geral, filtrando os Shorts */
+$lista = []; $falhou = false;
+foreach ($canais as $canal => $nome) {
+  $cc = rtrim(sys_get_temp_dir(), '/') . '/tvs-shorts-' . $canal . '.json';
+  $um = tvs_ler_feed(tvs_baixar('https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH' . substr($canal, 2)), false);
+  if (!$um) $um = tvs_ler_feed(tvs_baixar('https://www.youtube.com/feeds/videos.xml?channel_id=' . $canal), true);
+  if ($um) @file_put_contents($cc, json_encode($um, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+  elseif (is_file($cc)) { $um = json_decode((string)file_get_contents($cc), true) ?: []; $falhou = true; }
+  else $falhou = true;
+  foreach ($um as $v) { $v['channel'] = $canal; $v['channelName'] = $nome; $lista[$v['id']] = $v; }
+}
+$lista = array_values($lista);
 if (!$lista) {
   if (is_file($cache)) { readfile($cache); exit; } // YouTube fora: mostra a última lista boa
-  echo json_encode(['ok' => false, 'shorts' => []]); exit;
+  echo json_encode(['ok' => !$canais, 'shorts' => []]); exit;
 }
 usort($lista, fn($a, $b) => $b['published'] <=> $a['published']);
-$json = json_encode(['ok' => true, 'channel' => $canal, 'updated' => time() * 1000, 'shorts' => $lista], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$json = json_encode(['ok' => true, 'parcial' => $falhou, 'channels' => array_keys($canais), 'updated' => time() * 1000, 'shorts' => $lista], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 @file_put_contents($cache, $json, LOCK_EX);
 echo $json;

@@ -500,6 +500,23 @@ switch ($a) {
   case 'ping':
     out(['ok' => true, 'php' => PHP_VERSION, 'setup' => !users(), 'uploadMax' => uploadMax(), 'bigMax' => BIG_MAX, 'write' => is_writable($D) && is_writable($UP)]);
 
+  /* canal do YouTube a partir do link colado (aba Cortes da TV) */
+  case 'yt_channel':
+    me();
+    $u = trim(p('url', 300));
+    if (preg_match('~^@?([A-Za-z0-9._-]{3,60})$~', $u, $m) && strpos($u, '.') === false) $u = 'https://www.youtube.com/@' . $m[1];
+    if (!preg_match('~^https?://(www\.|m\.)?youtube\.com/(channel/UC[A-Za-z0-9_-]{22}|@[A-Za-z0-9._-]{3,60}|c/[^/?#]{1,80}|user/[^/?#]{1,80})~', $u, $m)) fail('Cole o link do canal no YouTube, por exemplo https://www.youtube.com/@televisaostudio');
+    $path = $m[2]; $id = preg_match('~^channel/(UC[A-Za-z0-9_-]{22})~', $path, $q) ? $q[1] : '';
+    $ch = curl_init('https://www.youtube.com/' . $path . '?hl=pt-BR');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 12, CURLOPT_HTTPHEADER => ['Accept-Language: pt-BR,pt;q=0.9', 'Cookie: CONSENT=YES+1'], CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36']);
+    $html = (string)curl_exec($ch); curl_close($ch);
+    if (!$id && preg_match('~"(?:externalId|channelId)"\s*:\s*"(UC[A-Za-z0-9_-]{22})"~', $html, $q)) $id = $q[1];
+    if (!$id && preg_match('~<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[A-Za-z0-9_-]{22})"~', $html, $q)) $id = $q[1];
+    if (!$id) fail('Não encontrei esse canal no YouTube. Confira o link e tente de novo.');
+    $name = preg_match('~<meta property="og:title" content="([^"]*)"~', $html, $q) ? html_entity_decode($q[1], ENT_QUOTES, 'UTF-8') : '';
+    $handle = preg_match('~"canonicalBaseUrl"\s*:\s*"/(@[A-Za-z0-9._-]+)"~', $html, $q) ? $q[1] : (strpos($path, '@') === 0 ? $path : '');
+    out(['ok' => true, 'id' => $id, 'name' => mb_substr($name ?: 'Canal do YouTube', 0, 80), 'url' => 'https://www.youtube.com/' . ($handle ?: 'channel/' . $id)]);
+
   /* duração de um vídeo do YouTube (para preencher o formulário do painel) */
   case 'yt_dur':
     me();
