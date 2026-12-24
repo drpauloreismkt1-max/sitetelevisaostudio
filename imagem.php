@@ -4,6 +4,13 @@
 declare(strict_types=1);
 require __DIR__ . '/seo-base.php';
 $id = preg_replace('/[^a-f0-9]/', '', (string)($_GET['n'] ?? ''));
+if (isset($_GET['diag'])) { // diagnóstico técnico (sem dados pessoais)
+  header('Content-Type: application/json');
+  $fb = __DIR__ . '/fonts/Inter-ExtraBold.otf'; $dir = __DIR__ . '/uploads/og';
+  echo json_encode(['gd' => function_exists('imagecreatetruecolor'), 'ttf' => function_exists('imagettftext'), 'jpeg' => function_exists('imagejpeg'), 'ft' => (gd_info()['FreeType Support'] ?? null), 'font' => is_file($fb),
+    'bbox' => @imagettfbbox(22, 0, $fb, 'TESTE'), 'uploads_w' => is_writable(__DIR__ . '/uploads'), 'og_dir' => is_dir($dir), 'og_w' => is_dir($dir) && is_writable($dir), 'err' => error_get_last()]);
+  exit;
+}
 $n = null;
 if ($id !== '' && tvs_portal_on()) foreach (tvs_pub()['news'] ?? [] as $x) if ((string)($x['id'] ?? '') === $id) { $n = $x; break; }
 if (!$n) { header('Location: /compartilhar.jpg', true, 302); exit; }
