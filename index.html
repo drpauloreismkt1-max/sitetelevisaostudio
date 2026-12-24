@@ -370,6 +370,10 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .sh-add{margin-top:12px;padding:12px;border-radius:14px;background:rgba(255,122,0,.07)}.sh-addrow{display:flex;gap:8px;margin-top:6px}.sh-addrow input{flex:1;min-width:0}
 .pk-spg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pk-spg .pk-f{min-width:0}.pk-sp select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:600 15px var(--body);padding:0 12px}.pk-spon{display:flex;align-items:center;gap:12px;margin:14px 0 10px;padding:12px;border-radius:14px;background:rgba(255,122,0,.08)}.pk-spb{flex-wrap:wrap}.pk-sp h3 small{font-weight:500;color:var(--muted);font-size:13px}
 @media (min-width:700px){.pk-spg{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pl-card{border:1px solid rgba(255,122,0,.45);background:linear-gradient(180deg,rgba(255,122,0,.10),rgba(255,122,0,.02));border-radius:18px;padding:16px;margin:0 0 14px}.pl-k{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ff9a3d}
+.pl-row{display:flex;gap:14px;justify-content:space-between;flex-wrap:wrap}.pl-row b{display:block;font-size:20px}.pl-row small{display:block;color:var(--muted);font-size:13px}.pl-nx{text-align:right}.pl-nx span{display:block;font-size:12px;color:var(--muted)}.pl-nx b{font-size:16px}
+.pl-steps{display:flex;gap:6px;margin:12px 0 4px}.pl-steps span{flex:1;text-align:center;border-radius:10px;padding:6px 0;background:var(--surface-2);font-weight:800;font-size:15px}.pl-steps span small{display:block;font-weight:500;font-size:11px;color:var(--muted)}.pl-steps span.ok{background:rgba(255,122,0,.25)}.pl-steps span.on{background:linear-gradient(135deg,#ffb000,#ff5a1f);color:#111}.pl-steps span.on small{color:#3a1d00}
+.pl-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pl-acts .btn{min-height:38px;padding:6px 14px;font-size:14px}
 .tvh-card{background:var(--surface);border:1px solid var(--line-2);border-radius:18px;padding:16px;margin:0 0 14px}.tvh-k{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .tvh-now{border-color:rgba(255,122,0,.45);background:linear-gradient(180deg,rgba(255,122,0,.10),rgba(255,122,0,.02))}.tvh-nowrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.tvh-nowrow>div{flex:1;min-width:0}.tvh-nowrow strong{display:block;font-size:19px}.tvh-nowrow span{color:var(--muted);font-size:14px}
 .tvh-headrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.tvh-headrow h3{margin:0}
@@ -7168,12 +7172,31 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     }
   });
 
+  /* ---------- Plano de crescimento da publicação ---------- */
+  ST.plano = null;
+  function planoLoad() { if (ST.planoBusy || !(window.TVS_SRV && window.TVS_SRV.on())) return; ST.planoBusy = true; window.TVS_SRV.req('plano_get').then(function (j) { ST.planoBusy = false; if (j.ok) { ST.plano = j; if (ST.tab === 'inicio') render(); } }).catch(function () { ST.planoBusy = false; }); }
+  function planoCard() {
+    var P = ST.plano; if (!P) { planoLoad(); return ''; }
+    var a = P.atual, px = P.prox, br = function (d) { var q = String(d).split('-'); return q[2] + '/' + q[1] + '/' + q[0]; };
+    var dias = px ? Math.round((new Date(px.data + 'T12:00:00') - new Date()) / 86400000) : 0;
+    return '<div class="pl-card"><p class="pl-k">Plano de publicação</p><div class="pl-row"><div><b>' + a[1] + ' matérias por dia</b><small>Redação ' + a[2] + ' · Brasília e Mundo ' + a[3] + ' · Sertanejo ' + a[4] + ' · Dr. Paulo ' + a[5] + '</small></div>' +
+      (px ? '<div class="pl-nx"><span>Próximo aumento</span><b>' + px.total + '/dia em ' + br(px.data) + '</b><small>' + (dias > 0 ? 'faltam ' + dias + ' dias' : 'hoje') + (px.adiada ? ' · adiado' : '') + '</small></div>' : '<div class="pl-nx"><span>Fase final</span><b>Mantém ' + a[1] + '/dia</b></div>') + '</div>' +
+      '<div class="pl-steps">' + P.fases.map(function (f, i) { return '<span class="' + (i < P.fase ? 'ok' : i === P.fase ? 'on' : '') + '">' + f[1] + '<small>' + br(f[0]).slice(0, 5) + '</small></span>'; }).join('') + '</div>' +
+      (px ? '<div class="pl-acts"><button class="btn btn-ghost" data-plano-adiar>Adiar 15 dias</button><a class="btn btn-ghost" href="https://search.google.com/search-console" target="_blank" rel="noopener">Abrir o Search Console</a></div>' : '') +
+      '<p class="hint" style="margin:8px 0 0">Você recebe um aviso 7 dias antes de cada aumento e um lembrete para conferir o Search Console a cada 15 dias, nos alertas da Administração.</p></div>';
+  }
+  work.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-plano-adiar]'); if (!t) return;
+    if (!twoTap(t, 'Toque de novo para adiar 15 dias')) return;
+    window.TVS_SRV.req('plano_adiar').then(function (j) { toast(j.ok ? j.msg : (j.error || 'Erro.'), !j.ok); ST.plano = null; render(); });
+  });
   function renderHome() {
     var c = ST.content, unread = ST.messages.filter(function (m) { return !m.read; }).length;
     var live = c.stories.filter(function (s) { return !s.expires || s.expires > Date.now() / 1000; }).length;
     var tile = function (tab, n, t, d) { if (!tabAllowed([tab])) return ''; return '<button class="shortcut" data-tab-go="' + tab + '"><div class="ico">' + ico((TABS.filter(function (x) { return x[0] === tab; })[0] || [])[2] || (COLS[tab] ? COLS[tab].icon : 'gear')) + '</div><span class="count">' + n + '</span><div><h3>' + t + '</h3><p>' + d + '</p></div></button>'; };
     return (ST.host === 'servidor' ? '' : DEMO_NOTE) + '<div class="work-head"><h1>Olá, ' + esc(String(ST.account.name || ST.account.user || '').split(' ')[0]) + '</h1><button class="btn btn-ghost" data-demo-site>Ver o site</button></div>' +
       (tabAllowed(['metrics']) ? '<button type="button" class="ds-homebtn" data-tab-go="metrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span style="flex:1"><b>Dashboard · Métricas</b><small>Pessoas no site agora, acessos por dia, mês e ano, conteúdo e mídia kit</small></span><span class="go">Abrir</span></button>' : '') +
+      (isOwner() ? planoCard() : '') +
       (tabAllowed(['administracao']) ? (function () { if (window.TVS_SRV && window.TVS_SRV.on()) admLoad(); var ab = ADD.d ? ADD.d.alertas.filter(function (x) { return !x.visto; }).length : 0; return '<button type="button" class="sj-homebtn" data-tab-go="administracao">' + ico('shield') + '<span style="flex:1"><b>Departamento Administração</b><small>15 agentes · jornalistas, advogados e administradores revisando tudo 24h' + (ab ? ' · <b style="display:inline;color:#160700">' + ab + ' alerta' + (ab > 1 ? 's' : '') + ' novo' + (ab > 1 ? 's' : '') + '</b>' : '') + '</small></span><span class="go" style="flex:0 0 auto;padding:8px 14px;border-radius:999px;background:#160700;color:#ffcf4a;font-weight:800">Abrir</span></button>'; })() : '') +
       (tabAllowed(['sertanejo']) ? '<button type="button" class="sj-homebtn" data-tab-go="sertanejo">' + ico('star') + '<span style="flex:1"><b>Departamento Sertanejo &amp; Rodeio</b><small>8 agentes · Agenda Sertaneja · shows, rodeios e festas em Goiás e no Brasil</small></span><span class="go" style="flex:0 0 auto;padding:8px 14px;border-radius:999px;background:#160700;color:#ffcf4a;font-weight:800">Abrir</span></button>' : '') +
       (tabAllowed(['drpaulo']) ? '<button type="button" class="pr-homebtn" data-tab-go="drpaulo">' + ico('cross') + '<span><b>Departamento Dr. Paulo Reis</b><small>10 agentes · 24h · matérias de saúde a partir do drpauloreismetabolica.com.br</small></span><span class="go">Abrir</span></button>' : '') +
