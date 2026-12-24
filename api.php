@@ -44,6 +44,22 @@ function rdRaw(string $n): ?string {
   $s = (string)file_get_contents($f); $p = strpos($s, "\n");
   return $p === false ? null : substr($s, $p + 1);
 }
+/* conteúdo público sem o texto completo das notícias (o texto vem por pub_body ao abrir); guardado em cache até o conteúdo mudar */
+function pubLight(): ?string {
+  global $D; $f = "$D/publico.php";
+  if (!is_file($f)) return null;
+  $c = sys_get_temp_dir() . '/tvs-pub-' . md5($f . '|' . filemtime($f) . '|' . filesize($f)) . '.json';
+  if (is_file($c)) { $s = file_get_contents($c); if ($s !== false && $s !== '') return $s; }
+  $raw = rdRaw('publico'); if ($raw === null) return null;
+  $P = json_decode($raw);
+  if (!is_object($P)) return $raw;
+  if (isset($P->news) && is_array($P->news)) foreach ($P->news as $n) if (is_object($n) && isset($n->body)) { if ((string)$n->body !== '') $n->nb = 1; unset($n->body); }
+  $s = json_encode($P, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  if ($s === false) return $raw;
+  foreach (glob(sys_get_temp_dir() . '/tvs-pub-*.json') ?: [] as $o) @unlink($o);
+  @file_put_contents($c, $s, LOCK_EX);
+  return $s;
+}
 function wrRaw(string $n, string $json): void {
   global $D; $f = "$D/$n.php"; $t = "$D/.tmp-" . bin2hex(random_bytes(6)) . '.php';
   if (file_put_contents($t, HEAD . $json) === false) fail('Não foi possível gravar no servidor. Verifique a permissão da pasta "dados".', 500);
@@ -249,7 +265,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES) && 
   fail('O envio passou do limite do servidor (' . round(uploadMax() / 1048576) . ' MB).', 413);
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-if ($a !== 'ping' && $a !== 'pub' && !$post) fail('Método não permitido.', 405);
+if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && !$post) fail('Método não permitido.', 405);
 
 switch ($a) {
   /* ---------- Público ---------- */
@@ -257,10 +273,17 @@ switch ($a) {
     out(['ok' => true, 'php' => PHP_VERSION, 'setup' => !users(), 'uploadMax' => uploadMax(), 'bigMax' => BIG_MAX, 'write' => is_writable($D) && is_writable($UP)]);
 
   case 'pub':
-    $raw = rdRaw('publico');
+    $raw = pubLight();
     if ($raw === null) out(['ok' => true, 'empty' => true]);
     $votes = rd('votos') ?: [];
     sendJson('{"ok":true,"rev":' . rev() . ',"votes":' . json_encode((object)$votes) . ',"content":' . $raw . '}');
+
+  case 'pub_body':
+    // texto completo de uma notícia: a página carrega a lista sem os textos (mais leve no celular) e busca o texto ao abrir
+    $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_GET['id'] ?? ''));
+    $P = json_decode((string)(rdRaw('publico') ?? '{}'), true);
+    foreach ((array)($P['news'] ?? []) as $n) if (($n['id'] ?? '') === $id && $id !== '') { header('Cache-Control: public, max-age=300'); out(['ok' => true, 'id' => $id, 'body' => (string)($n['body'] ?? '')]); }
+    fail('Notícia não encontrada.', 404);
 
   case 'contact':
     limit('contato', 5, 600);

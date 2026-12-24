@@ -1520,9 +1520,11 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return URL.createObjectURL(new Blob([u], { type: mime }));
   }
+  // vídeos de exemplo viram endereço temporário só quando alguém usa (antes era tudo na abertura da página)
   Object.keys(M).forEach(function (k) {
-    var u = M[k].indexOf('data:video') === 0 ? toBlobUrl(M[k]) : M[k];
-    SEED[k] = u; REV[u] = 'seed:' + k;
+    if (M[k].indexOf('data:video') !== 0) { SEED[k] = M[k]; REV[M[k]] = 'seed:' + k; return; }
+    var u = null;
+    Object.defineProperty(SEED, k, { enumerable: true, get: function () { if (!u) { u = toBlobUrl(M[k]); REV[u] = 'seed:' + k; } return u; } });
   });
   function now() { return Math.floor(Date.now() / 1000); }
   function id() { return Math.random().toString(16).slice(2, 14); }
@@ -1686,7 +1688,13 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       return v;
     });
   }
-  function deSeed(o) { return JSON.parse(JSON.stringify(o), function (k, v) { return typeof v === 'string' && v.indexOf('seed:') === 0 ? (SEED[v.slice(5)] || '') : v; }); }
+  function deSeed(o) { // troca as referências "seed:" no próprio objeto (sem copiar tudo de novo)
+    var walk = function (x) {
+      if (Array.isArray(x)) { for (var i = 0; i < x.length; i++) { var v = x[i]; if (typeof v === 'string') { if (v.indexOf('seed:') === 0) x[i] = SEED[v.slice(5)] || ''; } else if (v && typeof v === 'object') walk(v); } }
+      else if (x && typeof x === 'object') { for (var k in x) { if (!Object.prototype.hasOwnProperty.call(x, k)) continue; var w = x[k]; if (typeof w === 'string') { if (w.indexOf('seed:') === 0) x[k] = SEED[w.slice(5)] || ''; } else if (w && typeof w === 'object') walk(w); } }
+    };
+    walk(o); return o;
+  }
   function srvReq(a, fd, get) {
     var h = {}; if (SRV.tok) h['X-Tvs-Token'] = SRV.tok;
     var opt = { headers: h, cache: 'no-store', credentials: 'same-origin' };
@@ -1930,7 +1938,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   var IMG = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
   var LIMIT = 200 * 1048576;
   function out(extra) {
-    var r = { ok: true, content: clone(DB.content), messages: clone(DB.messages), limits: { upload: LIMIT, uploadText: '200 MB na prévia' },
+    var r = { ok: true, content: null, messages: clone(DB.messages), limits: { upload: LIMIT, uploadText: '200 MB na prévia' },
       account: SRV.admin && SRV.account ? clone(SRV.account) : { id: 'u1', user: 'dono', name: 'Dono do painel', role: 'owner', mustChange: false, prevLogin: now() - 86400, prevIp: '' }, team: clone(DB.team || []), host: SRV.admin ? 'servidor' : 'previa' };
     if (SRV.admin) { var lb = SRV.bigMax || SRV.uploadMax; r.limits = { upload: lb, uploadText: lb >= 1073741824 ? Math.round(lb / 1073741824) + ' GB' : Math.round(lb / 1048576) + ' MB' }; }
     // URLs temporárias não sobrevivem a JSON; recoloca os originais
@@ -3044,7 +3052,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   I.stop = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
   var EDS = [['todas', 'Todas'], ['cidade', 'Cidade'], ['politica', 'Política'], ['economia', 'Economia'], ['esportes', 'Esportes'], ['entretenimento', 'Entretenimento'], ['saude', 'Saúde'], ['internacional', 'Internacional'], ['horoscopo', 'Horóscopo']];
   function edName(k) { for (var i = 0; i < EDS.length; i++) if (EDS[i][0] === k) return EDS[i][1]; return 'Notícias'; }
-  var newsFilter = 'todas', liveTab = 'grade';
+  var newsFilter = 'todas', liveTab = 'grade', NEWS_PAGE = 30, newsMoreObs = null, newsRest = [];
   var reminders = store('tvs_lembretes') || {};
   var myVote = store('tvs_voto');
   var myCm = store('tvs_meus_cmt') || [], myName = store('tvs_nome') || '';
@@ -3203,7 +3211,15 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   function openNews(i) {
     if (!portalOn()) return;
     var n = newsById(i); if (!n) return;
-    if (n.sponsored) adCount(n.id, 'materia', 'v');
+    var semTexto = n.nb && n.body == null, jaAberta = !player.hidden && player.getAttribute('data-nid') === n.id;
+    if (semTexto && !n._ld) {
+      n._ld = 1;
+      fetch('api.php?a=pub_body&id=' + encodeURIComponent(n.id), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) n.body = j.body; }).catch(function () {}).then(function () {
+        n._ld = 0; if (n.body == null) n.body = '';
+        if (!player.hidden && player.getAttribute('data-nid') === n.id) { var sc = player.scrollTop; openNews(n.id); player.scrollTop = sc; }
+      });
+    }
+    if (n.sponsored && !jaAberta) adCount(n.id, 'materia', 'v');
     var nUrl = newsUrl(n), share = 'https://wa.me/?text=' + encodeURIComponent(n.title + ' — Televisão Studio ' + nUrl);
     var lnk = function (u, t) { var own = /^https:\/\/(www\.)?drpauloreismetabolica\.com\.br\//.test(u); return '<a href="' + esc(u) + '" target="_blank" rel="' + (own ? 'noopener' : 'nofollow noopener') + '" style="color:#ffb300;text-decoration:underline">' + esc(t || u) + '</a>'; };
     var paras = String(n.body || '').split(/\n+/).filter(Boolean).map(function (p) {
@@ -3221,9 +3237,23 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       ('speechSynthesis' in window ? '<button class="btn btn-ghost" data-ouvir="' + esc(n.id) + '">' + I.audio + 'Ouvir matéria</button>' : '') +
       '<a class="btn btn-ghost" href="' + esc(share) + '" target="_blank" rel="noopener">' + socIcon('whatsapp') + 'Compartilhar</a>' +
       '<a class="btn btn-ghost" href="' + esc(nUrl) + '" target="_blank" rel="noopener">Link da matéria</a></div>' +
-      '<div class="art-body">' + paras + '</div>' + adSlot('art') + '</div></article>';
-    player.hidden = false; body.style.overflow = 'hidden'; adSeen(player);
-    player.querySelector('.modal-close').focus();
+      '<div class="art-body">' + (semTexto ? '<p class="muted">Carregando a matéria…</p>' : paras) + '</div>' + adSlot('art') + '</div></article>';
+    var reabrir = jaAberta;
+    player.setAttribute('data-nid', n.id);
+    player.hidden = false; body.style.overflow = 'hidden'; if (!reabrir) adSeen(player);
+    if (!reabrir) player.querySelector('.modal-close').focus();
+  }
+  function newsMoreAdd() {
+    var box = document.getElementById('newsMore'), bt = main.querySelector('[data-news-more]'); if (!box) return;
+    var have = box.children.length, next = newsRest.slice(have, have + NEWS_PAGE);
+    box.insertAdjacentHTML('beforeend', next.map(function (n) { return newsCard(n); }).join(''));
+    if (have + next.length >= newsRest.length && bt) { bt.parentNode.remove(); if (newsMoreObs) { newsMoreObs.disconnect(); newsMoreObs = null; } }
+  }
+  function newsMoreBind() {
+    if (newsMoreObs) { newsMoreObs.disconnect(); newsMoreObs = null; }
+    var bt = main.querySelector('[data-news-more]'); if (!bt || !('IntersectionObserver' in window)) return;
+    newsMoreObs = new IntersectionObserver(function (es) { if (es.some(function (x) { return x.isIntersecting; })) newsMoreAdd(); }, { rootMargin: '600px 0px' });
+    newsMoreObs.observe(bt);
   }
   function stopSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} }
   player.addEventListener('click', function (e) {
@@ -3247,6 +3277,8 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   function portalClick(e) {
     var n = e.target.closest('[data-news]');
     if (n) { openNews(n.getAttribute('data-news')); return true; }
+    var nm = e.target.closest('[data-news-more]');
+    if (nm) { newsMoreAdd(); return true; }
     var ed = e.target.closest('[data-ed]');
     if (ed) { newsFilter = ed.getAttribute('data-ed'); render(); return true; }
     var lt = e.target.closest('[data-ltab]');
@@ -3331,13 +3363,15 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
       var list = newsAll().filter(function (n) { return newsFilter === 'todas' || n.ed === newsFilter; });
       var chip = function (k, l) { return '<button class="chip" data-ed="' + k + '" aria-pressed="' + (newsFilter === k) + '">' + l + '</button>'; };
       var hd = list.filter(function (n) { return n.head; })[0], lead = hd || list[0], rest = list.filter(function (n) { return n !== lead; });
+      newsRest = rest; // velocidade: mostra 30 de cada vez; o resto entra quando o leitor rola a página
       var demo = newsAll().some(function (n) { return /^nw\d$/.test(n.id); });
       return '<h1 class="page-title">Notícias</h1><p class="page-lead">As notícias da cidade com o vídeo do telejornal da Televisão Studio.</p>' +
         (demo ? '<p class="demo-flag">Notícias de exemplo. Publique as reais no Painel, em Notícias.</p>' : '') + plantaoBar() +
         '<div class="chips">' + EDS.map(function (e) { return chip(e[0], e[1]); }).join('') + '</div>' +
         (lead ? '<div class="news-top"><div>' + newsCard(lead, 'lead') + '</div><aside><div class="section-head"><h2>Últimas</h2></div>' + ultimas(6) + '</aside></div>' : emptyBox('Nenhuma notícia nesta editoria', 'Escolha outra editoria para ver mais.')) +
         '<div class="section">' + adSlot('news') + '</div>' +
-        (rest.length ? '<section class="section"><div class="section-head"><h2>Mais notícias</h2></div><div class="grid-h">' + rest.map(function (n) { return newsCard(n); }).join('') + '</div></section>' : '') +
+        (rest.length ? '<section class="section"><div class="section-head"><h2>Mais notícias</h2></div><div class="grid-h" id="newsMore">' + rest.slice(0, NEWS_PAGE).map(function (n) { return newsCard(n); }).join('') + '</div>' +
+          (rest.length > NEWS_PAGE ? '<div class="section" style="text-align:center"><button class="btn btn-ghost" data-news-more>Ver mais notícias</button></div>' : '') + '</section>' : '') +
         voceBox() + newsletterBox() + footer();
     },
     aovivo: function () {
@@ -3429,6 +3463,7 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
     if (r === 'inicio') { tvBind(); hlBind(); } else if (hlObs) { hlObs.disconnect(); hlObs = null; }
     if (r === 'inicio' || r === 'programas') pvBind(); else if (pvObs) { pvObs.disconnect(); pvObs = null; }
     if (r === 'contato') bindForm();
+    if (r === 'noticias') newsMoreBind(); else if (newsMoreObs) { newsMoreObs.disconnect(); newsMoreObs = null; }
     if (r === 'aovivo') tvBindVid(); else { clearTimeout(tvTimer); tvSound = false; }
     bindPortal(); adSeen(main);
     document.title = (r === 'inicio' ? '' : ({ noticias: 'Notícias', aovivo: 'Ao vivo', programas: 'Programas', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato' })[r] + ' | ') + (S.siteName || 'Televisão Studio');
@@ -7332,7 +7367,8 @@ window.TVS_MEDIA = {"ad2": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2
   var h = (location.hash || '').slice(1);
   if (h && TABS.some(function (t) { return t[0] === h; })) ST.tab = h;
   window.TVS_ADMIN_RELOAD = function () { api({ action: 'load' }).then(render); };
-  api({ action: 'load' }).then(render).catch(function (er) { work.innerHTML = '<div class="empty"><strong>Não foi possível carregar o painel</strong>' + esc(er.message) + '</div>'; });
+  // velocidade: o painel só carrega quando é aberto (o visitante do site não paga esse custo)
+  if (document.body.classList.contains('admin')) api({ action: 'load' }).then(render).catch(function (er) { work.innerHTML = '<div class="empty"><strong>Não foi possível carregar o painel</strong>' + esc(er.message) + '</div>'; });
 })();
 </script>
 
