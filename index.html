@@ -93,6 +93,17 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
 .section-head h2{font:400 17px/1.25 var(--display);letter-spacing:.01em}
 .section-head a{font-size:14px;font-weight:700;color:var(--o2);white-space:nowrap}
+.ag-banner{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:var(--r-lg);border:1px solid rgba(255,122,0,.4);background:radial-gradient(420px 160px at 100% 0,rgba(255,122,0,.28),transparent 70%),var(--surface);margin:0 0 18px}
+.ag-banner b{display:block;font-size:17px}.ag-banner small{color:var(--muted)}.ag-banner .ag-go{margin-left:auto;flex:0 0 auto}
+.ag-list{display:grid;gap:12px}.ag-mes{margin:22px 0 10px;font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--o2)}
+.ag-ev{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:start;padding:14px;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line)}
+.ag-dt{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:14px;padding:8px 4px;background:linear-gradient(160deg,#ff8a00,#ff5a00);color:#160700;text-align:center}
+.ag-dt b{font-size:24px;line-height:1}.ag-dt span{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.ag-ev h3{margin:0 0 4px;font-size:17px;line-height:1.25}.ag-ev p{margin:2px 0;color:var(--muted);font-size:14px}
+.ag-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.ag-tag{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--muted)}
+.ag-tag.st-adiado,.ag-tag.st-esgotado{background:rgba(255,179,0,.18);color:#ffb300}.ag-tag.st-cancelado{background:rgba(255,60,60,.18);color:#ff6b6b}
+.ag-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ag-acts .btn{padding:8px 12px;font-size:13px}
+.ag-aviso{margin:22px 0 0;padding:14px 16px;border-radius:var(--r-lg);border:1px solid rgba(255,179,0,.35);background:rgba(255,179,0,.07);font-size:14px;line-height:1.5}
 .page-title{font:400 clamp(24px,6vw,36px)/1.15 var(--display);background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent}
 .page-lead{color:var(--muted);margin-top:8px;max-width:62ch}
 
@@ -3053,9 +3064,38 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   I.bell = '<svg' + SV + '><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
   I.audio = '<svg' + SV + '><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
   I.stop = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-  var EDS = [['todas', 'Todas'], ['cidade', 'Cidade'], ['politica', 'Política'], ['economia', 'Economia'], ['esportes', 'Esportes'], ['entretenimento', 'Entretenimento'], ['saude', 'Saúde'], ['internacional', 'Internacional'], ['horoscopo', 'Horóscopo']];
+  var EDS = [['todas', 'Todas'], ['cidade', 'Cidade'], ['politica', 'Política'], ['economia', 'Economia'], ['esportes', 'Esportes'], ['entretenimento', 'Entretenimento'], ['sertanejo', 'Sertanejo'], ['saude', 'Saúde'], ['internacional', 'Internacional'], ['horoscopo', 'Horóscopo']];
   function edName(k) { for (var i = 0; i < EDS.length; i++) if (EDS[i][0] === k) return EDS[i][1]; return 'Notícias'; }
   var newsFilter = 'todas', liveTab = 'grade', NEWS_PAGE = 30, newsMoreObs = null, newsRest = [];
+  var AGENDA = { list: null, aviso: '', busy: false, err: '', f: 'todos' };
+  var AG_AVISO = 'Atenção: este conteúdo é apenas informativo. Antes de comprar ingressos ou viajar, confirme datas, horários, locais e preços nos canais oficiais de cada evento. A Televisão Studio não vende ingressos.';
+  function agendaLoad(force) {
+    if (AGENDA.busy || (AGENDA.list && !force)) return;
+    AGENDA.busy = true;
+    fetch('api.php?a=sj_agenda', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      AGENDA.busy = false; if (j && j.ok) { AGENDA.list = j.eventos || []; AGENDA.aviso = j.aviso || ''; AGENDA.err = ''; } else AGENDA.err = 'Não foi possível carregar a agenda.';
+      if (route() === 'agenda') render();
+    }).catch(function () { AGENDA.busy = false; AGENDA.err = 'Sem conexão. Tente de novo em instantes.'; if (route() === 'agenda') render(); });
+  }
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  function agDate(d) { var p = String(d || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function agendaEv(e) {
+    var d = agDate(e.data), tipo = { show: 'Show', rodeio: 'Rodeio', festa: 'Festa', festival: 'Festival' }[e.tipo] || 'Evento';
+    var st = e.status && e.status !== 'confirmado' ? '<span class="ag-tag st-' + esc(e.status) + '">' + esc({ adiado: 'Adiado', cancelado: 'Cancelado', esgotado: 'Esgotado' }[e.status] || e.status) + '</span>' : '';
+    var fim = e.fim && e.fim !== e.data ? ' a ' + agDate(e.fim).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+    return '<article class="ag-ev"><div class="ag-dt"><span>' + SEMANA[d.getDay()] + '</span><b>' + ('0' + d.getDate()).slice(-2) + '</b><span>' + MESES[d.getMonth()].slice(0, 3) + '</span></div><div style="min-width:0">' +
+      '<div class="ag-tags"><span class="ag-tag">' + tipo + '</span><span class="ag-tag">' + esc(e.uf) + '</span>' + st + '</div>' +
+      '<h3>' + esc(e.titulo || e.artista) + '</h3>' + (e.artista && e.artista !== e.titulo ? '<p>' + esc(e.artista) + '</p>' : '') +
+      '<p>' + esc(e.cidade) + ' (' + esc(e.uf) + ')' + (e.local ? ' · ' + esc(e.local) : '') + '</p>' +
+      '<p>' + d.toLocaleDateString('pt-BR') + fim + (e.hora ? ' · ' + esc(e.hora) : '') + '</p>' + (e.obs ? '<p>' + esc(e.obs) + '</p>' : '') +
+      '<div class="ag-acts">' + (safeUrl(e.ingressos) ? '<a class="btn btn-primary" href="' + esc(safeUrl(e.ingressos)) + '" target="_blank" rel="nofollow noopener">Ingressos no site oficial</a>' : '') +
+      (safeUrl(e.fonte) ? '<a class="btn btn-ghost" href="' + esc(safeUrl(e.fonte)) + '" target="_blank" rel="nofollow noopener">Fonte oficial</a>' : '') +
+      (e.news && newsById(e.news) ? '<button class="btn btn-ghost" data-news="' + esc(e.news) + '">Ler a matéria</button>' : '') + '</div></div></article>';
+  }
+  function agendaBanner() {
+    return '<a class="ag-banner" href="#agenda"><div><span class="kicker">Sertanejo &amp; Rodeio</span><b>Agenda Sertaneja</b><small>Shows, rodeios e festas em Goiás e no Brasil</small></div><span class="btn btn-primary ag-go">Ver agenda</span></a>';
+  }
   var reminders = store('tvs_lembretes') || {};
   var myVote = store('tvs_voto');
   var myCm = store('tvs_meus_cmt') || [], myName = store('tvs_nome') || '';
@@ -3280,6 +3320,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function portalClick(e) {
     var n = e.target.closest('[data-news]');
     if (n) { openNews(n.getAttribute('data-news')); return true; }
+    var agf = e.target.closest('[data-agf]');
+    if (agf) { AGENDA.f = agf.getAttribute('data-agf'); render(); return true; }
+    var edg = e.target.closest('[data-ed-go]');
+    if (edg) { newsFilter = edg.getAttribute('data-ed-go'); return false; }
     var nm = e.target.closest('[data-news-more]');
     if (nm) { newsMoreAdd(); return true; }
     var ed = e.target.closest('[data-ed]');
@@ -3354,6 +3398,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           shortcut('#videos', I.film, 'Vídeos', 'Gravações de clientes e o dia a dia do studio.', C.videos.length ? String(C.videos.length) : '') +
           shortcut('#studios', I.camera, 'Studios', 'Conheça nossos espaços de gravação.', '', '', studioPhoto ? file(studioPhoto) : '') +
           shortcut('#redes', I.share, 'Redes sociais', 'Siga a Televisão Studio.', '') +
+          shortcut('#agenda', I.tv, 'Agenda Sertaneja', 'Shows, rodeios e festas em Goiás e no Brasil.', '') +
           shortcut('#localizacao', I.pin, 'Localização', S.address ? S.address : 'Veja como chegar.', '') +
           shortcut('#contato', I.chat, 'Contato', 'Fale com a gente e agende.', '') +
         '</div></section>' +
@@ -3371,11 +3416,32 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       return '<h1 class="page-title">Notícias</h1><p class="page-lead">As notícias da cidade com o vídeo do telejornal da Televisão Studio.</p>' +
         (demo ? '<p class="demo-flag">Notícias de exemplo. Publique as reais no Painel, em Notícias.</p>' : '') + plantaoBar() +
         '<div class="chips">' + EDS.map(function (e) { return chip(e[0], e[1]); }).join('') + '</div>' +
+        (newsFilter === 'sertanejo' ? agendaBanner() : '') +
         (lead ? '<div class="news-top"><div>' + newsCard(lead, 'lead') + '</div><aside><div class="section-head"><h2>Últimas</h2></div>' + ultimas(6) + '</aside></div>' : emptyBox('Nenhuma notícia nesta editoria', 'Escolha outra editoria para ver mais.')) +
         '<div class="section">' + adSlot('news') + '</div>' +
         (rest.length ? '<section class="section"><div class="section-head"><h2>Mais notícias</h2></div><div class="grid-h" id="newsMore">' + rest.slice(0, NEWS_PAGE).map(function (n) { return newsCard(n); }).join('') + '</div>' +
           (rest.length > NEWS_PAGE ? '<div class="section" style="text-align:center"><button class="btn btn-ghost" data-news-more>Ver mais notícias</button></div>' : '') + '</section>' : '') +
         voceBox() + newsletterBox() + footer();
+    },
+    agenda: function () {
+      agendaLoad();
+      var all = AGENDA.list || [], hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+      var fim7 = new Date(hoje.getTime() + 7 * 86400000);
+      var L = all.filter(function (e) {
+        if (AGENDA.f === 'go') return e.uf === 'GO';
+        if (AGENDA.f === 'br') return e.uf !== 'GO';
+        if (AGENDA.f === 'semana') return agDate(e.data) <= fim7;
+        if (AGENDA.f === 'rodeio') return e.tipo === 'rodeio' || e.tipo === 'festa';
+        return true;
+      });
+      var chip = function (k, l) { return '<button class="chip" data-agf="' + k + '" aria-pressed="' + (AGENDA.f === k) + '">' + l + '</button>'; };
+      var out = '', mes = '';
+      L.forEach(function (e) { var d = agDate(e.data), m = MESES[d.getMonth()] + ' de ' + d.getFullYear(); if (m !== mes) { mes = m; out += '<h2 class="ag-mes">' + m + '</h2>'; } out += agendaEv(e); });
+      return '<h1 class="page-title">Agenda Sertaneja</h1><p class="page-lead">Shows, rodeios e festas sertanejas em Goiás e em todo o Brasil, com link para o site oficial de cada evento.</p>' +
+        '<div class="chips">' + chip('todos', 'Todos') + chip('semana', 'Próximos 7 dias') + chip('go', 'Goiás') + chip('br', 'Outros estados') + chip('rodeio', 'Rodeios e festas') + '</div>' +
+        (AGENDA.err && !AGENDA.list ? emptyBox('Agenda indisponível', AGENDA.err) : !AGENDA.list ? '<div class="empty">Carregando a agenda…</div>' : L.length ? '<div class="ag-list">' + out + '</div>' : emptyBox('Nenhum evento nesta lista', 'A equipe atualiza a agenda todos os dias.')) +
+        '<p class="ag-aviso">' + esc(AGENDA.aviso || AG_AVISO) + '</p>' +
+        (portalOn() ? '<div class="section" style="margin-top:18px"><a class="btn btn-ghost" href="#noticias" data-ed-go="sertanejo">Notícias de sertanejo</a></div>' : '') + footer();
     },
     aovivo: function () {
       var g = gradeToday(), gi = gradeNow(), cur = g[gi], nxt = g.length > 1 ? g[(gi + 1) % g.length] : null;
@@ -3469,7 +3535,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (r === 'noticias') newsMoreBind(); else if (newsMoreObs) { newsMoreObs.disconnect(); newsMoreObs = null; }
     if (r === 'aovivo') tvBindVid(); else { clearTimeout(tvTimer); tvSound = false; }
     bindPortal(); adSeen(main);
-    document.title = (r === 'inicio' ? '' : ({ noticias: 'Notícias', aovivo: 'Ao vivo', programas: 'Programas', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato' })[r] + ' | ') + (S.siteName || 'Televisão Studio');
+    document.title = (r === 'inicio' ? '' : ({ noticias: 'Notícias', agenda: 'Agenda Sertaneja', aovivo: 'Ao vivo', programas: 'Programas', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato' })[r] + ' | ') + (S.siteName || 'Televisão Studio');
   }
   window.addEventListener('hashchange', function () { closePlayer(); render(); window.scrollTo(0, 0); main.focus({ preventScroll: true }); });
 
@@ -3617,7 +3683,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       title: 'Notícias', one: 'notícia', icon: 'news',
       lead: 'Matérias do portal. A primeira da lista vira a manchete da página Notícias. Marque “Plantão” para a notícia passar na faixa de urgentes no topo do site.',
       fields: [
-        { type: 'seg', name: 'ed', label: 'Editoria', opts: [['cidade', 'Cidade'], ['politica', 'Política'], ['economia', 'Economia'], ['esportes', 'Esportes'], ['entretenimento', 'Entretenimento'], ['saude', 'Saúde'], ['internacional', 'Internacional'], ['horoscopo', 'Horóscopo']], def: 'cidade' },
+        { type: 'seg', name: 'ed', label: 'Editoria', opts: [['cidade', 'Cidade'], ['politica', 'Política'], ['economia', 'Economia'], ['esportes', 'Esportes'], ['entretenimento', 'Entretenimento'], ['sertanejo', 'Sertanejo'], ['saude', 'Saúde'], ['internacional', 'Internacional'], ['horoscopo', 'Horóscopo']], def: 'cidade' },
         { type: 'text', name: 'title', label: 'Título', max: 140, required: true },
         { type: 'textarea', name: 'description', label: 'Linha fina (resumo em uma ou duas frases)', max: 300 },
         { type: 'text', name: 'author', label: 'Autor (opcional)', max: 80, hint: 'Se preencher, aparece “Por: nome” na notícia. Em branco, a notícia sai sem assinatura.' },
@@ -4521,7 +4587,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   IC.spark = '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
   var TM_GROUPS = [
     ['Conteúdo do portal', ['news', 'stories', 'highlights', 'programs', 'videos', 'studios', 'socials']],
-    ['Redação e ao vivo', ['redacao', 'brasilia', 'drpaulo', 'plantao', 'aovivo']],
+    ['Redação e ao vivo', ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo']],
     ['Comercial', ['anunciantes', 'pacotes', 'metrics']],
     ['Produção', ['producao']],
     ['Gestão', ['messages', 'settings', 'assistente']]
@@ -4529,7 +4595,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   var TM_ALL = [].concat.apply([], TM_GROUPS.map(function (g) { return g[1]; }));
   var TM_PROF = {
     admin: { n: 'Administrador', d: 'Acessa todas as áreas, menos a Equipe.', p: TM_ALL.slice(), c: 'a' },
-    editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'drpaulo', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
+    editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
     comercial: { n: 'Comercial', d: 'Anunciantes, propostas e pacotes, e Métricas.', p: ['anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
     producao: { n: 'Produção', d: 'Roteiros, programas, vídeos, stories e studios.', p: ['producao', 'programs', 'videos', 'stories', 'studios', 'assistente'], c: 'p' },
     moderador: { n: 'Moderador', d: 'Comentários e enquete do Ao vivo, e mensagens do site.', p: ['aovivo', 'messages'], c: 'm' }
@@ -5685,6 +5751,45 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var fd = document.getElementById('bm-feed'); if (fd) { fd.insertAdjacentHTML('afterbegin', feedRow(BMF[0])); if (fd.children.length > 40) fd.removeChild(fd.lastChild); }
   }, 1000);
 
+  /* ---------- Departamento Sertanejo & Rodeio ---------- */
+  var SJD = { d: null, busy: false, err: '' };
+  function sjLoad(force) {
+    if (SJD.busy || (SJD.d && !force) || !(window.TVS_SRV && window.TVS_SRV.on())) return;
+    SJD.busy = true;
+    window.TVS_SRV.req('sj_get').then(function (j) { SJD.busy = false; if (j.ok) { SJD.d = j; SJD.err = ''; } else SJD.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'sertanejo') render(); }).catch(function () { SJD.busy = false; SJD.err = 'Sem conexão com o servidor.'; if (ST.tab === 'sertanejo') render(); });
+  }
+  function renderSertanejo() {
+    var srvOn = window.TVS_SRV && window.TVS_SRV.on(); if (srvOn) sjLoad();
+    var d = SJD.d || { cfg: { on: true, perDay: 4 }, hoje: 0, pub: [], log: [], agenda: [], aviso: '' };
+    var newsLink = function (p) { return 'noticia.php?n=' + encodeURIComponent((p.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') + '-' + p.id); };
+    var tag = function (t) { return '<span class="pr-tag">' + t + '</span>'; };
+    return PR_CSS +
+      '<section class="pr-hero"><div class="pr-kick"><span class="pr-24"><i></i>Todos os dias</span>' + ['Shows', 'Rodeios', 'Festas do peão', 'Goiás', 'Brasil'].map(tag).join('') + '</div>' +
+      '<h1>Departamento Sertanejo &amp; Rodeio</h1><p>8 agentes de IA cobrem shows, rodeios e festas sertanejas em Goiás e no Brasil. Publicação automática, até ' + (d.cfg.perDay || 4) + ' matérias por dia (7h às 22h, intervalo mínimo de 3 horas), Agenda Sertaneja atualizada todos os dias e agenda da semana às segundas. Só sai o que estiver confirmado em canal oficial do evento.</p></section>' +
+      (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : SJD.err ? '<span class="rd-flag">' + esc(SJD.err) + '</span>' : !SJD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
+      '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje || 0) + '/' + (d.cfg.perDay || 4) + '</b><span>matérias publicadas hoje</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias no total</span></div><div class="rd-stat"><b>' + d.agenda.length + '</b><span>eventos na agenda</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Desligado' : d.podePublicar ? 'Liberado' : 'Aguardando') + '</b><span>' + (d.cfg.on === false ? 'não publica' : d.podePublicar ? 'pode publicar agora' : esc(typeof d.motivo === 'string' ? d.motivo : 'próxima janela')) + '</span></div></div>' +
+      '<p style="margin:14px 0"><a class="btn btn-ghost" href="/#agenda" target="_blank" rel="noopener">Ver a Agenda Sertaneja no site</a></p>' +
+      '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + '</small></div></div>'; }).join('') : '<p class="muted" style="margin:0">Nenhuma matéria ainda. A equipe começa na próxima rodada.</p>') + '</div></section>' +
+      '<section class="rd-sec"><h2 class="sec-title">Agenda Sertaneja (' + d.agenda.length + ' eventos)</h2><div class="pr-card">' + (d.agenda.length ? d.agenda.slice(0, 80).map(function (e) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(e.titulo || e.artista) + '</b><small>' + esc(e.data.split('-').reverse().join('/')) + (e.hora ? ' ' + esc(e.hora) : '') + ' · ' + esc(e.cidade) + '/' + esc(e.uf) + (e.local ? ' · ' + esc(e.local) : '') + (e.status && e.status !== 'confirmado' ? ' · ' + esc(e.status) : '') + ' · <a href="' + esc(e.fonte) + '" target="_blank" rel="noopener nofollow">fonte</a></small></div><button class="btn btn-ghost" type="button" data-sj-del="' + esc(e.id) + '">Remover</button></div>'; }).join('') : '<p class="muted" style="margin:0">A agenda ainda está vazia. A equipe começa a preencher na próxima rodada.</p>') + '</div></section>' +
+      '<section class="rd-sec"><h2 class="sec-title">Atividade do departamento</h2><div class="pr-card">' + (d.log.length ? d.log.slice(0, 30).map(function (e) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(e.m) + '</b><small>' + prWhen(e.t) + '</small></div></div>'; }).join('') : '<p class="muted" style="margin:0">Sem atividade ainda.</p>') + '</div></section>' +
+      (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Configurações</h2><div class="pr-card"><label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="sj-on"' + (d.cfg.on === false ? '' : ' checked') + '> Departamento ligado (publica sozinho)</label>' +
+        '<div class="field"><label for="sj-pd">Matérias por dia</label><select id="sj-pd">' + [1, 2, 3, 4, 5].map(function (n) { return '<option' + ((d.cfg.perDay || 4) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
+        '<button class="btn btn-primary" type="button" data-sj-cfg' + (srvOn ? '' : ' disabled') + '>Salvar configurações</button></div></section>' : '') +
+      '<section class="rd-sec"><details class="rd-man"><summary>Regras do departamento: o que os 8 agentes seguem</summary><ul>' +
+        '<li>Equipe: Editor-chefe de Entretenimento, Repórter de Shows, Repórter de Rodeios e Festas do Peão, Pesquisador de Agenda, Checador, Redator de manchetes e SEO, Editor de imagem e Gestor da fila e da agenda.</li>' +
+        '<li>Só publica data, local, atração e preço confirmados em canal oficial: organizador, artista, prefeitura, parque de exposição ou bilheteria oficial. Notícia de outro veículo é só pista, sempre reescrita e com crédito.</li>' +
+        '<li>Sem letra de música e sem foto de artista: a imagem é uma arte própria da Televisão Studio.</li>' +
+        '<li>Adiamentos e cancelamentos são atualizados na agenda; eventos que já passaram saem sozinhos.</li>' +
+        '<li>No fim de cada matéria e na agenda: “' + esc(d.aviso || '') + '”</li>' +
+      '</ul></details></section>';
+  }
+  document.addEventListener('click', function (e) {
+    var dl = e.target.closest && e.target.closest('[data-sj-del]');
+    if (dl) { if (!confirm('Remover este evento da agenda?')) return; window.TVS_SRV.req('sj_evento_del', { id: dl.getAttribute('data-sj-del') }).then(function (j) { if (j.ok) { toast('Evento removido.'); sjLoad(true); } else toast(j.error || 'Erro.', true); }); return; }
+    var cf = e.target.closest && e.target.closest('[data-sj-cfg]');
+    if (cf) window.TVS_SRV.req('sj_cfg', { on: document.getElementById('sj-on').checked ? '1' : '0', perDay: document.getElementById('sj-pd').value }).then(function (j) { if (j.ok) { toast('Configurações salvas.'); sjLoad(true); } else toast(j.error || 'Erro.', true); });
+  });
+
   /* ---------- Departamento Dr. Paulo Reis ---------- */
   var PRD = { d: null, busy: false, err: '' };
   var PR_CSS = '<style>.pr-hero{position:relative;overflow:hidden;border-radius:var(--r-lg,22px);padding:22px 22px 20px;margin:0 0 18px;background:radial-gradient(600px 260px at 100% 0,rgba(255,122,0,.35),transparent 60%),linear-gradient(135deg,#17110b,#0b0b0c 60%);border:1px solid rgba(255,122,0,.35)}.pr-hero h1{margin:6px 0 6px;font:400 30px/1.05 var(--display)}.pr-hero p{margin:0;color:var(--muted);max-width:760px}.pr-kick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pr-tag{padding:5px 11px;border-radius:999px;border:1px solid rgba(255,179,0,.45);color:#ffb300;font-size:12px;font-weight:700}.pr-24{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:rgba(0,200,120,.12);border:1px solid rgba(0,200,120,.45);color:#5be3a6;font-size:12px;font-weight:800}.pr-24 i{width:8px;height:8px;border-radius:50%;background:#2fdc8f;box-shadow:0 0 0 0 rgba(47,220,143,.7);animation:pr24 1.6s infinite}@keyframes pr24{0%{box-shadow:0 0 0 0 rgba(47,220,143,.7)}70%{box-shadow:0 0 0 9px rgba(47,220,143,0)}100%{box-shadow:0 0 0 0 rgba(47,220,143,0)}}.pr-grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px}@media(max-width:900px){.pr-grid2{grid-template-columns:1fr}}.pr-card{padding:16px;border-radius:var(--r-md,16px);background:var(--surface);border:1px solid var(--line)}.pr-card h2{margin:0 0 12px}.pr-it{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line)}.pr-it:first-of-type{border-top:0}.pr-it b{display:block;font-size:14px}.pr-it small{color:var(--muted);font-size:12px}.pr-st{flex:none;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:800;background:var(--surface-2);color:var(--muted)}.pr-st.ok{background:rgba(47,220,143,.14);color:#5be3a6}.pr-st.wt{background:rgba(255,179,0,.14);color:#ffb300}.pr-src{max-height:220px;overflow:auto;border:1px solid var(--line-2);border-radius:var(--r-md,14px);padding:6px 10px;background:var(--surface-2)}.pr-src label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;border-top:1px solid var(--line)}.pr-src label:first-child{border-top:0}.pr-src small{color:var(--muted)}</style>';
@@ -6276,7 +6381,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Métricas', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Métricas', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['shorts', 'Programas (Shorts)', 'tv'], ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -6630,7 +6735,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }

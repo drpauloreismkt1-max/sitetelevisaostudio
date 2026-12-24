@@ -119,6 +119,57 @@ function uploadMax(): int {
   return min($c(ini_get('upload_max_filesize')), $c(ini_get('post_max_size')));
 }
 
+/* ---------- Departamento Sertanejo & Rodeio ---------- */
+const SJ_SIGN = 'Redação Sertanejo & Rodeio · Televisão Studio';
+const SJ_AVISO = 'Atenção: este conteúdo é apenas informativo. Antes de comprar ingressos ou viajar, confirme datas, horários, locais e preços nos canais oficiais de cada evento. A Televisão Studio não vende ingressos.';
+function sjdep(): array {
+  $P = rd('sjdep') ?: [];
+  $P['cfg'] = ($P['cfg'] ?? []) + ['on' => true, 'perDay' => 4, 'start' => time()];
+  foreach (['done', 'pub', 'log'] as $k) $P[$k] = $P[$k] ?? [];
+  return $P;
+}
+function sjToday(array $P): int {
+  $tz = new DateTimeZone('America/Sao_Paulo'); $d = (new DateTime('now', $tz))->format('Y-m-d'); $n = 0;
+  foreach ($P['pub'] as $x) if ((new DateTime('@' . (int)$x['at']))->setTimezone($tz)->format('Y-m-d') === $d) $n++;
+  return $n;
+}
+function sjCan(array $P, bool $why = false) {
+  $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G'); $r = true;
+  if (empty($P['cfg']['on'])) $r = 'O departamento está desligado no painel.';
+  elseif (sjToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
+  elseif ($h < 7 || $h >= 22) $r = 'Fora do horário de publicação (7h às 22h).';
+  elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 3 * 3600 - 300) $r = 'Intervalo mínimo de 3 horas entre matérias.';
+  return $why ? $r : $r === true;
+}
+/** agenda pública: só eventos de hoje em diante, em ordem de data */
+function sjAgenda(bool $all = false): array {
+  $A = rd('sjagenda') ?: []; $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+  $A = array_values(array_filter($A, fn($e) => $all || (($e['data'] ?? '') >= $hoje || ($e['fim'] ?? '') >= $hoje)));
+  usort($A, fn($a, $b) => strcmp(($a['data'] ?? '') . ($a['hora'] ?? ''), ($b['data'] ?? '') . ($b['hora'] ?? '')));
+  return $A;
+}
+/** arte própria da matéria (sem foto de artista): fundo da marca, selo e título */
+function sjArte(string $title, string $linha): string {
+  global $UP;
+  $e = fn($t) => htmlspecialchars($t, ENT_QUOTES | ENT_XML1, 'UTF-8');
+  $w = []; $l = '';
+  foreach (preg_split('/\s+/u', trim($title)) as $p) { if (mb_strlen($l . ' ' . $p) > 26 && $l !== '') { $w[] = $l; $l = $p; } else $l = trim($l . ' ' . $p); }
+  if ($l !== '') $w[] = $l; $w = array_slice($w, 0, 4);
+  $y = 330 - (count($w) - 1) * 34; $t = '';
+  foreach ($w as $i => $x) $t .= '<text x="70" y="' . ($y + $i * 70) . '" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="700" fill="#ffffff">' . $e($x) . '</text>';
+  $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1606"/><stop offset=".55" stop-color="#0d0b0a"/><stop offset="1" stop-color="#050505"/></linearGradient><radialGradient id="s" cx="1" cy="0" r="1"><stop offset="0" stop-color="#ff8a00" stop-opacity=".55"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></radialGradient></defs>' .
+    '<rect width="1200" height="675" fill="url(#g)"/><rect width="1200" height="675" fill="url(#s)"/>' .
+    '<g opacity=".16" fill="none" stroke="#ffb300" stroke-width="10"><path d="M930 470c40-120 140-170 200-150"/><path d="M890 560c60-170 200-240 280-210"/><circle cx="1040" cy="190" r="70"/></g>' .
+    '<rect x="70" y="80" width="400" height="56" rx="28" fill="#ff7a00"/><text x="270" y="117" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" letter-spacing="2" fill="#160700">SERTANEJO &amp; RODEIO</text>' .
+    $t . ($linha !== '' ? '<text x="70" y="600" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#ffb300">' . $e(mb_substr($linha, 0, 60)) . '</text>' : '') .
+    '<text x="1130" y="625" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" letter-spacing="4" fill="#c9cbd1">TELEVISÃO STUDIO</text></svg>';
+  $sub = date('Y-m'); if (!is_dir("$UP/$sub")) { @mkdir("$UP/$sub", 0755, true); @file_put_contents("$UP/$sub/index.html", ''); }
+  $name = 'sj-' . bin2hex(random_bytes(6)) . '.svg';
+  if (file_put_contents("$UP/$sub/$name", $svg) === false) return '';
+  @chmod("$UP/$sub/$name", 0644);
+  return "uploads/$sub/$name";
+}
+
 /* ---------- Departamento Dr. Paulo Reis ---------- */
 const PR_TAGS = ['Saúde', 'Cirurgia metabólica', 'Cirurgia do diabetes', 'Diabetes tipo 2'];
 const PR_SIGN = 'Redação Saúde · Televisão Studio, com conteúdo do Dr. Paulo Reis';
@@ -266,7 +317,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES) && 
   fail('O envio passou do limite do servidor (' . round(uploadMax() / 1048576) . ' MB).', 413);
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && !$post) fail('Método não permitido.', 405);
+if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && !$post) fail('Método não permitido.', 405);
 
 switch ($a) {
   /* ---------- Público ---------- */
@@ -525,6 +576,100 @@ switch ($a) {
     $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
     out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id'], 'imagem' => $file ? true : false]);
+
+  case 'sj_agenda':
+    header('Cache-Control: public, max-age=300');
+    out(['ok' => true, 'aviso' => SJ_AVISO, 'eventos' => array_map(fn($e) => array_intersect_key($e, array_flip(['id', 'titulo', 'artista', 'tipo', 'cidade', 'uf', 'local', 'data', 'fim', 'hora', 'ingressos', 'fonte', 'status', 'obs', 'news'])), sjAgenda())]);
+
+  case 'sj_state':
+  case 'sj_publish':
+  case 'sj_agenda_upsert':
+  case 'sj_note':
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    if ($a === 'sj_state') {
+      if (rd('sjdep') === null) locked(function () { if (rd('sjdep') !== null) return; wr('sjdep', sjdep()); });
+      $P = sjdep(); $tz = new DateTimeZone('America/Sao_Paulo'); $now = new DateTime('now', $tz); $sem = 'agenda:' . $now->format('o-\WW');
+      out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => sjCan($P), 'motivo' => sjCan($P, true), 'hoje' => sjToday($P), 'agora' => $now->format('Y-m-d H:i'), 'diaSemana' => (int)$now->format('N'),
+        'agendaSemanal' => ['id' => $sem, 'feita' => in_array($sem, $P['done'], true)], 'feitos' => array_slice($P['done'], -600), 'recentes' => array_slice($P['pub'], 0, 40), 'agenda' => sjAgenda()]);
+    }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n);
+    $url = fn($v) => preg_match('~^https://[^\s"<>]{4,400}$~', (string)$v) ? (string)$v : '';
+    if ($a === 'sj_note') { $m = $tx($in['msg'] ?? '', 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $P = sjdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(7, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 80); wr('sjdep', $P); }); out(['ok' => true]); }
+    if ($a === 'sj_agenda_upsert') {
+      $evs = isset($in['eventos']) && is_array($in['eventos']) ? array_slice($in['eventos'], 0, 40) : [];
+      $ok = 0; $err = [];
+      $res = locked(function () use ($evs, $tx, $url, &$ok, &$err) {
+        $A = rd('sjagenda') ?: []; $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+        foreach ($evs as $i => $e) {
+          if (!is_array($e)) continue;
+          $d = (string)($e['data'] ?? ''); $f = (string)($e['fim'] ?? ''); $uf = strtoupper($tx($e['uf'] ?? '', 2)); $fonte = $url($e['fonte'] ?? '');
+          $x = ['titulo' => $tx($e['titulo'] ?? '', 140), 'artista' => $tx($e['artista'] ?? '', 140), 'tipo' => in_array($e['tipo'] ?? '', ['show', 'rodeio', 'festa', 'festival'], true) ? $e['tipo'] : 'show',
+            'cidade' => $tx($e['cidade'] ?? '', 80), 'uf' => $uf, 'local' => $tx($e['local'] ?? '', 140), 'data' => $d, 'fim' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? $f : '', 'hora' => preg_match('/^\d{2}:\d{2}$/', (string)($e['hora'] ?? '')) ? $e['hora'] : '',
+            'ingressos' => $url($e['ingressos'] ?? ''), 'fonte' => $fonte, 'status' => in_array($e['status'] ?? '', ['confirmado', 'adiado', 'cancelado', 'esgotado'], true) ? $e['status'] : 'confirmado', 'obs' => $tx($e['obs'] ?? '', 200), 'at' => time()];
+          if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $x['cidade'] === '' || !preg_match('/^[A-Z]{2}$/', $uf) || $fonte === '' || ($x['titulo'] === '' && $x['artista'] === '')) { $err[] = $i; continue; }
+          if ($x['titulo'] === '') $x['titulo'] = $x['artista'];
+          $key = mb_strtolower($x['artista'] . '|' . $x['cidade'] . '|' . $d);
+          $id = preg_replace('/[^a-z0-9]/', '', (string)($e['id'] ?? '')); $pos = -1;
+          foreach ($A as $j => $o) if (($id !== '' && ($o['id'] ?? '') === $id) || mb_strtolower(($o['artista'] ?? '') . '|' . ($o['cidade'] ?? '') . '|' . ($o['data'] ?? '')) === $key) { $pos = $j; break; }
+          if ($pos >= 0) { $x['id'] = $A[$pos]['id']; $x['criado'] = $A[$pos]['criado'] ?? time(); if (!empty($A[$pos]['news'])) $x['news'] = $A[$pos]['news']; $A[$pos] = $x; }
+          else { $x['id'] = bin2hex(random_bytes(5)); $x['criado'] = time(); $A[] = $x; }
+          $ok++;
+        }
+        $lim = (new DateTime('-3 days', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+        $A = array_values(array_filter($A, fn($o) => max($o['data'] ?? '', $o['fim'] ?? '') >= $lim)); $A = array_slice($A, -800);
+        wr('sjagenda', $A);
+        if ($ok) { $P = sjdep(); array_unshift($P['log'], ['t' => time(), 'ag' => 3, 'm' => 'Atualizou a Agenda Sertaneja: ' . $ok . ' evento(s)']); $P['log'] = array_slice($P['log'], 0, 80); wr('sjdep', $P); }
+        return true;
+      });
+      out(['ok' => true, 'gravados' => $ok, 'recusados' => $err, 'regra' => 'Cada evento precisa de data (AAAA-MM-DD), cidade, uf, título ou artista e fonte oficial (https).']);
+    }
+    // sj_publish
+    $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $title = $tx($in['title'] ?? '', 140); $desc = $tx($in['description'] ?? '', 300);
+    $body = mb_substr(trim(strip_tags(str_replace("\r", '', (string)($in['body'] ?? '')))), 0, 15000);
+    $fonte = $url($in['fonte'] ?? ''); $fonteT = $tx($in['fonteTitulo'] ?? '', 160); $linha = $tx($in['linhaArte'] ?? '', 60);
+    if ($ext === '' || $title === '' || $body === '' || $desc === '' || $fonte === '') fail('Faltam ext, title, description, body ou fonte.');
+    $video = (string)($in['video'] ?? ''); if ($video !== '' && !preg_match('~^https://(www\.)?(youtube\.com/(watch\?v=|shorts/)|youtu\.be/)[A-Za-z0-9_-]{11}~', $video)) $video = '';
+    $evs = array_values(array_filter(array_map(fn($x) => preg_replace('/[^a-z0-9]/', '', (string)$x), (array)($in['eventos'] ?? []))));
+    $P0 = sjdep(); if (in_array($ext, $P0['done'], true)) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
+    $why = sjCan($P0, true); if ($why !== true) out(['ok' => false, 'limite' => true, 'error' => $why], 429);
+    $file = sjArte($title, $linha);
+    $res = locked(function () use ($ext, $title, $desc, $body, $fonte, $fonteT, $video, $file, $evs) {
+      $P = sjdep(); if (in_array($ext, $P['done'], true)) return ['dup' => true];
+      $why = sjCan($P, true); if ($why !== true) return ['lim' => $why];
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+      if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
+      $nid = bin2hex(random_bytes(6));
+      $full = $body . "\nFonte: canal oficial do evento — " . ($fonteT !== '' ? $fonteT : 'página oficial') . ' — ' . $fonte . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . SJ_AVISO;
+      $n = ['id' => $nid, 'created' => time(), 'ed' => 'sertanejo', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => SJ_SIGN, 'editor' => '', 'sponsored' => false,
+        'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'sj', 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+      $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
+      wr('estado', $st); wr('publico', $pb); $rv = bump();
+      if ($evs) { $A = rd('sjagenda') ?: []; foreach ($A as &$o) if (in_array($o['id'] ?? '', $evs, true)) $o['news'] = $nid; unset($o); wr('sjagenda', $A); }
+      $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
+      array_unshift($P['pub'], ['id' => $nid, 'title' => $title, 'ext' => $ext, 'at' => time(), 'fonte' => $fonte]); $P['pub'] = array_slice($P['pub'], 0, 300);
+      array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Publicou no portal: “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80);
+      wr('sjdep', $P); return ['id' => $nid, 'rev' => $rv];
+    });
+    if (!empty($res['dup'])) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
+    if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
+    if (!empty($res['err'])) fail($res['err'], 409);
+    $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
+    $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
+    out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id']]);
+
+  case 'sj_get':
+    me(); $P = sjdep();
+    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => SJ_SIGN, 'aviso' => SJ_AVISO, 'hoje' => sjToday($P), 'podePublicar' => sjCan($P), 'motivo' => sjCan($P, true), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log'], 'agenda' => sjAgenda()]);
+  case 'sj_cfg':
+    owner();
+    locked(function () { $P = sjdep(); $P['cfg']['on'] = p('on', 1) === '1'; $P['cfg']['perDay'] = max(1, min(6, (int)p('perDay', 4))); wr('sjdep', $P); });
+    out(['ok' => true]);
+  case 'sj_evento_del':
+    me(); $id = preg_replace('/[^a-z0-9]/', '', (string)($_POST['id'] ?? ''));
+    locked(function () use ($id) { $A = rd('sjagenda') ?: []; $A = array_values(array_filter($A, fn($o) => ($o['id'] ?? '') !== $id)); wr('sjagenda', $A); });
+    out(['ok' => true]);
 
   case 'pr_get':
     me(); $P = prdep(); $pubIds = array_column($P['pub'], 'id');
