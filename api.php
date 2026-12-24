@@ -696,6 +696,17 @@ switch ($a) {
       out(['ok' => true, 'agora' => date('c'), 'rascunhos' => $L]);
     }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    if (!empty($in['trocar']) && is_array($in['trocar'])) { // correção de termos pedida pelo dono: [{id, title?, de:[...], para:[...]}]
+      $n = locked(function () use ($in) {
+        $cnt = 0; $fx = function (array &$d, array $t) use (&$cnt) { if (($d['id'] ?? '') !== (string)($t['id'] ?? '')) return false;
+          if (!empty($t['title'])) $d['title'] = mb_substr(trim(strip_tags((string)$t['title'])), 0, 140);
+          foreach ((array)($t['de'] ?? []) as $i => $de) { $pa = (string)(($t['para'] ?? [])[$i] ?? ''); if ($de === '') continue; foreach (['title', 'description', 'body'] as $f) if (isset($d[$f])) $d[$f] = str_replace((string)$de, $pa, (string)$d[$f]); }
+          $cnt++; return true; };
+        $cx = rd('caixa') ?: []; foreach ($cx['drafts'] ?? [] as $i => $d) foreach ($in['trocar'] as $t) if ($fx($d, (array)$t)) $cx['drafts'][$i] = $d; wr('caixa', $cx);
+        $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); if (is_array($st) && isset($st['content'])) { foreach ($st['content']['drafts'] ?? [] as $i => $d) foreach ($in['trocar'] as $t) if ($fx($d, (array)$t)) $st['content']['drafts'][$i] = $d; wr('estado', $st); bump(); }
+        return $cnt; });
+      out(['ok' => true, 'corrigidos' => $n]);
+    }
     $lib = array_map('strval', (array)($in['liberar'] ?? [])); $libS = array_map('strval', (array)($in['liberarSensiveis'] ?? [])); $ven = [];
     foreach ((array)($in['vencidas'] ?? []) as $v) if (is_array($v) && !empty($v['id'])) $ven[(string)$v['id']] = mb_substr(trim(strip_tags((string)($v['motivo'] ?? 'Assunto vencido'))), 0, 200);
     $r = locked(function () use ($lib, $libS, $ven) {
