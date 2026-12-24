@@ -45,7 +45,7 @@ function tvs_find(string $q): ?array {
   foreach (tvs_news() as $n) if ((string)$n['id'] === $id) return $n;
   return null;
 }
-const TVS_EDS = ['cidade' => 'Cidade', 'politica' => 'Política', 'economia' => 'Economia', 'esportes' => 'Esportes', 'entretenimento' => 'Entretenimento', 'saude' => 'Saúde', 'internacional' => 'Internacional', 'horoscopo' => 'Horóscopo'];
+const TVS_EDS = ['cidade' => 'Cidade', 'politica' => 'Política', 'economia' => 'Economia', 'esportes' => 'Esportes', 'entretenimento' => 'Entretenimento', 'sertanejo' => 'Sertanejo', 'saude' => 'Saúde', 'internacional' => 'Internacional', 'horoscopo' => 'Horóscopo'];
 function tvs_ed(?string $k): string { return TVS_EDS[$k ?? ''] ?? 'Notícias'; }
 
 /* imagem da notícia: foto enviada; senão a imagem da arte do story; senão a marca */
@@ -136,7 +136,13 @@ footer{border-top:1px solid var(--line);color:var(--mu);font-size:13px;text-alig
 function tvs_foot(): void {
   $s = tvs_settings();
   echo '<footer><p>', h(tvs_name()), (trim((string)($s['address'] ?? '')) ? ' · ' . h($s['address']) : ''), '</p>',
-    '<p>Conteúdo produzido com apoio de inteligência artificial e revisado pela redação. Sempre com crédito às fontes.</p></footer></body></html>';
+    '<p>Conteúdo produzido com apoio de inteligência artificial e revisado pela redação. Sempre com crédito às fontes.</p></footer>',
+    // audiência anônima (sem cookie); quem está logado no painel não conta
+    '<script>(function(){try{if(localStorage.getItem("tvs_tok"))return;}catch(e){}var r=document.referrer,h="";try{h=r?new URL(r).hostname.toLowerCase():"";}catch(e){}',
+    'var c=!h||h===location.hostname?"direto":/google\\./.test(h)?"google":/whatsapp|wa\\.me|l\\.wl\\.co/.test(h)?"whatsapp":/instagram/.test(h)?"instagram":/facebook|fb\\./.test(h)?"facebook":/youtube|youtu\\.be/.test(h)?"youtube":/tiktok/.test(h)?"tiktok":/twitter|(^|\\.)x\\.com|t\\.co$/.test(h)?"x":"outro";',
+    'function s(t){var f=new FormData();f.append("a","hit");f.append("t",t);if(t==="pv"){f.append("p",', json_encode($GLOBALS['TVS_PAGE'] ?? 'arquivo'), ');f.append("n",', json_encode($GLOBALS['TVS_NID'] ?? ''), ');f.append("m",/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?"1":"0");',
+    'var p=0;try{p=!sessionStorage.getItem("tvs_ses");sessionStorage.setItem("tvs_ses","1");}catch(e){}if(p)f.append("r",c);}try{navigator.sendBeacon("/api.php",f)||fetch("/api.php",{method:"POST",body:f});}catch(e){}}',
+    's("pv");setInterval(function(){if(document.visibilityState==="visible")s("hb");},60000);})();</script></body></html>';
 }
 function tvs_404(): never {
   http_response_code(404);

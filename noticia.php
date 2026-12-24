@@ -74,4 +74,4 @@ if ($more) {
   echo '</ul><p><a href="/noticias.php">Ver todas as notícias ›</a></p></section>';
 }
 echo '</main>';
-tvs_foot();
+$GLOBALS['TVS_PAGE'] = 'materia'; $GLOBALS['TVS_NID'] = (string)($n['id'] ?? ''); tvs_foot();

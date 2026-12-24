@@ -119,6 +119,25 @@ function uploadMax(): int {
   return min($c(ini_get('upload_max_filesize')), $c(ini_get('post_max_size')));
 }
 
+/* ---------- Audiência (contagem anônima, sem cookie: o visitante vira um código que muda todo dia) ---------- */
+function stDir(): string { global $D; $d = "$D/stats"; if (!is_dir($d)) { @mkdir($d, 0755, true); @file_put_contents("$d/index.html", ''); } return $d; }
+/** abre um arquivo de estatística com trava própria (não usa a trava geral do portal) e aplica a mudança */
+function stEdit(string $name, callable $fn): void {
+  $f = stDir() . "/$name.php"; $h = @fopen($f, 'c+'); if (!$h) return;
+  if (flock($h, LOCK_EX)) {
+    $raw = stream_get_contents($h); $p = strpos((string)$raw, "\n"); $d = $p === false ? [] : (json_decode(substr($raw, $p + 1), true) ?: []);
+    $d = $fn($d); $out = HEAD . json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    ftruncate($h, 0); rewind($h); fwrite($h, $out); fflush($h); flock($h, LOCK_UN);
+  }
+  fclose($h);
+}
+function stRead(string $name): array {
+  $f = stDir() . "/$name.php"; if (!is_file($f)) return [];
+  $raw = (string)@file_get_contents($f); $p = strpos($raw, "\n");
+  return $p === false ? [] : (json_decode(substr($raw, $p + 1), true) ?: []);
+}
+function stLive(): int { $L = stRead('live'); $t = time() - 300; $n = 0; foreach ($L as $v) if ($v >= $t) $n++; return $n; }
+
 /* ---------- Departamento Sertanejo & Rodeio ---------- */
 const SJ_SIGN = 'Redação Sertanejo & Rodeio · Televisão Studio';
 const SJ_AVISO = 'Atenção: este conteúdo é apenas informativo. Antes de comprar ingressos ou viajar, confirme datas, horários, locais e preços nos canais oficiais de cada evento. A Televisão Studio não vende ingressos.';
@@ -336,6 +355,30 @@ switch ($a) {
     $P = json_decode((string)(rdRaw('publico') ?? '{}'), true);
     foreach ((array)($P['news'] ?? []) as $n) if (($n['id'] ?? '') === $id && $id !== '') { header('Cache-Control: public, max-age=300'); out(['ok' => true, 'id' => $id, 'body' => (string)($n['body'] ?? '')]); }
     fail('Notícia não encontrada.', 404);
+
+  case 'hit':
+    // um acesso ao site (ou o "estou aqui" a cada minuto); robôs ficam de fora
+    $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if ($ua === '' || preg_match('/bot|crawl|spider|slurp|lighthouse|headless|pagespeed|preview|facebookexternalhit|whatsapp|python|curl|wget|monitor/i', $ua)) out(['ok' => true]);
+    $tz = new DateTimeZone('America/Sao_Paulo'); $now = new DateTime('now', $tz); $day = $now->format('Y-m-d'); $hr = (int)$now->format('G');
+    $vis = substr(hash('sha256', $day . '|' . ip() . '|' . $ua . '|' . AGENT_KEY_HASH), 0, 16);
+    $t = ($_POST['t'] ?? '') === 'hb' ? 'hb' : 'pv';
+    stEdit('live', function ($L) use ($vis) { $L[$vis] = time(); $lim = time() - 600; foreach ($L as $k => $v) if ($v < $lim) unset($L[$k]); return $L; });
+    if ($t === 'pv') {
+      $pg = preg_replace('/[^a-z]/', '', (string)($_POST['p'] ?? '')) ?: 'inicio'; $nid = preg_replace('/[^a-zA-Z0-9]/', '', (string)($_POST['n'] ?? ''));
+      $ref = in_array($_POST['r'] ?? '', ['google', 'whatsapp', 'instagram', 'facebook', 'youtube', 'tiktok', 'x', 'outro', 'direto'], true) ? $_POST['r'] : '';
+      $mob = ($_POST['m'] ?? '') === '1' ? 'm' : 'd';
+      stEdit('d-' . $day, function ($d) use ($vis, $hr, $pg, $nid, $ref, $mob) {
+        $d['pv'] = ($d['pv'] ?? 0) + 1;
+        if (!isset($d['uv'][$vis])) { $d['uv'][$vis] = 1; $d['dev'][$mob] = ($d['dev'][$mob] ?? 0) + 1; }
+        $d['h'] = $d['h'] ?? array_fill(0, 24, 0); $d['h'][$hr]++;
+        $d['pg'][$pg] = ($d['pg'][$pg] ?? 0) + 1;
+        if ($nid !== '') $d['nw'][$nid] = ($d['nw'][$nid] ?? 0) + 1;
+        if ($ref !== '') $d['ref'][$ref] = ($d['ref'][$ref] ?? 0) + 1;
+        return $d;
+      });
+    }
+    out(['ok' => true]);
 
   case 'contact':
     limit('contato', 5, 600);
@@ -670,6 +713,40 @@ switch ($a) {
     me(); $id = preg_replace('/[^a-z0-9]/', '', (string)($_POST['id'] ?? ''));
     locked(function () use ($id) { $A = rd('sjagenda') ?: []; $A = array_values(array_filter($A, fn($o) => ($o['id'] ?? '') !== $id)); wr('sjagenda', $A); });
     out(['ok' => true]);
+
+  case 'dash_live':
+    me(); $d = stRead('d-' . (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'));
+    out(['ok' => true, 'live' => stLive(), 'pv' => (int)($d['pv'] ?? 0), 'uv' => count($d['uv'] ?? [])]);
+  case 'dash':
+    me();
+    $tz = new DateTimeZone('America/Sao_Paulo'); $today = new DateTime('today', $tz);
+    $files = glob(stDir() . '/d-*.php') ?: []; $days = [];
+    foreach ($files as $f) if (preg_match('/d-(\d{4}-\d{2}-\d{2})\.php$/', $f, $m)) $days[$m[1]] = 1;
+    ksort($days); $first = array_key_first($days);
+    $series = []; $hours = array_fill(0, 24, 0); $ref = []; $dev = []; $nw = []; $pg = []; $mon = []; $yrs = [];
+    $c30 = (clone $today)->modify('-29 days')->format('Y-m-d'); $c365 = (clone $today)->modify('-400 days')->format('Y-m-d');
+    foreach (array_keys($days) as $k) {
+      if ($k < $c365 && substr($k, 0, 4) !== $today->format('Y')) { $d = stRead('d-' . $k); $y = substr($k, 0, 4); $yrs[$y]['pv'] = ($yrs[$y]['pv'] ?? 0) + (int)($d['pv'] ?? 0); $yrs[$y]['uv'] = ($yrs[$y]['uv'] ?? 0) + count($d['uv'] ?? []); continue; }
+      $d = stRead('d-' . $k); $pv = (int)($d['pv'] ?? 0); $uv = count($d['uv'] ?? []);
+      $mm = substr($k, 0, 7); $mon[$mm]['pv'] = ($mon[$mm]['pv'] ?? 0) + $pv; $mon[$mm]['uv'] = ($mon[$mm]['uv'] ?? 0) + $uv;
+      $y = substr($k, 0, 4); $yrs[$y]['pv'] = ($yrs[$y]['pv'] ?? 0) + $pv; $yrs[$y]['uv'] = ($yrs[$y]['uv'] ?? 0) + $uv;
+      if ($k >= $c30) {
+        foreach (($d['h'] ?? []) as $i => $v) $hours[$i] += (int)$v;
+        foreach (($d['ref'] ?? []) as $r => $v) $ref[$r] = ($ref[$r] ?? 0) + (int)$v;
+        foreach (($d['dev'] ?? []) as $r => $v) $dev[$r] = ($dev[$r] ?? 0) + (int)$v;
+        foreach (($d['nw'] ?? []) as $r => $v) $nw[$r] = ($nw[$r] ?? 0) + (int)$v;
+        foreach (($d['pg'] ?? []) as $r => $v) $pg[$r] = ($pg[$r] ?? 0) + (int)$v;
+      }
+    }
+    for ($i = 29; $i >= 0; $i--) { $k = (clone $today)->modify("-$i days")->format('Y-m-d'); $d = isset($days[$k]) ? stRead('d-' . $k) : []; $series[] = ['d' => $k, 'pv' => (int)($d['pv'] ?? 0), 'uv' => count($d['uv'] ?? [])]; }
+    $td = stRead('d-' . $today->format('Y-m-d'));
+    arsort($nw); $top = []; $P = rd('publico') ?: []; $byId = [];
+    foreach (($P['news'] ?? []) as $n) $byId[$n['id'] ?? ''] = $n;
+    foreach (array_slice($nw, 0, 12, true) as $id => $v) if (isset($byId[$id])) $top[] = ['id' => $id, 'title' => $byId[$id]['title'] ?? '', 'ed' => $byId[$id]['ed'] ?? '', 'v' => $v];
+    $edv = []; foreach ($nw as $id => $v) if (isset($byId[$id])) { $e = $byId[$id]['ed'] ?? 'outros'; $edv[$e] = ($edv[$e] ?? 0) + $v; }
+    ksort($mon); ksort($yrs);
+    out(['ok' => true, 'desde' => $first, 'live' => stLive(), 'hoje' => ['pv' => (int)($td['pv'] ?? 0), 'uv' => count($td['uv'] ?? []), 'h' => $td['h'] ?? array_fill(0, 24, 0)],
+      'serie' => $series, 'meses' => $mon, 'anos' => $yrs, 'horas30' => $hours, 'ref' => $ref, 'dev' => $dev, 'top' => $top, 'edv' => $edv, 'pg' => $pg]);
 
   case 'pr_get':
     me(); $P = prdep(); $pubIds = array_column($P['pub'], 'id');

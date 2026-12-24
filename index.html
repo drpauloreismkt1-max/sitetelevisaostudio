@@ -3264,6 +3264,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       });
     }
     if (n.sponsored && !jaAberta) adCount(n.id, 'materia', 'v');
+    if (!jaAberta) track('pv', 'materia', n.id);
     var nUrl = newsUrl(n), share = 'https://wa.me/?text=' + encodeURIComponent(n.title + ' — Televisão Studio ' + nUrl);
     var lnk = function (u, t) { var own = /^https:\/\/(www\.)?drpauloreismetabolica\.com\.br\//.test(u); return '<a href="' + esc(u) + '" target="_blank" rel="' + (own ? 'noopener' : 'nofollow noopener') + '" style="color:#ffb300;text-decoration:underline">' + esc(t || u) + '</a>'; };
     var paras = String(n.body || '').split(/\n+/).filter(Boolean).map(function (p) {
@@ -3538,7 +3539,29 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     bindPortal(); adSeen(main);
     document.title = (r === 'inicio' ? '' : ({ noticias: 'Notícias', agenda: 'Agenda Sertaneja', aovivo: 'Ao vivo', programas: 'Programas', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato' })[r] + ' | ') + (S.siteName || 'Televisão Studio');
   }
-  window.addEventListener('hashchange', function () { closePlayer(); render(); window.scrollTo(0, 0); main.focus({ preventScroll: true }); });
+  /* audiência: contagem anônima (sem cookie). Quem está logado no painel não entra na conta. */
+  function trackOn() { if (!/^https?:$/.test(location.protocol) || /claude|localhost|127\.0\.0\.1/i.test(location.hostname)) return false; try { if (localStorage.getItem('tvs_tok')) return false; } catch (e) {} return !document.body.classList.contains('admin'); }
+  function trackRef() {
+    var r = document.referrer || '', h = ''; try { h = r ? new URL(r).hostname.toLowerCase() : ''; } catch (e) {}
+    if (!h || h === location.hostname) return 'direto';
+    if (/google\./.test(h)) return 'google'; if (/whatsapp|wa\.me|l\.wl\.co/.test(h)) return 'whatsapp'; if (/instagram/.test(h)) return 'instagram';
+    if (/facebook|fb\.com|fb\.me/.test(h)) return 'facebook'; if (/youtube|youtu\.be/.test(h)) return 'youtube'; if (/tiktok/.test(h)) return 'tiktok'; if (/(^|\.)x\.com|twitter|t\.co$/.test(h)) return 'x';
+    return 'outro';
+  }
+  function track(t, page, nid) {
+    if (!trackOn()) return;
+    var fd = new FormData(); fd.append('a', 'hit'); fd.append('t', t);
+    if (t === 'pv') {
+      fd.append('p', page || 'inicio'); if (nid) fd.append('n', nid);
+      fd.append('m', /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? '1' : '0');
+      var first = false; try { first = !sessionStorage.getItem('tvs_ses'); sessionStorage.setItem('tvs_ses', '1'); } catch (e) {}
+      if (first) fd.append('r', trackRef());
+    }
+    try { if (!(navigator.sendBeacon && navigator.sendBeacon('api.php', fd))) fetch('api.php', { method: 'POST', body: fd, keepalive: true }).catch(function () {}); } catch (e) {}
+  }
+  window.TVS_TRACK = track;
+  setInterval(function () { if (document.visibilityState === 'visible') track('hb'); }, 60000);
+  window.addEventListener('hashchange', function () { closePlayer(); render(); window.scrollTo(0, 0); main.focus({ preventScroll: true }); if (location.hash !== '#painel-tvs') track('pv', route()); });
 
   function bindForm() {
     var f = document.getElementById('contactForm'); if (!f) return;
@@ -3592,6 +3615,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   };
   render();
   loadShorts();
+  if (location.hash !== '#painel-tvs') setTimeout(function () { track('pv', route()); }, 400);
 })();
 </script>
 <script>/* =========================================================
@@ -4597,7 +4621,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   var TM_PROF = {
     admin: { n: 'Administrador', d: 'Acessa todas as áreas, menos a Equipe.', p: TM_ALL.slice(), c: 'a' },
     editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
-    comercial: { n: 'Comercial', d: 'Anunciantes, propostas e pacotes, e Métricas.', p: ['anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
+    comercial: { n: 'Comercial', d: 'Anunciantes, propostas e pacotes, e Dashboard.', p: ['anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
     producao: { n: 'Produção', d: 'Roteiros, programas, vídeos, stories e studios.', p: ['producao', 'programs', 'videos', 'stories', 'studios', 'assistente'], c: 'p' },
     moderador: { n: 'Moderador', d: 'Comentários e enquete do Ao vivo, e mensagens do site.', p: ['aovivo', 'messages'], c: 'm' }
   };
@@ -4909,7 +4933,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     { id: 'tk7', t: 'Revisar os roteiros da Produção', who: 'producao', tab: 'producao', ate: '16:00' },
     { id: 'tk8', t: 'Conferir os comerciais no ar e os anunciantes', who: 'comercial', tab: 'anunciantes', ate: '10:00' },
     { id: 'tk9', t: 'Enviar e acompanhar as propostas comerciais', who: 'comercial', tab: 'pacotes', ate: '17:00' },
-    { id: 'tk10', t: 'Olhar as Métricas e o resumo do dia', who: 'dono', tab: 'metrics', ate: '19:00' }
+    { id: 'tk10', t: 'Olhar o Dashboard e o resumo do dia', who: 'dono', tab: 'metrics', ate: '19:00' }
   ];
   function tkDay(off) { var d = new Date(Date.now() + (off || 0) * 86400000); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function tkData() { var c = ST.content; return { list: c.tasks || TK_DEF, done: c.tasksDone || {}, cfg: c.taskCfg || { hora: '20:00' } }; }
@@ -5764,6 +5788,171 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var fd = document.getElementById('bm-feed'); if (fd) { fd.insertAdjacentHTML('afterbegin', feedRow(BMF[0])); if (fd.children.length > 40) fd.removeChild(fd.lastChild); }
   }, 1000);
 
+  /* ---------- Dashboard: conteúdo, audiência real e comercial ---------- */
+  var DSH = { d: null, pr: null, sj: null, busy: false, err: '', live: null, t: 0 };
+  var DS_CSS = '<style>' +
+    '.ds{--c1:#ff7a00;--c2:#ffb300;--c3:#c9cbd1;--c4:#7c5cff;--c5:#2fdc8f;--c6:#ff4d6d}' +
+    '.ds-hero{position:relative;overflow:hidden;border-radius:22px;padding:22px;margin:0 0 16px;background:radial-gradient(700px 280px at 100% 0,rgba(255,122,0,.28),transparent 60%),linear-gradient(140deg,#16110c,#0b0b0c 65%);border:1px solid rgba(255,122,0,.3)}' +
+    '.ds-hero h1{margin:4px 0 6px;font:400 30px/1.05 var(--display)}.ds-hero p{margin:0;color:var(--muted);max-width:720px;font-size:14px}' +
+    '.ds-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}' +
+    '.ds-live{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:20px;margin:0 0 16px;background:linear-gradient(135deg,rgba(47,220,143,.14),rgba(47,220,143,.02));border:1px solid rgba(47,220,143,.35)}' +
+    '.ds-live b{display:block;font-size:44px;line-height:1;font-weight:800;color:#fff}.ds-live span{color:var(--muted);font-size:14px}@media(max-width:520px){.ds-live-n{display:none}}.ds-dot{width:12px;height:12px;border-radius:50%;background:#2fdc8f;box-shadow:0 0 0 0 rgba(47,220,143,.7);animation:dsP 1.6s infinite}@keyframes dsP{70%{box-shadow:0 0 0 12px rgba(47,220,143,0)}100%{box-shadow:0 0 0 0 rgba(47,220,143,0)}}' +
+    '.ds-sec{margin:26px 0 10px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}.ds-sec h2{margin:0;font:400 20px/1.1 var(--display)}.ds-sec small{color:var(--muted);font-size:12px}' +
+    '.ds-k{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}' +
+    '.ds-kp{padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}.ds-kp span{display:block;font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.02em}.ds-kp strong{display:block;font-size:28px;line-height:1.15;margin-top:6px;font-weight:800}.ds-kp em{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}.ds-kp.hl{border-color:rgba(255,122,0,.45);background:linear-gradient(160deg,rgba(255,122,0,.14),var(--surface) 60%)}' +
+    '.ds-g{display:grid;grid-template-columns:1fr;gap:12px}@media(min-width:900px){.ds-g.two{grid-template-columns:1.4fr 1fr}.ds-g.eq{grid-template-columns:1fr 1fr}}' +
+    '.ds-c{padding:16px 16px 12px;border-radius:20px;background:var(--surface);border:1px solid var(--line);min-width:0}.ds-c h3{margin:0 0 10px;font-size:15px}.ds-c h3 small{color:var(--muted);font-weight:600}' +
+    '.ds-c svg{display:block;width:100%;height:auto}.ds-lg{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px;color:var(--muted)}.ds-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}' +
+    '.ds-hb{display:grid;gap:9px}.ds-hb div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:13px}.ds-hb b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-hb em{font-style:normal;color:var(--muted)}.ds-hb s{grid-column:1/-1;display:block;height:8px;border-radius:99px;background:rgba(255,255,255,.06);text-decoration:none;overflow:hidden}.ds-hb s i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff5a00,#ffb300)}' +
+    '.ds-top{display:grid;gap:2px}.ds-top button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:9px 6px;border-radius:10px;font-size:13px}.ds-top button:hover{background:rgba(255,255,255,.04)}.ds-top b{color:var(--o2);font-size:14px}.ds-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-top em{font-style:normal;color:var(--muted)}' +
+    '.ds-note{font-size:12px;color:var(--muted);margin:8px 0 0}.ds-empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}' +
+    '</style>';
+  function dsLoad(force) {
+    if (DSH.busy || (DSH.d && !force)) return;
+    if (!(window.TVS_SRV && window.TVS_SRV.on())) { DSH.err = 'Os números reais aparecem quando o painel está ligado ao servidor.'; return; }
+    DSH.busy = true;
+    var R = function (a) { return window.TVS_SRV.req(a).catch(function () { return { ok: false }; }); };
+    Promise.all([R('dash'), R('pr_get'), R('sj_get')]).then(function (r) {
+      DSH.busy = false; if (r[0].ok) { DSH.d = r[0]; DSH.live = r[0].live; DSH.err = ''; } else DSH.err = r[0].error || 'Não foi possível carregar os números.';
+      DSH.pr = r[1].ok ? r[1] : null; DSH.sj = r[2].ok ? r[2] : null;
+      if (ST.tab === 'metrics') render();
+    });
+  }
+  setInterval(function () {
+    if (ST.tab !== 'metrics' || document.getElementById('adm').hidden || !(window.TVS_SRV && window.TVS_SRV.on())) return;
+    window.TVS_SRV.req('dash_live').then(function (j) {
+      if (!j.ok) return; DSH.live = j.live;
+      var a = document.getElementById('ds-live-n'); if (a) a.textContent = j.live;
+      var b = document.getElementById('ds-pv-hoje'); if (b) b.textContent = j.pv.toLocaleString('pt-BR');
+      var c = document.getElementById('ds-uv-hoje'); if (c) c.textContent = j.uv.toLocaleString('pt-BR');
+    }).catch(function () {});
+  }, 15000);
+  var DS_COL = ['#ff7a00', '#ffb300', '#c9cbd1', '#7c5cff', '#2fdc8f', '#ff4d6d', '#4dc3ff', '#ffd54a', '#8a4b12', '#9aa0aa'];
+  function dsNf(x) { return Math.round(x || 0).toLocaleString('pt-BR'); }
+  function dsAvg(x) { return x > 0 && x < 10 ? (Math.round(x * 10) / 10).toLocaleString('pt-BR') : dsNf(x); }
+  function dsLine(series, keys, cols, labels) {
+    var W = 420, H = 200, pl = 34, pr = 8, pt = 12, pb = 24, n = series.length, max = 1;
+    series.forEach(function (p) { keys.forEach(function (k) { max = Math.max(max, p[k]); }); });
+    var mx = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / mx) * mx;
+    var x = function (i) { return pl + (n > 1 ? i * (W - pl - pr) / (n - 1) : 0); }, y = function (v) { return pt + (H - pt - pb) * (1 - v / top); };
+    var g = ''; for (var t = 0; t <= 4; t++) { var v = top * t / 4, yy = y(v); g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + yy + '" y2="' + yy + '" stroke="rgba(255,255,255,.07)"/><text x="' + (pl - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" fill="#8b8d94">' + dsNf(v) + '</text>'; }
+    var lx = ''; series.forEach(function (p, i) { if (i % Math.ceil(n / 6) === 0 || i === n - 1) lx += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="' + (i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle') + '" font-size="11" fill="#8b8d94">' + esc(labels(p)) + '</text>'; });
+    var paths = keys.map(function (k, j) {
+      var d = series.map(function (p, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[k]).toFixed(1); }).join(' ');
+      var area = j === 0 ? '<path d="' + d + ' L' + x(n - 1) + ' ' + y(0) + ' L' + x(0) + ' ' + y(0) + 'Z" fill="url(#dsA)" opacity=".9"/>' : '';
+      return area + '<path d="' + d + '" fill="none" stroke="' + cols[j] + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+    }).join('');
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img"><defs><linearGradient id="dsA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + cols[0] + '" stop-opacity=".35"/><stop offset="1" stop-color="' + cols[0] + '" stop-opacity="0"/></linearGradient></defs>' + g + paths + lx + '</svg>';
+  }
+  function dsBars(labels, vals, col, hiIdx) {
+    var W = 420, H = 180, pl = 30, pb = 22, pt = 10, n = vals.length, max = Math.max.apply(null, vals.concat([1]));
+    var bw = (W - pl - 8) / n, out = '', bwi = Math.min(bw * .64, 46);
+    vals.forEach(function (v, i) {
+      var h = (H - pt - pb) * v / max, xx = pl + i * bw + (bw - bwi) / 2, yy = H - pb - h;
+      out += '<rect x="' + xx.toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bwi.toFixed(1) + '" height="' + Math.max(h, v ? 2 : 0).toFixed(1) + '" rx="4" fill="' + (i === hiIdx ? '#ffb300' : col) + '"><title>' + esc(labels[i]) + ': ' + dsNf(v) + '</title></rect>';
+      if (n <= 12 || i % Math.ceil(n / 8) === 0) out += '<text x="' + (pl + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="11" fill="#8b8d94">' + esc(labels[i]) + '</text>';
+    });
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img"><line x1="' + pl + '" x2="' + W + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="rgba(255,255,255,.1)"/><text x="' + (pl - 6) + '" y="' + (pt + 8) + '" text-anchor="end" font-size="11" fill="#8b8d94">' + dsNf(max) + '</text>' + out + '</svg>';
+  }
+  function dsDonut(items) {
+    var tot = items.reduce(function (a, b) { return a + b[1]; }, 0); if (!tot) return '<div class="ds-empty">Ainda sem dados</div>';
+    var R = 54, C = 2 * Math.PI * R, off = 0, segs = '';
+    items.forEach(function (it, i) { var f = it[1] / tot; segs += '<circle r="' + R + '" cx="70" cy="70" fill="none" stroke="' + (it[2] || DS_COL[i % DS_COL.length]) + '" stroke-width="20" stroke-dasharray="' + (f * C).toFixed(2) + ' ' + C.toFixed(2) + '" stroke-dashoffset="' + (-off * C).toFixed(2) + '" transform="rotate(-90 70 70)"/>'; off += f; });
+    return '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><svg viewBox="0 0 140 140" style="width:140px;flex:0 0 auto">' + segs + '<text x="70" y="68" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">' + dsNf(tot) + '</text><text x="70" y="86" text-anchor="middle" font-size="11" fill="#8b8d94">total</text></svg><div class="ds-lg" style="flex-direction:column;gap:6px">' +
+      items.map(function (it, i) { return '<span><i style="background:' + (it[2] || DS_COL[i % DS_COL.length]) + '"></i>' + esc(it[0]) + ' · <b style="color:#fff">' + Math.round(it[1] / tot * 100) + '%</b></span>'; }).join('') + '</div></div>';
+  }
+  function dsHBars(items) {
+    var max = Math.max.apply(null, items.map(function (x) { return x[1]; }).concat([1]));
+    return items.length ? '<div class="ds-hb">' + items.map(function (x) { return '<div><b>' + esc(x[0]) + '</b><em>' + dsNf(x[1]) + '</em><s><i style="width:' + Math.max(2, x[1] / max * 100).toFixed(1) + '%"></i></s></div>'; }).join('') + '</div>' : '<div class="ds-empty">Ainda sem dados</div>';
+  }
+  function dsContent() {
+    var c = ST.content || {}, news = (c.news || []).slice(), now = Date.now() / 1000, day = 86400;
+    var d0 = new Date(); d0.setHours(0, 0, 0, 0); var t0 = d0.getTime() / 1000;
+    var cnt = function (from) { return news.filter(function (n) { return n.created >= from; }).length; };
+    var dep = function (n) { return n.dep === 'pr' ? 'Dr. Paulo Reis' : n.dep === 'sj' ? 'Sertanejo & Rodeio' : n.sponsored ? 'Publicidade' : /^bm/.test(n.agent || '') || n.bm ? 'Brasília e Mundo' : 'Redação'; };
+    var byDep = {}, byEd = {}; news.forEach(function (n) { byDep[dep(n)] = (byDep[dep(n)] || 0) + 1; var e = edLabel(n.ed); byEd[e] = (byEd[e] || 0) + 1; });
+    var months = [], mv = [], dd = new Date(); dd.setDate(1);
+    for (var i = 11; i >= 0; i--) { var m = new Date(dd.getFullYear(), dd.getMonth() - i, 1), m2 = new Date(dd.getFullYear(), dd.getMonth() - i + 1, 1); months.push(['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][m.getMonth()]); mv.push(news.filter(function (n) { return n.created >= m / 1000 && n.created < m2 / 1000; }).length); }
+    var days = [], dv = []; for (var k = 29; k >= 0; k--) { var a = t0 - k * day; days.push(new Date(a * 1000).getDate() + ''); dv.push(news.filter(function (n) { return n.created >= a && n.created < a + day; }).length); }
+    return { total: news.length, hoje: cnt(t0), d7: cnt(now - 7 * day), d30: cnt(now - 30 * day), byDep: byDep, byEd: byEd, months: months, mv: mv, days: days, dv: dv,
+      drafts: (c.drafts || []).length, stories: (c.stories || []).filter(function (s) { return !s.expires || s.expires > now; }).length, programs: (c.programs || []).length, videos: (c.videos || []).length, comerciais: (c.commercials || []).length, anunciantes: (c.advertisers || []).length };
+  }
+  function edLabel(k) { var m = { cidade: 'Cidade', politica: 'Política', economia: 'Economia', esportes: 'Esportes', entretenimento: 'Entretenimento', sertanejo: 'Sertanejo', saude: 'Saúde', internacional: 'Internacional', horoscopo: 'Horóscopo' }; return m[k] || 'Outros'; }
+  var REF_N = { google: 'Google', whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', tiktok: 'TikTok', x: 'X (Twitter)', outro: 'Outros sites', direto: 'Acesso direto' };
+  var MES_N = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  function dsSum(d) {
+    var s = d ? d.serie : [], pv30 = 0, uv30 = 0, pv7 = 0, uv7 = 0;
+    s.forEach(function (p, i) { pv30 += p.pv; uv30 += p.uv; if (i >= s.length - 7) { pv7 += p.pv; uv7 += p.uv; } });
+    var dev = d ? d.dev || {} : {}, dt = (dev.m || 0) + (dev.d || 0);
+    var hrs = d ? d.horas30 : [], pk = 0; hrs.forEach(function (v, i) { if (v > hrs[pk]) pk = i; });
+    var mon = d ? d.meses || {} : {}, mk = new Date().toISOString().slice(0, 7), mc = mon[mk] || { pv: 0, uv: 0 };
+    return { pv30: pv30, uv30: uv30, pv7: pv7, uv7: uv7, mob: dt ? Math.round((dev.m || 0) / dt * 100) : 0, pico: pk, mes: mc, ativos: s.filter(function (p) { return p.pv > 0; }).length };
+  }
+  function renderDashboard() {
+    dsLoad();
+    var d = DSH.d, S = dsSum(d), C = dsContent(), srv = window.TVS_SRV && window.TVS_SRV.on();
+    var kp = function (n, v, e, id, hl) { return '<div class="ds-kp' + (hl ? ' hl' : '') + '"><span>' + n + '</span><strong' + (id ? ' id="' + id + '"' : '') + '>' + v + '</strong>' + (e ? '<em>' + e + '</em>' : '') + '</div>'; };
+    var sec = function (t, s2) { return '<div class="ds-sec"><h2>' + t + '</h2>' + (s2 ? '<small>' + s2 + '</small>' : '') + '</div>'; };
+    var since = d && d.desde ? d.desde.split('-').reverse().join('/') : '';
+    var pr = DSH.pr, sj = DSH.sj;
+    var prFila = pr ? (pr.pautas || []).filter(function (x) { return x.st === 'fila' || x.st === 'escrevendo'; }).length : 0;
+    var aud = !d ? '<div class="ds-c"><div class="ds-empty">' + esc(DSH.err || 'Carregando os números…') + '</div></div>' :
+      '<div class="ds-k">' + kp('Visitantes hoje', dsNf(d.hoje.uv), 'pessoas diferentes', 'ds-uv-hoje', 1) + kp('Páginas vistas hoje', dsNf(d.hoje.pv), 'aberturas de página', 'ds-pv-hoje') + kp('Visitantes · 7 dias', dsNf(S.uv7), dsAvg(S.uv7 / 7) + ' por dia') + kp('Visitantes · 30 dias', dsNf(S.uv30), dsAvg(S.uv30 / 30) + ' por dia') + kp('Páginas vistas · 30 dias', dsNf(S.pv30), (S.uv30 ? (S.pv30 / S.uv30).toFixed(1).replace('.', ',') : '0') + ' por visitante') + kp('Leitores no celular', S.mob + '%', 'últimos 30 dias') + '</div>' +
+      '<div class="ds-g two" style="margin-top:12px"><div class="ds-c"><h3>Acessos por dia <small>· últimos 30 dias</small></h3>' + dsLine(d.serie, ['pv', 'uv'], ['#ff7a00', '#c9cbd1'], function (p) { var a = p.d.split('-'); return a[2] + '/' + a[1]; }) + '<div class="ds-lg"><span><i style="background:#ff7a00"></i>Páginas vistas</span><span><i style="background:#c9cbd1"></i>Visitantes</span></div></div>' +
+      '<div class="ds-c"><h3>De onde vêm os leitores <small>· 30 dias</small></h3>' + dsDonut(Object.keys(d.ref || {}).sort(function (a, b) { return d.ref[b] - d.ref[a]; }).map(function (k) { return [REF_N[k] || k, d.ref[k]]; })) + '</div></div>' +
+      '<div class="ds-g eq" style="margin-top:12px"><div class="ds-c"><h3>Acessos por mês <small>· páginas vistas</small></h3>' + (Object.keys(d.meses || {}).length ? dsBars(Object.keys(d.meses).slice(-12).map(function (k) { return MES_N[+k.slice(5) - 1] + '/' + k.slice(2, 4); }), Object.keys(d.meses).slice(-12).map(function (k) { return d.meses[k].pv; }), '#ff7a00', Object.keys(d.meses).slice(-12).length - 1) : '<div class="ds-empty">Ainda sem dados</div>') + '</div>' +
+      '<div class="ds-c"><h3>Horários de pico <small>· 30 dias · pico às ' + S.pico + 'h</small></h3>' + dsBars(d.horas30.map(function (_, i) { return i + 'h'; }), d.horas30, '#7c5cff', S.pico) + '</div></div>' +
+      '<div class="ds-g eq" style="margin-top:12px"><div class="ds-c"><h3>Matérias mais lidas <small>· 30 dias</small></h3>' + (d.top.length ? '<div class="ds-top">' + d.top.slice(0, 10).map(function (t, i) { return '<button type="button" data-ds-news="' + esc(t.id) + '"><b>' + (i + 1) + '</b><span>' + esc(t.title) + '</span><em>' + dsNf(t.v) + '</em></button>'; }).join('') + '</div>' : '<div class="ds-empty">As leituras começam a aparecer conforme o público chega.</div>') + '</div>' +
+      '<div class="ds-c"><h3>Editorias mais lidas <small>· 30 dias</small></h3>' + dsHBars(Object.keys(d.edv || {}).sort(function (a, b) { return d.edv[b] - d.edv[a]; }).map(function (k) { return [edLabel(k), d.edv[k]]; })) +
+        '<h3 style="margin-top:18px">Celular x computador</h3>' + dsDonut([['Celular', (d.dev || {}).m || 0, '#ff7a00'], ['Computador', (d.dev || {}).d || 0, '#c9cbd1']]) + '</div></div>' +
+      '<div class="ds-k" style="margin-top:12px">' + Object.keys(d.anos || {}).map(function (y) { return kp('Ano ' + y, dsNf(d.anos[y].pv), dsNf(d.anos[y].uv) + ' visitas únicas por dia, somadas'); }).join('') + kp('Este mês', dsNf(S.mes.pv), dsNf(S.mes.uv) + ' visitas únicas por dia, somadas') + '</div>' +
+      '<p class="ds-note">Contagem real e anônima, sem cookie, desde ' + esc(since || 'hoje') + '. Robôs e a equipe logada no painel não entram na conta. Visitante = aparelho diferente no dia.</p>';
+    var cont = '<div class="ds-k">' + kp('Matérias publicadas', dsNf(C.total), 'no total', '', 1) + kp('Hoje', dsNf(C.hoje), 'matérias') + kp('Últimos 7 dias', dsNf(C.d7), dsAvg(C.d7 / 7) + ' por dia') + kp('Últimos 30 dias', dsNf(C.d30), dsAvg(C.d30 / 30) + ' por dia') + kp('Stories no ar', dsNf(C.stories), '') + kp('Programas e vídeos', dsNf(C.programs + C.videos), '') + '</div>' +
+      '<div class="ds-g two" style="margin-top:12px"><div class="ds-c"><h3>Matérias publicadas por dia <small>· 30 dias</small></h3>' + dsBars(C.days, C.dv, '#ff7a00', C.dv.length - 1) + '</div>' +
+      '<div class="ds-c"><h3>Por equipe</h3>' + dsDonut(Object.keys(C.byDep).sort(function (a, b) { return C.byDep[b] - C.byDep[a]; }).map(function (k) { return [k, C.byDep[k]]; })) + '</div></div>' +
+      '<div class="ds-g eq" style="margin-top:12px"><div class="ds-c"><h3>Por editoria</h3>' + dsHBars(Object.keys(C.byEd).sort(function (a, b) { return C.byEd[b] - C.byEd[a]; }).map(function (k) { return [k, C.byEd[k]]; })) + '</div>' +
+      '<div class="ds-c"><h3>Matérias por mês <small>· 12 meses</small></h3>' + dsBars(C.months, C.mv, '#ffb300', C.mv.length - 1) + '</div></div>';
+    var next = '<div class="ds-k">' + kp('Rascunhos na Redação', dsNf(C.drafts), 'esperando aprovação', '', C.drafts > 0) + kp('Dr. Paulo Reis hoje', pr ? (pr.hoje || 0) + '/' + ((pr.cfg || {}).perDay || 3) : '—', prFila + ' pauta(s) na fila') + kp('Sertanejo & Rodeio hoje', sj ? (sj.hoje || 0) + '/' + ((sj.cfg || {}).perDay || 4) : '—', 'matérias do dia') + kp('Eventos na Agenda Sertaneja', sj ? dsNf((sj.agenda || []).length) : '—', 'shows, rodeios e festas') + kp('Anunciantes', dsNf(C.anunciantes), dsNf(C.comerciais) + ' comercial(is)') + '</div>' +
+      (sj && (sj.agenda || []).length ? '<div class="ds-c" style="margin-top:12px"><h3>Próximos eventos da Agenda Sertaneja</h3><div class="ds-top">' + sj.agenda.slice(0, 6).map(function (e) { return '<button type="button" data-tab-go="sertanejo"><b>' + esc(e.data.slice(8, 10) + '/' + e.data.slice(5, 7)) + '</b><span>' + esc(e.titulo) + ' · ' + esc(e.cidade) + '/' + esc(e.uf) + '</span><em>' + esc(e.status || '') + '</em></button>'; }).join('') + '</div></div>' : '');
+    return DS_CSS + '<div class="ds">' +
+      '<section class="ds-hero"><span class="kicker">Painel de resultados</span><h1>Dashboard</h1><p>Tudo o que o portal publicou e vai publicar, a audiência real por dia, mês e ano, e os números para apresentar a anunciantes e patrocinadores.</p>' +
+        '<div class="ds-acts"><button class="btn btn-primary" type="button" data-ds-kit' + (d ? '' : ' disabled') + '>Gerar mídia kit (PDF)</button><button class="btn btn-ghost" type="button" data-ds-reload>Atualizar números</button></div></section>' +
+      (srv ? '<div class="ds-live"><span class="ds-dot"></span><div><b id="ds-live-n">' + (DSH.live == null ? '…' : DSH.live) + '</b><span>pessoas no site agora</span></div><span class="ds-live-n" style="margin-left:auto;text-align:right;font-size:12px">atualiza a cada 15 segundos<br>ativos nos últimos 5 minutos</span></div>' : '') +
+      sec('Audiência', 'números reais') + aud +
+      sec('Conteúdo publicado', 'tudo o que já está no ar') + cont +
+      sec('O que vem por aí', 'fila e agenda') + next +
+      sec('Comercial', 'anúncios e patrocínios') + adReport(dsNf) +
+      '</div>';
+  }
+  function dsKit() {
+    var d = DSH.d; if (!d) return; var S = dsSum(d), C = dsContent(), sj = DSH.sj;
+    var refs = Object.keys(d.ref || {}).sort(function (a, b) { return d.ref[b] - d.ref[a]; }), rt = refs.reduce(function (a, k) { return a + d.ref[k]; }, 0);
+    var eds = Object.keys(d.edv || {}).sort(function (a, b) { return d.edv[b] - d.edv[a]; }).slice(0, 5);
+    var site = (ST.content.settings || {}).siteName || 'Televisão Studio', logo = (window.TVS_IMG && window.TVS_IMG.symbol) || '';
+    var k = function (n, v, e) { return '<div class="k"><b>' + v + '</b><span>' + n + '</span>' + (e ? '<em>' + e + '</em>' : '') + '</div>'; };
+    var html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Mídia kit · ' + esc(site) + '</title><style>' +
+      '@page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:0;font-family:Manrope,Arial,sans-serif;color:#141414;background:#fff}.top{display:flex;align-items:center;gap:16px;padding:22px 26px;border-radius:18px;background:linear-gradient(135deg,#0b0b0c,#2a1606);color:#fff}' +
+      '.top img{width:64px;height:64px}.top h1{margin:0;font-size:28px}.top p{margin:4px 0 0;color:#ffb300;font-weight:700}h2{font-size:17px;margin:26px 0 10px;border-bottom:3px solid #ff7a00;padding-bottom:6px}' +
+      '.g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.k{border:1px solid #eee;border-radius:14px;padding:14px}.k b{display:block;font-size:26px;color:#ff5a00}.k span{display:block;font-weight:700;font-size:13px}.k em{display:block;font-style:normal;color:#777;font-size:12px}' +
+      'table{width:100%;border-collapse:collapse;font-size:13px}td{padding:7px 4px;border-bottom:1px solid #eee}td.r{text-align:right;font-weight:700}.f{margin-top:26px;font-size:11px;color:#777}.no{margin:18px 0;text-align:center}@media print{.no{display:none}}' +
+      '</style></head><body><div class="no"><button onclick="print()" style="padding:12px 22px;border-radius:999px;border:0;background:#ff7a00;color:#160700;font-weight:800;font-size:15px">Salvar em PDF / imprimir</button></div>' +
+      '<div class="top">' + (logo ? '<img src="' + logo + '" alt="">' : '') + '<div><h1>' + esc(site) + '</h1><p>Mídia kit · ' + new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) + '</p><div style="font-size:13px;opacity:.85;margin-top:6px">Canal de TV digital, portal de notícias de Goiânia, Goiás e Brasil e estúdio de gravação</div></div></div>' +
+      '<h2>Audiência · últimos 30 dias</h2><div class="g">' + k('Visitantes', dsNf(S.uv30), dsAvg(S.uv30 / 30) + ' por dia') + k('Páginas vistas', dsNf(S.pv30), dsAvg(S.pv30 / 30) + ' por dia') + k('Leitores no celular', S.mob + '%') + k('Horário de pico', S.pico + 'h', 'maior audiência do dia') + k('Páginas por visitante', S.uv30 ? (S.pv30 / S.uv30).toFixed(1).replace('.', ',') : '0') + k('Dias com audiência', S.ativos + ' de 30') + '</div>' +
+      '<h2>Conteúdo</h2><div class="g">' + k('Matérias publicadas', dsNf(C.total), 'no total') + k('Matérias · 30 dias', dsNf(C.d30), dsAvg(C.d30 / 30) + ' por dia') + k('Editorias', '10', 'Cidade, Política, Saúde, Sertanejo e mais') + k('Agenda Sertaneja', sj ? dsNf((sj.agenda || []).length) : '—', 'eventos em Goiás e no Brasil') + k('Departamentos', '4', 'Redação, Brasília e Mundo, Saúde, Sertanejo') + k('TV ao vivo', '24h', 'grade de programação') + '</div>' +
+      (refs.length ? '<h2>De onde vêm os leitores</h2><table>' + refs.map(function (r) { return '<tr><td>' + esc(REF_N[r] || r) + '</td><td class="r">' + Math.round(d.ref[r] / rt * 100) + '%</td></tr>'; }).join('') + '</table>' : '') +
+      (eds.length ? '<h2>Editorias mais lidas</h2><table>' + eds.map(function (e) { return '<tr><td>' + esc(edLabel(e)) + '</td><td class="r">' + dsNf(d.edv[e]) + ' leituras</td></tr>'; }).join('') + '</table>' : '') +
+      '<h2>Formatos para anunciantes</h2><table><tr><td>Comercial em todos os espaços do portal</td><td class="r">banner</td></tr><tr><td>Matéria publicitária (marcada como Publicidade)</td><td class="r">conteúdo</td></tr><tr><td>Patrocínio de editoria ou da Agenda Sertaneja</td><td class="r">marca</td></tr><tr><td>Comercial na TV ao vivo e menções em programas</td><td class="r">vídeo</td></tr></table>' +
+      '<p class="f">Números reais medidos pelo próprio portal, de forma anônima e sem cookie, desde ' + esc(d.desde ? d.desde.split('-').reverse().join('/') : 'o início da medição') + '. Robôs e a equipe interna não entram na conta. ' + esc(location.hostname) + '</p></body></html>';
+    var w = window.open('', '_blank'); if (!w) { toast('Permita a abertura de nova janela para gerar o mídia kit.', true); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    if (e.target.closest('[data-ds-kit]')) { dsKit(); return; }
+    if (e.target.closest('[data-ds-reload]')) { DSH.d = null; dsLoad(true); render(); return; }
+    var dn = e.target.closest('[data-ds-news]'); if (dn) { var n = (ST.content.news || []).filter(function (x) { return x.id === dn.getAttribute('data-ds-news'); })[0]; if (n) window.open('noticia.php?n=' + encodeURIComponent((n.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') + '-' + n.id), '_blank'); }
+  });
+
   /* ---------- Departamento Sertanejo & Rodeio ---------- */
   var SJD = { d: null, busy: false, err: '' };
   function sjLoad(force) {
@@ -6409,7 +6598,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Métricas', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['shorts', 'Programas (Shorts)', 'tv'], ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -6574,7 +6763,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       tile('aovivo', (c.programs || []).length + ' vídeos', 'TV ao vivo', 'No ar agora, programação e os seus vídeos.') + tile('publico', pendCount() + ' coment. pendentes', 'Público', 'Enquete e comentários do Ao vivo.') +
       tile('plantao', (c.news || []).filter(function (n) { return n.plantao; }).length + ' no ar', 'Plantão', 'Notícias urgentes e vídeos do plantão.') +
       tile('news', (c.news || []).length, 'Publicar notícia', 'Matéria com foto, vídeo e plantão.') +
-      tile('metrics', '30 dias', 'Métricas', 'Audiência para vender anúncios.') +
+      tile('metrics', 'ao vivo', 'Dashboard', 'Audiência real, conteúdo e mídia kit.') +
       tile('stories', live + ' no ar', 'Postar story', 'Foto ou vídeo que some sozinho.') +
       tile('videos', c.videos.length, 'Adicionar vídeo', 'Envie, grave na hora ou cole um link.') +
       tile('anunciantes', (c.advertisers || []).length, 'Anunciantes', 'Comerciais e matérias publicitárias.') +
@@ -6765,7 +6954,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderMetrics() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }
