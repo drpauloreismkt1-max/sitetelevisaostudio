@@ -9,6 +9,8 @@ echo '<?xml version="1.0" encoding="UTF-8"?>', "\n", '<urlset xmlns="http://www.
 $last = $news ? tvs_iso((int)$news[0]['created']) : tvs_iso(time());
 echo '<url><loc>', h($s . '/'), '</loc><lastmod>', $last, '</lastmod><changefreq>hourly</changefreq><priority>1.0</priority></url>', "\n";
 echo '<url><loc>', h($s . '/studio/'), '</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>', "\n";
+echo '<url><loc>', h($s . '/quem-somos.php'), '</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>', "\n";
+echo '<url><loc>', h($s . '/politica-editorial.php'), '</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>', "\n";
 if ($news) echo '<url><loc>', h($s . '/noticias.php'), '</loc><lastmod>', $last, '</lastmod><changefreq>hourly</changefreq><priority>0.9</priority></url>', "\n";
 foreach ($news as $n) {
   $img = tvs_news_img($n);

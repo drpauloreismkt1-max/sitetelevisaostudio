@@ -1705,7 +1705,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   /* ---------- Servidor (api.php): quando o portal está hospedado com o servidor ---------- */
   var SRV = { can: /^https?:$/.test(location.protocol) && !/claude/i.test(location.hostname), on: false, admin: false, local: false, tok: '', rev: 0, account: null, uploadMax: 0, timer: 0, busy: false, again: false, ready: null };
   try { SRV.tok = localStorage.getItem('tvs_tok') || ''; } catch (e) {}
-  var PUBK = ['settings', 'stories', 'commercials', 'programs', 'studioplus', 'videos', 'studios', 'news', 'socials', 'grade', 'gradeWeek', 'highlights', 'poll', 'pollVotes', 'comments', 'expediente', 'live', 'tv'];
+  var PUBK = ['settings', 'institucional', 'stories', 'commercials', 'programs', 'studioplus', 'videos', 'studios', 'news', 'socials', 'grade', 'gradeWeek', 'highlights', 'poll', 'pollVotes', 'comments', 'expediente', 'live', 'tv'];
   function ser(o) {
     return JSON.stringify(o, function (k, v) {
       if (typeof v !== 'string') return v;
@@ -2235,6 +2235,14 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         return out({ msg: 'Renovado! “' + (sx.nome || 'Entrevista') + '” fica na grade até ' + nf[2] + '/' + nf[1] + '/' + nf[0] + '.' });
       }
       if (a === 'portal_toggle') { c.settings.portalOn = get('on') === '1'; save(); refresh(); return out({ msg: 'ok' }); }
+      if (a === 'inst_save') {
+        var idat = {}; try { idat = JSON.parse(get('data') || '{}'); } catch (er) { fail('Dados inválidos.'); }
+        var q = idat.quem || {}, po = idat.politica || {};
+        if (!text(q.texto || '', 12000).trim()) fail('O texto de Quem somos não pode ficar vazio.');
+        if (!text(po.texto || '', 12000).trim()) fail('O texto da Política editorial não pode ficar vazio.');
+        c.institucional = { quem: { titulo: text(q.titulo || 'Quem somos', 80) || 'Quem somos', sub: text(q.sub || '', 200), texto: text(q.texto, 12000) }, politica: { texto: text(po.texto, 12000), correcoes: text(po.correcoes || '', 4000) } };
+        save(); refresh(); return out({ msg: 'Textos salvos e publicados no site.' });
+      }
       if (a === 'exp_save') { var ed = {}; try { ed = JSON.parse(get('data') || '{}'); } catch (er) { fail('Dados inválidos.'); } var ex = {}; ['diretor', 'cargoDir', 'editorChefe', 'empresa', 'cnpj', 'cidade', 'email', 'whatsapp'].forEach(function (k) { ex[k] = text(ed[k] || '', 120); }); ['equipe', 'politica', 'ia', 'correcoes'].forEach(function (k) { ex[k] = text(ed[k] || '', 3000); }); ex.on = !!ed.on; c.expediente = ex; save(); refresh(); return out({ msg: 'ok' }); }
       if (a === 'bm_seed') { c.drafts = c.drafts || []; if (!c.bmSeed) { c.bmSeed = 1; JSON.parse(get('list') || '[]').forEach(function (d) { d.created = now() - (d.ago || 0); delete d.ago; d.id = id(); c.drafts.push(d); }); save(); } return out({ msg: 'ok' }); }
       if (a === 'draft_approve' || a === 'draft_reject' || a === 'draft_done' || a === 'draft_add' || a === 'draft_rescue' || a === 'arte_ok' || a === 'arte_redo' || a === 'arte_done' || a === 'img_pick' || a === 'texto_ok' || a === 'draft_update' || a === 'draft_video') {
@@ -3186,12 +3194,12 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       sec('Equipe', eq.length ? '<ul>' + eq.map(function (l) { var k = l.split(/\s+[—–-]\s+/); return '<li><b>' + esc(k[0]) + '</b>' + (k[1] ? '<span>' + esc(k.slice(1).join(' — ')) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
       sec('Empresa', (E.empresa ? '<p><b>' + esc(E.empresa) + '</b></p>' : '') + (E.cnpj ? '<p>CNPJ ' + esc(E.cnpj) + '</p>' : '') + (E.cidade ? '<p>' + esc(E.cidade) + '</p>' : '')) +
       sec('Fale com a redação', (E.email ? '<p>E-mail: ' + esc(E.email) + '</p>' : '') + (E.whatsapp ? '<p>WhatsApp: ' + esc(E.whatsapp) + '</p>' : '')) +
-      sec('Política editorial', p(E.politica)) + sec('Uso de inteligência artificial', p(E.ia)) + sec('Correções', p(E.correcoes)) + '</div>';
+      sec('Política editorial', '<p>Leia a <a href="/politica-editorial.php">Política editorial completa</a>, com a nossa política de correções. Conheça também <a href="/quem-somos.php">quem somos</a>.</p>') + sec('Uso de inteligência artificial', p(E.ia)) + '</div>';
   }
   function footer() {
     var soc = C.socials.map(function (s) { return '<a data-net="' + esc(s.network) + '" href="' + esc(safeUrl(s.url)) + '" target="_blank" rel="noopener" aria-label="' + esc(s.label || (SOC[s.network] || SOC.outro)[0]) + '">' + socIcon(s.network) + '</a>'; }).join('');
     return '<footer class="footer"><img src="' + IMG.wordmark + '" alt="Televisão Studio"><div>' +
-      (S.address ? '<p>' + esc(S.address) + '</p>' : '') + '<p>© ' + new Date().getFullYear() + ' ' + esc(S.brand || 'TELEVISÃO TV') + '. Todos os direitos reservados.</p>' + (portalOn() && C.expediente && C.expediente.on ? '<p><a class="ft-link" href="#expediente">Expediente</a></p>' : '') + (portalOn() && (C.news || []).length ? '<p><a class="ft-link" href="/noticias.php">Arquivo de notícias</a></p>' : '') + '</div>' +
+      (S.address ? '<p>' + esc(S.address) + '</p>' : '') + '<p>© ' + new Date().getFullYear() + ' ' + esc(/^TELEVIS[ÃA]O TV$/i.test(S.brand || '') || !S.brand ? 'Televisão Studio' : S.brand) + '. Todos os direitos reservados.</p><p><a class="ft-link" href="/quem-somos.php">Quem somos</a> · <a class="ft-link" href="/politica-editorial.php">Política editorial</a></p>' + (portalOn() && C.expediente && C.expediente.on ? '<p><a class="ft-link" href="#expediente">Expediente</a></p>' : '') + (portalOn() && (C.news || []).length ? '<p><a class="ft-link" href="/noticias.php">Arquivo de notícias</a></p>' : '') + '</div>' +
       (soc ? '<div class="social-icons">' + soc + '</div>' : '') + '</footer>';
   }
 
@@ -4898,6 +4906,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   }
   function tabAllowed(t) {
     if (t[0] === 'shorts') return tabAllowed(['programs']);
+    if (t[0] === 'institucional') return tabAllowed(['settings']);
     if (t[0] === 'publico') return tabAllowed(['aovivo']);
     if (t[0] === 'sep') return !ST.viewAs;
     if (t[0] === 'inicio' || t[0] === 'security') return true;
@@ -7006,7 +7015,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   var TABS = [
     ['inicio', 'Visão geral', 'home'], ['administracao', 'Administração', 'shield'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
-    ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
+    ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['institucional', 'Quem somos e Política', 'news'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
 
   /* ---------- Navegação ---------- */
@@ -7129,7 +7138,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       sec('Equipe', eq.length ? '<ul>' + eq.map(function (l) { var k = l.split(/\s+[—–-]\s+/); return '<li><b>' + esc(k[0]) + '</b>' + (k[1] ? '<span>' + esc(k.slice(1).join(' — ')) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
       sec('Empresa', (E.empresa ? '<p><b>' + esc(E.empresa) + '</b></p>' : '') + (E.cnpj ? '<p>CNPJ ' + esc(E.cnpj) + '</p>' : '') + (E.cidade ? '<p>' + esc(E.cidade) + '</p>' : '')) +
       sec('Fale com a redação', (E.email ? '<p>E-mail: ' + esc(E.email) + '</p>' : '') + (E.whatsapp ? '<p>WhatsApp: ' + esc(E.whatsapp) + '</p>' : '')) +
-      sec('Política editorial', p(E.politica)) + sec('Uso de inteligência artificial', p(E.ia)) + sec('Correções', p(E.correcoes)) + '</div>';
+      sec('Política editorial', '<p>Leia a <a href="/politica-editorial.php">Política editorial completa</a>, com a nossa política de correções. Conheça também <a href="/quem-somos.php">quem somos</a>.</p>') + sec('Uso de inteligência artificial', p(E.ia)) + '</div>';
   }
   function renderExpediente() {
     var E = ST.expD || (ST.expD = expData());
@@ -7141,7 +7150,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       '<div class="pk-box"><h3>Responsáveis</h3><div class="pk-row">' + inp('diretor', 'Diretor ou responsável', { ph: 'Nome completo' }) + inp('cargoDir', 'Cargo') + '</div>' + inp('editorChefe', 'Editor-chefe (opcional)', { ph: 'Nome completo' }) + '</div>' +
       '<div class="pk-box"><h3>Equipe</h3>' + inp('equipe', 'Uma pessoa por linha, no formato: Nome — Função', { ta: 1, rows: 5, hint: 'Exemplo: Maria Silva — Editora de Política' }) + '</div>' +
       '<div class="pk-box"><h3>Empresa e contato</h3><div class="pk-row">' + inp('empresa', 'Nome da empresa') + inp('cnpj', 'CNPJ (opcional)') + '</div><div class="pk-row">' + inp('cidade', 'Cidade') + inp('email', 'E-mail da redação') + inp('whatsapp', 'WhatsApp da redação') + '</div></div>' +
-      '<div class="pk-box"><h3>Textos da página</h3>' + inp('politica', 'Política editorial', { ta: 1 }) + inp('ia', 'Uso de inteligência artificial', { ta: 1 }) + inp('correcoes', 'Correções', { ta: 1, rows: 3 }) + '</div>' +
+      '<div class="pk-box"><h3>Textos da página</h3>' + inp('ia', 'Uso de inteligência artificial', { ta: 1 }) + '<p class="pk-sub">A Política editorial e as Correções agora ficam na aba <b>Quem somos e Política</b>, com página própria no site.</p></div>' +
       '<div class="pk-acts"><button class="btn btn-primary" data-exp-save>Salvar</button><button class="btn btn-ghost" data-exp-prev>Ver prévia da página</button></div>';
   }
   work.addEventListener('input', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-exp-k'); if (k && ST.expD) ST.expD[k] = e.target.value; });
@@ -7365,7 +7374,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }
@@ -7474,6 +7483,27 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   }
   function shChansAdm() { return window.TVS_SH.list((ST.content && ST.content.settings) || {}).map(function (x) { return Object.assign({}, x); }); }
   function shSaveChans(list, msg) { return api({ action: 'shorts_channels', list: JSON.stringify(list), msg: msg }).then(function (j) { toast(j.msg); ST.shorts = null; render(); setTimeout(function () { loadShortsPanel(true); }, 900); }).catch(function (er) { toast(er.message, true); }); }
+  var INST_DEF = {"quem": {"titulo": "Quem somos", "sub": "TV digital, portal de notícias e produtora de conteúdo em Goiânia.", "texto": "A Televisão Studio é uma empresa de comunicação de Goiânia (GO) que reúne, em um só lugar, uma TV digital, um portal de notícias e uma produtora de conteúdo com estúdio próprio de gravação. Nosso trabalho é informar o público com responsabilidade e ajudar empresas, profissionais e instituições a se comunicarem com qualidade de televisão.\n\n## Nossa missão\nLevar informação confiável ao público de Goiás e do Brasil e transformar ideias, marcas e conhecimento em conteúdo em vídeo de alto padrão.\n\n## O que fazemos\n- TV digital: programação no ar no portal, com o programa STUDIO +, de entrevistas com profissionais de diversas áreas.\n- Portal de notícias: cobertura de Goiânia, de Goiás, de Brasília e do mundo, com fontes verificáveis e crédito em todas as matérias.\n- Produtora e estúdio: gravação de programas, podcasts, entrevistas e comerciais, com cenário, iluminação, câmeras e edição profissionais.\n- Publicidade: espaços para marcas no portal e na TV, com propostas sob medida para cada anunciante.\n\n## Nossos valores\n- Credibilidade: publicamos apenas o que pode ser verificado e sempre informamos a fonte.\n- Responsabilidade: tratamos cada pessoa e cada tema com respeito e cuidado.\n- Qualidade: do roteiro à edição, cada conteúdo é produzido com padrão de televisão.\n- Transparência: separamos com clareza o que é jornalismo do que é publicidade.\n\n## Fale com a gente\nQuer anunciar, gravar seu programa ou sugerir uma pauta? Nossa equipe está pronta para atender você pelos canais de contato do portal."}, "politica": {"texto": "Esta política reúne os princípios que orientam o trabalho jornalístico do portal da Televisão Studio. Ela vale para todo o conteúdo publicado no portal, na TV e nas redes sociais da empresa.\n\n## Compromisso com a verdade\nPublicamos informações apuradas e verificáveis. Fatos, números, nomes, cargos, datas e citações são conferidos antes da publicação. Quando uma informação ainda não está confirmada, isso é dito de forma clara ao leitor.\n\n## Fontes e créditos\nToda matéria informa de onde veio a informação, com o nome e, sempre que possível, o link da fonte original. Damos preferência a fontes oficiais, documentos públicos, especialistas identificados e veículos de reconhecida credibilidade.\n\n## Originalidade\nNão copiamos textos de outros veículos, jornalistas ou autores. Nossas matérias são escritas com palavras próprias, e trechos de terceiros, quando usados, aparecem entre aspas e com crédito.\n\n## Equilíbrio e imparcialidade\nTratamos temas políticos e polêmicos com equilíbrio, ouvindo os diferentes lados envolvidos sempre que possível. O noticiário do portal não toma partido nem expressa opinião sobre candidatos, partidos ou causas.\n\n## Respeito às pessoas\nPreservamos a imagem e a identidade de vítimas, de crianças e de adolescentes, conforme o Estatuto da Criança e do Adolescente. Não exploramos tragédias de forma sensacionalista e respeitamos a presunção de inocência de pessoas investigadas ou acusadas.\n\n## Saúde\nConteúdos sobre saúde têm caráter informativo e são produzidos com base em fontes científicas e profissionais habilitados. Eles não substituem a consulta com médicos ou outros profissionais de saúde.\n\n## Jornalismo e publicidade\nConteúdo pago é sempre identificado como publicidade ou matéria publicitária. Anunciantes não interferem no noticiário, e a decisão sobre o que é notícia pertence exclusivamente à redação.\n\n## Uso de inteligência artificial\nParte do trabalho de pesquisa e redação conta com o apoio de ferramentas de inteligência artificial. Todo conteúdo é conferido e aprovado por pessoas da nossa equipe antes de ser publicado, e segue as mesmas regras desta política.\n\n## Direito de resposta\nPessoas e instituições citadas em nossas matérias podem pedir espaço para apresentar sua versão dos fatos pelos canais de contato do portal. Cada pedido é analisado pela redação com atenção e no menor tempo possível.", "correcoes": "Erros acontecem, e assumir cada um deles faz parte do nosso compromisso com o leitor. Se você encontrou uma informação errada em alguma matéria, avise a redação pelos canais de contato do portal, informando o link da matéria e o que precisa ser corrigido.\n\nCada aviso é verificado pela equipe. Quando o erro é confirmado, a matéria é corrigida o mais rápido possível e recebe, no final do texto, uma nota informando o que foi alterado e a data da correção. Não apagamos matérias para esconder erros."}};
+  function instData() { var c = ST.content.institucional || {}; return { quem: Object.assign({}, INST_DEF.quem, c.quem || {}), politica: Object.assign({}, INST_DEF.politica, c.politica || {}) }; }
+  function renderInst() {
+    var D = ST.instD || (ST.instD = instData());
+    var ta = function (g, k, l, rows, hint) { return '<label class="pk-f"><span>' + l + '</span><textarea data-inst="' + g + '.' + k + '" rows="' + rows + '">' + esc(D[g][k] || '') + '</textarea>' + (hint ? '<small>' + hint + '</small>' : '') + '</label>'; };
+    var inp = function (g, k, l) { return '<label class="pk-f"><span>' + l + '</span><input data-inst="' + g + '.' + k + '" value="' + esc(D[g][k] || '') + '"></label>'; };
+    var dica = 'Dica: comece uma linha com <b>##</b> para criar um subtítulo e com <b>-</b> para um item de lista. Deixe uma linha em branco entre os parágrafos.';
+    return '<div class="work-head"><h1>Quem somos e Política</h1></div><p class="work-lead">As páginas institucionais do portal. Elas aparecem no rodapé de todo o site e ajudam o leitor e o Google a confiar no portal. Edite e toque em “Salvar e publicar”.</p>' +
+      '<div class="pk-box"><h3>Página Quem somos</h3>' + inp('quem', 'titulo', 'Título') + inp('quem', 'sub', 'Frase de abertura') + ta('quem', 'texto', 'Texto', 18, dica + ' O endereço e as redes sociais entram sozinhos no fim da página.') +
+      '<p><a class="btn btn-ghost" href="/quem-somos.php" target="_blank" rel="noopener">Ver página publicada</a></p></div>' +
+      '<div class="pk-box"><h3>Página Política editorial</h3>' + ta('politica', 'texto', 'Texto da política', 22, dica) + ta('politica', 'correcoes', 'Correções (aparece no fim da página)', 6, 'Explica ao leitor como avisar um erro e como o portal corrige as matérias.') +
+      '<p><a class="btn btn-ghost" href="/politica-editorial.php" target="_blank" rel="noopener">Ver página publicada</a></p></div>' +
+      '<div class="pk-acts"><button class="btn btn-primary" data-inst-save>Salvar e publicar</button><button class="btn btn-ghost" data-inst-reset>Voltar ao texto original</button></div>';
+  }
+  work.addEventListener('input', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-inst'); if (!k || !ST.instD) return; var pk = k.split('.'); ST.instD[pk[0]][pk[1]] = e.target.value; });
+  work.addEventListener('click', function (e) {
+    if (ST.tab !== 'institucional') return;
+    if (e.target.closest('[data-inst-reset]')) { if (!twoTap(e.target.closest('[data-inst-reset]'), 'Toque de novo: volta ao texto original (sem salvar)')) return; ST.instD = JSON.parse(JSON.stringify(INST_DEF)); render(); toast('Texto original carregado. Toque em “Salvar e publicar” para confirmar.'); return; }
+    if (!e.target.closest('[data-inst-save]')) return;
+    api({ action: 'inst_save', data: JSON.stringify(ST.instD || instData()) }).then(function (j) { toast(j.msg); ST.instD = null; render(); }).catch(function (er) { toast(er.message, true); });
+  });
   function renderShorts() {
     var S0 = (ST.content && ST.content.settings) || {}, hid = S0.shortsHidden || [], on = S0.shortsOn !== false, chs = shChansAdm();
     if (ST.shorts === null) loadShortsPanel(false);

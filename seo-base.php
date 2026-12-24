@@ -197,13 +197,30 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:14px 0 10px;letter-spac
 .list a{display:block;padding:14px 0;color:#fff;text-decoration:none;font-weight:650}.list a span{display:block;color:var(--mu);font-size:13px;font-weight:500}.list a:hover{color:var(--o1)}
 .pg{display:flex;gap:10px;margin:22px 0}
 footer{border-top:1px solid var(--line);color:var(--mu);font-size:13px;text-align:center;padding:24px 18px 40px}
+.inst h2{font-size:22px;margin:30px 0 10px}.inst p{margin:0 0 14px}.il{margin:0 0 16px;padding-left:20px}.il li{margin:0 0 10px}.ct{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:26px 0}.ct p{margin:4px 0}
 </style></head><body>',
     '<header class="top"><div class="in"><a class="brand" href="/"><img src="/logo.png" alt="" width="40" height="40"><span><small>Televisão</small>Studio</span></a>',
     '<nav class="nav" aria-label="Principal"><a href="/">Início</a><a href="/noticias.php">Notícias</a><a href="/#aovivo">Ao vivo</a></nav></div></header>';
 }
+/* textos institucionais (Quem somos, Política editorial), editáveis no painel */
+function tvs_inst(): array { $p = tvs_pub(); return is_array($p['institucional'] ?? null) ? $p['institucional'] : []; }
+function tvs_texto(string $t): string {
+  $o = ''; $ul = false;
+  foreach (preg_split('/\R/', trim($t)) as $l) {
+    $l = trim($l);
+    if (str_starts_with($l, '- ')) { if (!$ul) { $o .= '<ul class="il">'; $ul = true; } $it = substr($l, 2); $pp = explode(': ', $it, 2);
+      $o .= '<li>' . (count($pp) === 2 && mb_strlen($pp[0]) < 40 ? '<b>' . h($pp[0]) . ':</b> ' . h($pp[1]) : h($it)) . '</li>'; continue; }
+    if ($ul) { $o .= '</ul>'; $ul = false; }
+    if ($l === '') continue;
+    if (str_starts_with($l, '## ')) { $o .= '<h2>' . h(substr($l, 3)) . '</h2>'; continue; }
+    $o .= '<p>' . h($l) . '</p>';
+  }
+  return $o . ($ul ? '</ul>' : '');
+}
 function tvs_foot(): void {
   $s = tvs_settings();
   echo '<footer><p>', h(tvs_name()), (trim((string)($s['address'] ?? '')) ? ' · ' . h($s['address']) : ''), '</p>',
+    '<p><a href="/quem-somos.php">Quem somos</a> · <a href="/politica-editorial.php">Política editorial</a> · <a href="/noticias.php">Notícias</a></p>',
     '<p>Conteúdo produzido com apoio de inteligência artificial e revisado pela redação. Sempre com crédito às fontes.</p></footer>',
     // audiência anônima (sem cookie); quem está logado no painel não conta
     '<script>(function(){try{if(localStorage.getItem("tvs_tok"))return;}catch(e){}var r=document.referrer,h="";try{h=r?new URL(r).hostname.toLowerCase():"";}catch(e){}',
