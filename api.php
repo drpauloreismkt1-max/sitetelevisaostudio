@@ -138,6 +138,98 @@ function stRead(string $name): array {
 }
 function stLive(): int { $L = stRead('live'); $t = time() - 300; $n = 0; foreach ($L as $v) if ($v >= $t) $n++; return $n; }
 
+/* ---------- Publicação automática da Redação e do Brasília e Mundo ---------- */
+const AUTO_DEPS = ['rd' => 'Redação', 'bm' => 'Brasília e Mundo'];
+const AUTO_EDS = ['cidade' => 'Cidade', 'politica' => 'Política', 'economia' => 'Economia', 'esportes' => 'Esportes', 'entretenimento' => 'Entretenimento', 'saude' => 'Saúde', 'internacional' => 'Internacional', 'horoscopo' => 'Horóscopo', 'sertanejo' => 'Sertanejo'];
+function autoCfg(): array {
+  $A = rd('autopub') ?: [];
+  $A['cfg'] = ($A['cfg'] ?? []) + ['rd' => ['on' => true, 'perDay' => 20], 'bm' => ['on' => true, 'perDay' => 8]];
+  foreach (['pub', 'done', 'log'] as $k) $A[$k] = $A[$k] ?? [];
+  return $A;
+}
+function autoToday(array $A, string $dep): int {
+  $tz = new DateTimeZone('America/Sao_Paulo'); $d = (new DateTime('now', $tz))->format('Y-m-d'); $n = 0;
+  foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep && (new DateTime('@' . (int)$x['at']))->setTimezone($tz)->format('Y-m-d') === $d) $n++;
+  return $n;
+}
+/** assunto sensível (crime, acusação, investigação, Justiça): sempre vai para aprovação manual */
+function autoSens(array $d): bool {
+  $t = mb_strtolower(($d['title'] ?? '') . ' ' . ($d['description'] ?? '') . ' ' . ($d['body'] ?? ''));
+  return (bool)preg_match('/\b(crime|criminos|homic[ií]d|assassin|latroc[ií]n|feminic[ií]d|estupr|abuso sexual|tr[aá]fico|fac[cç][aã]o|pres[oa]s?\b|pris[aã]o|detid[oa]|flagrante|investiga|inqu[eé]rito|indiciad|den[uú]ncia|denunciad|acusad|acusa[cç]|r[eé]u\b|condenad|processad|processo (judicial|criminal)|a[cç][aã]o (civil|penal)|opera[cç][aã]o (policial|da pol[ií]cia)|pol[ií]cia (civil|federal|militar)|mandado|busca e apreens|corrup[cç]|propina|lavagem de dinheiro|fraude|golpe|furto|roubo|assalt|sequestr|tiroteio|baleado|esfaquead|agress|viol[eê]ncia|stf|stj|tribunal|juiz|ju[ií]za|julgament|liminar|minist[eé]rio p[uú]blico|mp-go|mpf|delegad|pf\b|cpi\b|improbidade|cassa[cç])/u', $t);
+}
+/** arte própria (sem foto): fundo da marca, editoria e título */
+function autoArte(string $title, string $tag, string $linha = '', string $pre = 'au'): string {
+  global $UP;
+  $e = fn($t) => htmlspecialchars($t, ENT_QUOTES | ENT_XML1, 'UTF-8');
+  $w = []; $l = '';
+  foreach (preg_split('/\s+/u', trim($title)) as $p) { if (mb_strlen($l . ' ' . $p) > 26 && $l !== '') { $w[] = $l; $l = $p; } else $l = trim($l . ' ' . $p); }
+  if ($l !== '') $w[] = $l; $w = array_slice($w, 0, 4);
+  $y = 330 - (count($w) - 1) * 34; $t = '';
+  foreach ($w as $i => $x) $t .= '<text x="70" y="' . ($y + $i * 70) . '" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="700" fill="#ffffff">' . $e($x) . '</text>';
+  $tw = max(220, 40 + mb_strlen($tag) * 17);
+  $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#221308"/><stop offset=".55" stop-color="#0d0b0a"/><stop offset="1" stop-color="#050505"/></linearGradient><radialGradient id="s" cx="1" cy="0" r="1"><stop offset="0" stop-color="#ff8a00" stop-opacity=".5"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></radialGradient></defs>' .
+    '<rect width="1200" height="675" fill="url(#g)"/><rect width="1200" height="675" fill="url(#s)"/><rect x="0" y="655" width="1200" height="20" fill="#ff7a00"/>' .
+    '<rect x="70" y="80" width="' . $tw . '" height="56" rx="28" fill="#ff7a00"/><text x="' . (70 + $tw / 2) . '" y="117" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" letter-spacing="2" fill="#160700">' . $e(mb_strtoupper($tag)) . '</text>' .
+    $t . ($linha !== '' ? '<text x="70" y="600" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#ffb300">' . $e(mb_substr($linha, 0, 60)) . '</text>' : '') .
+    '<text x="1130" y="625" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" letter-spacing="4" fill="#c9cbd1">TELEVISÃO STUDIO</text></svg>';
+  $sub = date('Y-m'); if (!is_dir("$UP/$sub")) { @mkdir("$UP/$sub", 0755, true); @file_put_contents("$UP/$sub/index.html", ''); }
+  $name = $pre . '-' . bin2hex(random_bytes(6)) . '.svg';
+  if (file_put_contents("$UP/$sub/$name", $svg) === false) return '';
+  @chmod("$UP/$sub/$name", 0644);
+  return "uploads/$sub/$name";
+}
+/** roda de tempos em tempos (puxado pelas visitas ao site): publica 1 rascunho por departamento quando chega a vez */
+function autoRun(): void {
+  global $D;
+  $f = "$D/autopub-ultimo.txt"; $last = (int)@file_get_contents($f);
+  if (time() - $last < 240) return;
+  @file_put_contents($f, (string)time());
+  $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G');
+  if ($h < 6 || $h >= 23) return;
+  locked(function () {
+    $A = autoCfg(); $did = false;
+    foreach (AUTO_DEPS as $dep => $depName) {
+      $cf = $A['cfg'][$dep]; if (empty($cf['on'])) continue;
+      $lim = max(1, (int)$cf['perDay']); if (autoToday($A, $dep) >= $lim) continue;
+      $lastAt = 0; foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep) { $lastAt = max($lastAt, (int)$x['at']); }
+      $gap = (int)floor(17 * 3600 / $lim); if (time() - $lastAt < $gap) continue;
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); if (!is_array($st) || !isset($st['content'])) return;
+      $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []];
+      $pool = [];
+      foreach (($cx['drafts'] ?? []) as $i => $d) $pool[] = ['w' => 'c', 'i' => $i, 'd' => $d];
+      foreach (($st['content']['drafts'] ?? []) as $i => $d) $pool[] = ['w' => 's', 'i' => $i, 'd' => $d];
+      $min = time() - 36 * 3600; $pick = null;
+      usort($pool, fn($a, $b) => ((int)($a['d']['created'] ?? 0)) <=> ((int)($b['d']['created'] ?? 0)));
+      foreach ($pool as $x) {
+        $d = $x['d']; $isBm = ($d['dep'] ?? '') === 'bm';
+        if (($dep === 'bm') !== $isBm) continue;
+        if (in_array($d['dep'] ?? '', ['pr', 'sj'], true)) continue;            // matérias dos outros departamentos em modo manual ficam para aprovação
+        if (!empty($d['plantao']) || ($d['created'] ?? 0) < $min) continue;     // plantão e texto velho: aprovação manual
+        if (!isset(AUTO_EDS[$d['ed'] ?? ''])) continue;
+        if (in_array($d['ext'] ?? $d['id'] ?? '', $A['done'], true)) continue;
+        if (autoSens($d)) continue;
+        $pick = $x; break;
+      }
+      if (!$pick) continue;
+      $d = $pick['d']; $nid = bin2hex(random_bytes(6)); $edN = AUTO_EDS[$d['ed']];
+      $file = autoArte((string)$d['title'], $edN);
+      $body = (string)$d['body'] . (!empty($d['sources']) ? "\nFontes: " . implode('; ', (array)$d['sources']) . '.' : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.";
+      $n = ['id' => $nid, 'created' => time(), 'ed' => $d['ed'], 'title' => $d['title'], 'description' => $d['description'] ?? '', 'body' => $body, 'plantao' => false, 'head' => false, 'author' => '', 'editor' => '', 'sponsored' => false,
+        'video' => $d['video'] ?? '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'auto' => $dep] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+      $pb = rd('publico') ?: [];
+      $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
+      if ($pick['w'] === 'c') { array_splice($cx['drafts'], $pick['i'], 1); wr('caixa', $cx); }
+      else array_splice($st['content']['drafts'], $pick['i'], 1);
+      $st['content']['draftsPublished'] = array_slice(array_merge([['title' => $d['title'], 'ed' => $d['ed'], 'dep' => $d['dep'] ?? '', 'at' => time(), 'plantao' => false, 'story' => false, 'auto' => true]], $st['content']['draftsPublished'] ?? []), 0, 30);
+      wr('estado', $st); wr('publico', $pb); bump();
+      $A['done'][] = (string)($d['ext'] ?? $d['id'] ?? ''); $A['done'] = array_slice($A['done'], -2000);
+      array_unshift($A['pub'], ['id' => $nid, 'dep' => $dep, 'title' => $d['title'], 'ed' => $d['ed'], 'at' => time()]); $A['pub'] = array_slice($A['pub'], 0, 400);
+      $did = true;
+    }
+    if ($did) wr('autopub', $A);
+  });
+}
+
 /* ---------- Departamento Sertanejo & Rodeio ---------- */
 const SJ_SIGN = 'Redação Sertanejo & Rodeio · Televisão Studio';
 const SJ_AVISO = 'Atenção: este conteúdo é apenas informativo. Antes de comprar ingressos ou viajar, confirme datas, horários, locais e preços nos canais oficiais de cada evento. A Televisão Studio não vende ingressos.';
@@ -154,8 +246,7 @@ function sjToday(array $P): int {
 }
 function sjCan(array $P, bool $why = false) {
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G'); $r = true;
-  if (empty($P['cfg']['on'])) $r = 'O departamento está desligado no painel.';
-  elseif (sjToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
+  if (sjToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
   elseif ($h < 7 || $h >= 22) $r = 'Fora do horário de publicação (7h às 22h).';
   elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 3 * 3600 - 300) $r = 'Intervalo mínimo de 3 horas entre matérias.';
   return $why ? $r : $r === true;
@@ -220,8 +311,7 @@ function prToday(array $P): int {
 function prCan(array $P, bool $why = false) {
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G');
   $r = true;
-  if (empty($P['cfg']['on'])) $r = 'O departamento está desligado no painel.';
-  elseif (prToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
+  if (prToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
   elseif ($h < 7 || $h >= 21) $r = 'Fora do horário de publicação (7h às 21h).';
   elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 4 * 3600) $r = 'Intervalo mínimo de 4 horas entre matérias.';
   return $why ? $r : $r === true;
@@ -344,6 +434,7 @@ switch ($a) {
     out(['ok' => true, 'php' => PHP_VERSION, 'setup' => !users(), 'uploadMax' => uploadMax(), 'bigMax' => BIG_MAX, 'write' => is_writable($D) && is_writable($UP)]);
 
   case 'pub':
+    try { autoRun(); } catch (Throwable $e) {}
     $raw = pubLight();
     if ($raw === null) out(['ok' => true, 'empty' => true]);
     $votes = rd('votos') ?: [];
@@ -378,6 +469,7 @@ switch ($a) {
         return $d;
       });
     }
+    if ($t === 'pv') { try { autoRun(); } catch (Throwable $e) {} }
     out(['ok' => true]);
 
   case 'contact':
@@ -598,6 +690,16 @@ switch ($a) {
     $res = locked(function () use ($ext, $title, $desc, $body, $tags, $src, $srcT, $video, $pid, $file) {
       $P = prdep(); if (in_array($ext, $P['done'], true)) return ['dup' => true];
       $why = prCan($P, true); if ($why !== true) return ['lim' => $why];
+      if (empty($P['cfg']['on'])) { // publicação automática desligada: vai para a fila de aprovação da Redação
+        $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []]; $did = bin2hex(random_bytes(6));
+        $cx['drafts'][] = ['id' => $did, 'ext' => 'pr-' . $ext, 'created' => time(), 'title' => $title, 'description' => $desc, 'body' => $body . "\n" . PR_AVISO, 'ed' => 'saude', 'dep' => 'pr', 'org' => '', 'plantao' => false, 'head' => false, 'sugHead' => false,
+          'sources' => $src !== '' ? ['Dr. Paulo Reis — ' . ($srcT !== '' ? $srcT . ' — ' : '') . $src] : [], 'video' => $video, 'ia' => 'aprovado', 'iaNote' => 'Departamento Dr. Paulo Reis (publicação automática desligada)', 'textoOk' => false,
+          'img' => ['stock' => 'indisponivel'], 'imgChoice' => '', 'arte' => ['v' => 0, 'st' => 'aprovada', 'note' => 'Arte gerada pelo painel a partir do título.'], 'arteOk' => false];
+        $cx['drafts'] = array_slice($cx['drafts'], -80); wr('caixa', $cx);
+        $P['done'][] = $ext; array_unshift($P['pub'], ['id' => '', 'title' => $title, 'ext' => $ext, 'at' => time(), 'tags' => $tags, 'src' => $src, 'pauta' => $pid, 'fila' => true]); $P['pub'] = array_slice($P['pub'], 0, 300);
+        array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Enviou para aprovação na Redação: “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 60);
+        wr('prdep', $P); return ['fila' => true];
+      }
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
       if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
       $nid = bin2hex(random_bytes(6)); $sign = trim((string)($P['cfg']['sign'] ?? '')) ?: PR_SIGN;
@@ -616,6 +718,7 @@ switch ($a) {
     if (!empty($res['dup'])) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
     if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
     if (!empty($res['err'])) fail($res['err'], 409);
+    if (!empty($res['fila'])) out(['ok' => true, 'fila' => true, 'msg' => 'Publicação automática desligada: a matéria foi para a fila de aprovação da Redação.']);
     $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
     out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id'], 'imagem' => $file ? true : false]);
@@ -681,6 +784,16 @@ switch ($a) {
     $res = locked(function () use ($ext, $title, $desc, $body, $fonte, $fonteT, $video, $file, $evs) {
       $P = sjdep(); if (in_array($ext, $P['done'], true)) return ['dup' => true];
       $why = sjCan($P, true); if ($why !== true) return ['lim' => $why];
+      if (empty($P['cfg']['on'])) { // publicação automática desligada: vai para a fila de aprovação da Redação
+        $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []];
+        $cx['drafts'][] = ['id' => bin2hex(random_bytes(6)), 'ext' => 'sj-' . $ext, 'created' => time(), 'title' => $title, 'description' => $desc, 'body' => $body . "\n" . SJ_AVISO, 'ed' => 'sertanejo', 'dep' => 'sj', 'org' => '', 'plantao' => false, 'head' => false, 'sugHead' => false,
+          'sources' => ['Canal oficial do evento — ' . ($fonteT !== '' ? $fonteT . ' — ' : '') . $fonte], 'video' => $video, 'ia' => 'aprovado', 'iaNote' => 'Departamento Sertanejo & Rodeio (publicação automática desligada)', 'textoOk' => false,
+          'img' => ['stock' => 'indisponivel'], 'imgChoice' => '', 'arte' => ['v' => 0, 'st' => 'aprovada', 'note' => 'Arte gerada pelo painel a partir do título.'], 'arteOk' => false];
+        $cx['drafts'] = array_slice($cx['drafts'], -80); wr('caixa', $cx);
+        $P['done'][] = $ext; array_unshift($P['pub'], ['id' => '', 'title' => $title, 'ext' => $ext, 'at' => time(), 'fonte' => $fonte, 'fila' => true]); $P['pub'] = array_slice($P['pub'], 0, 300);
+        array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Enviou para aprovação na Redação: “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80);
+        wr('sjdep', $P); return ['fila' => true];
+      }
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
       if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
       $nid = bin2hex(random_bytes(6));
@@ -698,6 +811,7 @@ switch ($a) {
     if (!empty($res['dup'])) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
     if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
     if (!empty($res['err'])) fail($res['err'], 409);
+    if (!empty($res['fila'])) { if ($file) @unlink(__DIR__ . '/' . $file); out(['ok' => true, 'fila' => true, 'msg' => 'Publicação automática desligada: a matéria foi para a fila de aprovação da Redação.']); }
     $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
     out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id']]);
@@ -747,6 +861,15 @@ switch ($a) {
     ksort($mon); ksort($yrs);
     out(['ok' => true, 'desde' => $first, 'live' => stLive(), 'hoje' => ['pv' => (int)($td['pv'] ?? 0), 'uv' => count($td['uv'] ?? []), 'h' => $td['h'] ?? array_fill(0, 24, 0)],
       'serie' => $series, 'meses' => $mon, 'anos' => $yrs, 'horas30' => $hours, 'ref' => $ref, 'dev' => $dev, 'top' => $top, 'edv' => $edv, 'pg' => $pg]);
+
+  case 'auto_get':
+    me(); $A = autoCfg(); $r = [];
+    foreach (AUTO_DEPS as $k => $nm) $r[$k] = ['nome' => $nm, 'on' => !empty($A['cfg'][$k]['on']), 'perDay' => (int)$A['cfg'][$k]['perDay'], 'hoje' => autoToday($A, $k), 'recentes' => array_values(array_slice(array_filter($A['pub'], fn($x) => ($x['dep'] ?? '') === $k), 0, 15))];
+    out(['ok' => true, 'deps' => $r]);
+  case 'auto_cfg':
+    owner(); $dep = (string)($_POST['dep'] ?? ''); if (!isset(AUTO_DEPS[$dep])) fail('Departamento inválido.');
+    locked(function () use ($dep) { $A = autoCfg(); $A['cfg'][$dep]['on'] = p('on', 1) === '1'; $A['cfg'][$dep]['perDay'] = max(1, min(60, (int)p('perDay', 4))); wr('autopub', $A); });
+    out(['ok' => true]);
 
   case 'pr_get':
     me(); $P = prdep(); $pubIds = array_column($P['pub'], 'id');
