@@ -3931,7 +3931,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         { type: 'seg', name: 'source', label: 'De onde vem o vídeo', opts: [['upload', 'Arquivo de vídeo'], ['youtube', 'Link do YouTube']], def: 'upload' },
         { type: 'media', name: 'file', accept: 'video', label: 'Vídeo da entrevista', showIf: isUpload },
         { type: 'url', name: 'url', label: 'Link do YouTube', showIf: notUpload },
-        { type: 'text', name: 'dur', label: 'Duração do vídeo', max: 10, ph: 'ex.: 25:00 ou 1:02:30', hint: 'Preenchida sozinha quando possível. Formato horas:minutos:segundos.' },
+        { type: 'text', name: 'dur', label: 'Duração do vídeo', max: 10, ph: 'ex.: 25:00 ou 1:02:30', hint: 'O portal preenche sozinho assim que você escolhe o vídeo ou cola o link. Se quiser, mude à mão.' },
         { type: 'heading', name: '_h3', label: 'Horário na TV' },
         { type: 'text', name: 'horas', label: 'Horários em que a entrevista passa (todos os dias do contrato)', max: 200, ph: 'Ex.: 08:00, 12:30, 20:00', hint: 'Separe os horários por vírgula. Pode deixar em branco: aí ela passa só na repetição automática. Você também muda o horário depois, tocando na entrevista na grade.' },
         { type: 'check', name: 'repetir', label: 'Também passar nos horários livres (repetição automática)', def: '1' },
@@ -7729,7 +7729,6 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       if (ST.limits.upload && f.size > ST.limits.upload) { toast('Arquivo de ' + fmtSize(f.size) + '. O limite do servidor é ' + ST.limits.uploadText + '. Comprima o vídeo ou aumente o limite na hospedagem.', true); t.value = ''; return; }
       if (t.getAttribute('data-file') === 'cover') { FORM.coverGen = null; FORM.coverMode = 'phone'; FORM.removeCover = false; }
       setFile(t.getAttribute('data-file'), f);
-      if ((FORM.col === 'programs' || FORM.col === 'studioplus') && t.getAttribute('data-file') === 'file') durFromFile(f);
       return;
     }
     if (t.type === 'radio' || t.tagName === 'SELECT' || t.type === 'checkbox') { syncValues(); if (t.name === 'network') autoLabel(t.value); drawForm(); }
@@ -7745,14 +7744,30 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (e.target.name === 'link' && FORM.col === 'stories') { var had = !!FORM.values.link; syncValues(); if (had !== !!FORM.values.link) { var pos = e.target.selectionStart; drawForm(); var el = $('#f-link'); el.focus(); el.setSelectionRange(pos, pos); } }
   });
   // duração automática dos programas
+  function durHint(t) { var el = $('#f-dur'); var h = el && el.parentNode.querySelector('.hint'); if (h) h.textContent = t; }
   function setDur(sec) {
-    if (!(sec > 0) || !FORM || (FORM.col !== 'programs' && FORM.col !== 'studioplus')) return;
+    if (!(sec > 0) || !FORM || (FORM.col !== 'programs' && FORM.col !== 'studioplus') || FORM.durManual) return;
     var txt = window.TVS_TV.durTxt(sec); FORM.values.dur = txt;
     var el = $('#f-dur'); if (el) { el.value = txt; var h = el.parentNode.querySelector('.hint'); if (h) h.textContent = 'Duração encontrada automaticamente. Pode ajustar se precisar.'; }
   }
   function durFromFile(f) {
-    try { var u = URL.createObjectURL(f), vd = document.createElement('video'); vd.preload = 'metadata'; vd.muted = true;
-      vd.onloadedmetadata = function () { setDur(Math.round(vd.duration)); URL.revokeObjectURL(u); }; vd.onerror = function () { URL.revokeObjectURL(u); }; vd.src = u; } catch (e) {}
+    if (!FORM || (FORM.col !== 'programs' && FORM.col !== 'studioplus') || !f || /^image\//.test(f.type || '')) return;
+    FORM.durManual = false; durHint('Lendo a duração do vídeo…');
+    try {
+      var u = URL.createObjectURL(f), vd = document.createElement('video'), fin = false;
+      var end = function (sec) { if (fin) return; fin = true; try { URL.revokeObjectURL(u); vd.removeAttribute('src'); vd.load(); } catch (e) {} if (sec > 0) setDur(Math.round(sec)); else durHint('Não deu para ler a duração deste arquivo. Escreva no formato horas:minutos:segundos.'); };
+      vd.preload = 'metadata'; vd.muted = true; vd.playsInline = true; vd.setAttribute('playsinline', '');
+      vd.onloadedmetadata = function () {
+        if (isFinite(vd.duration) && vd.duration > 0) return end(vd.duration);
+        // gravações (webm) às vezes chegam sem duração: força o navegador a medir
+        vd.ontimeupdate = function () { if (isFinite(vd.duration) && vd.duration > 0) { vd.ontimeupdate = null; end(vd.duration); } };
+        try { vd.currentTime = 1e7; } catch (e) {}
+      };
+      vd.ondurationchange = function () { if (isFinite(vd.duration) && vd.duration > 0 && vd.readyState >= 1) end(vd.duration); };
+      vd.onerror = function () { end(0); };
+      setTimeout(function () { end(isFinite(vd.duration) ? vd.duration : 0); }, 20000);
+      vd.src = u; vd.load();
+    } catch (e) { durHint('Escreva a duração no formato horas:minutos:segundos.'); }
   }
   var ytApiP = null, ytDurT = 0;
   function ytApi() {
@@ -7767,7 +7782,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function durFromYT(u) {
     var vid = ytId(u); if (!vid) return;
     clearTimeout(ytDurT);
+    if (FORM) FORM.durManual = false;
     ytDurT = setTimeout(function () {
+      durHint('Buscando a duração do vídeo no YouTube…');
+      if (window.TVS_SRV && window.TVS_SRV.on()) window.TVS_SRV.req('yt_dur', { id: vid }).then(function (j) { if (j && j.ok && j.dur > 0) setDur(j.dur); }).catch(function () {});
       ytApi().then(function (YT) {
         var box = document.createElement('div'), host = document.createElement('div');
         box.style.cssText = 'position:fixed;left:-9999px;top:0;width:320px;height:180px;opacity:0;pointer-events:none';
@@ -7780,6 +7798,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       }).catch(function () {});
     }, 600);
   }
+  sheet.addEventListener('input', function (e) { if (FORM && e.target.name === 'dur') { FORM.durManual = !!e.target.value; FORM.values.dur = e.target.value; } });
   sheet.addEventListener('input', function (e) { if (FORM && (FORM.col === 'programs' || FORM.col === 'studioplus') && e.target.name === 'url') { FORM.values.url = e.target.value; durFromYT(e.target.value); } });
   sheet.addEventListener('error', function (e) {
     var im = e.target;
@@ -7793,6 +7812,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function setFile(name, f) {
     syncValues();
     ST.files[name] = f;
+    if (name === 'file' && FORM && (FORM.col === 'programs' || FORM.col === 'studioplus')) setTimeout(function () { durFromFile(f); }, 0);
     if (name === 'file') {
       ST.fileKind = f.type.indexOf('image') === 0 ? 'image' : 'video';
       // detecta se é horizontal ou vertical

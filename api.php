@@ -500,6 +500,18 @@ switch ($a) {
   case 'ping':
     out(['ok' => true, 'php' => PHP_VERSION, 'setup' => !users(), 'uploadMax' => uploadMax(), 'bigMax' => BIG_MAX, 'write' => is_writable($D) && is_writable($UP)]);
 
+  /* duração de um vídeo do YouTube (para preencher o formulário do painel) */
+  case 'yt_dur':
+    me();
+    $vid = preg_replace('/[^A-Za-z0-9_-]/', '', p('id', 20)); if (strlen($vid) !== 11) fail('Link inválido.');
+    $ch = curl_init('https://www.youtube.com/watch?v=' . $vid . '&hl=pt-BR');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 12, CURLOPT_HTTPHEADER => ['Accept-Language: pt-BR,pt;q=0.9', 'Cookie: CONSENT=YES+1'], CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36']);
+    $html = (string)curl_exec($ch); curl_close($ch);
+    $sec = 0;
+    if (preg_match('/"lengthSeconds"\s*:\s*"(\d+)"/', $html, $m)) $sec = (int)$m[1];
+    elseif (preg_match('/itemprop="duration" content="PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"/', $html, $m)) $sec = (int)($m[1] ?? 0) * 3600 + (int)($m[2] ?? 0) * 60 + (int)($m[3] ?? 0);
+    out(['ok' => $sec > 0, 'dur' => $sec]);
+
   case 'pub':
     try { autoRun(); } catch (Throwable $e) {}
     $raw = pubLight();
