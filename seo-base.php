@@ -189,7 +189,7 @@ a{color:var(--o1)}a:hover{color:#ffd166}
 h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:14px 0 10px;letter-spacing:-.01em}
 .lead{font-size:19px;color:#d4d4d8;margin:0 0 14px}
 .by{color:var(--mu);font-size:14px;margin:0 0 18px}
-.hero{width:100%;border-radius:16px;margin:6px 0 22px;border:1px solid var(--line);aspect-ratio:16/9;object-fit:cover;background:#000}
+.hero{display:block;width:100%;height:auto;max-height:80vh;border-radius:16px;margin:6px 0 22px;border:1px solid var(--line);object-fit:contain;background:#000}
 .body p{margin:0 0 16px}.body p.src{font-size:14px;color:var(--mu);border-top:1px solid var(--line);padding-top:12px;margin-top:22px}.body p.note{font-size:13px;color:var(--mu)}
 .share{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0}.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:99px;font-weight:700;font-size:15px;text-decoration:none;border:1px solid var(--line);color:#fff;background:var(--card);cursor:pointer}
 .btn.p{border:0;color:#140600;background:linear-gradient(90deg,var(--o1),var(--o3))}
