@@ -138,6 +138,7 @@ function prdep(): array {
   $P = rd('prdep') ?: [];
   $P['cfg'] = ($P['cfg'] ?? []) + ['on' => true, 'perDay' => 2, 'sign' => '', 'start' => time()];
   foreach (['pautas', 'done', 'pub', 'log'] as $k) $P[$k] = $P[$k] ?? [];
+  if (empty($P['cfg']['pd3'])) { $P['cfg']['perDay'] = max(3, (int)$P['cfg']['perDay']); $P['cfg']['pd3'] = 1; } // 24/12/2026: passou para 3 por dia (a 3ª só com post, vídeo longo ou pauta)
   return $P;
 }
 function prToday(array $P): int {
@@ -496,6 +497,9 @@ switch ($a) {
     $pid = preg_replace('/[^a-z0-9]/', '', (string)($in['pauta'] ?? ''));
     $P0 = prdep(); if (in_array($ext, $P0['done'], true)) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
     $why = prCan($P0, true); if ($why !== true) out(['ok' => false, 'limite' => true, 'error' => $why], 429);
+    // a partir da 3ª matéria do dia, só com conteúdo forte e novo: post do blog, vídeo longo ou pauta (Short e conteúdo antigo ficam para garantir o mínimo de 2)
+    $tipo = (string)($in['tipo'] ?? '');
+    if (prToday($P0) >= 2 && !in_array($tipo, ['post', 'video', 'pauta'], true)) out(['ok' => false, 'limite' => true, 'error' => 'A 3ª matéria do dia só sai com post do blog, vídeo longo ou pauta.'], 429);
     $file = prImage((string)($in['img'] ?? ''));
     $res = locked(function () use ($ext, $title, $desc, $body, $tags, $src, $srcT, $video, $pid, $file) {
       $P = prdep(); if (in_array($ext, $P['done'], true)) return ['dup' => true];
