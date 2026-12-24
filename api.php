@@ -491,6 +491,66 @@ function applyParts(object $base, object $parts): object {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0 && stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json') === false)
   fail('O envio passou do limite do servidor (' . round(uploadMax() / 1048576) . ' MB).', 413);
+/* uma vez só: redes oficiais da Televisão Studio (pedido do dono em 24/12/2026) */
+function migrRedes(): void {
+  global $D; $flag = "$D/.migr-redes-1"; $fc = "$D/.migr-canal-1";
+  $doRedes = !is_file($flag);
+  $cs = is_file($fc) ? explode(':', (string)file_get_contents($fc)) : ['', '0', '0'];
+  $doCanal = ($cs[0] ?? '') !== 'ok' && (int)($cs[2] ?? 0) < 24 && time() - (int)($cs[1] ?? 0) > 3600;
+  if (!$doRedes && !$doCanal) return;
+  $YT = 'https://www.youtube.com/@televisaostudio'; $IG = 'https://www.instagram.com/televisaostudio/';
+  $fix = function ($soc) use ($YT, $IG) {
+    $out = []; $have = ['youtube' => false, 'instagram' => false];
+    foreach ((array)$soc as $x) {
+      if (!is_object($x)) continue; $net = (string)($x->network ?? '');
+      if ($net === 'youtube') { $x->url = $YT; $x->label = 'YouTube'; $have['youtube'] = true; }
+      elseif ($net === 'instagram') { $x->url = $IG; $x->label = 'Instagram'; $have['instagram'] = true; }
+      elseif (preg_match('~^https?://(www\.)?[a-z0-9.-]+/?$~i', (string)($x->url ?? ''))) $x->url = ''; // links de exemplo (só a página inicial da rede)
+      $out[] = $x;
+    }
+    if (!$have['instagram']) array_unshift($out, (object)['id' => 'ig' . substr(md5('ig'), 0, 6), 'network' => 'instagram', 'label' => 'Instagram', 'url' => $IG]);
+    if (!$have['youtube']) array_unshift($out, (object)['id' => 'yt' . substr(md5('yt'), 0, 6), 'network' => 'youtube', 'label' => 'YouTube', 'url' => $YT]);
+    return $out;
+  };
+  // canal do YouTube da TV nos Cortes da TV (como principal)
+  $ch = null;
+  if ($doCanal) {
+  $c = curl_init($YT . '?hl=pt-BR');
+  curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 8, CURLOPT_HTTPHEADER => ['Accept-Language: pt-BR,pt;q=0.9', 'Cookie: CONSENT=YES+1'], CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36']);
+  $html = (string)curl_exec($c); curl_close($c);
+  if (preg_match('~"(?:externalId|channelId)"\s*:\s*"(UC[A-Za-z0-9_-]{22})"~', $html, $m) || preg_match('~youtube\.com/channel/(UC[A-Za-z0-9_-]{22})~', $html, $m)) {
+    $nm = preg_match('~<meta property="og:title" content="([^"]*)"~', $html, $q) ? html_entity_decode($q[1], ENT_QUOTES, 'UTF-8') : 'Televisão Studio';
+    $ch = (object)['id' => $m[1], 'name' => mb_substr($nm ?: 'Televisão Studio', 0, 80), 'url' => $YT, 'on' => true, 'main' => true];
+  }
+  @file_put_contents($fc, ($ch ? 'ok' : 'tentou') . ':' . time() . ':' . ((int)($cs[2] ?? 0) + 1));
+  }
+  if (!$doRedes && !$ch) return;
+  $setCh = function ($st) use ($ch, $YT, $doRedes) {
+    if (!is_object($st)) $st = new stdClass;
+    if ($doRedes && (!preg_match('~youtube\.com/.+~', (string)($st->youtubeChannel ?? '')) || preg_match('~youtube\.com/?$~', (string)($st->youtubeChannel ?? '')))) $st->youtubeChannel = $YT;
+    if ($ch) {
+      $list = isset($st->shortsChannels) && is_array($st->shortsChannels) ? $st->shortsChannels : [(object)['id' => 'UC9UAT66RDfVKLoKHGf4fdfw', 'name' => 'PAULO REIS TV', 'url' => 'https://www.youtube.com/@drpauloreistv', 'on' => true, 'main' => false]];
+      $tem = false; foreach ($list as $x) { if (is_object($x)) { if (($x->id ?? '') === $ch->id) { $tem = true; $x->main = true; $x->on = true; } else $x->main = false; } }
+      if (!$tem) $list[] = $ch;
+      $st->shortsChannels = array_values($list);
+    }
+    return $st;
+  };
+  locked(function () use ($fix, $setCh, $flag, $doRedes) {
+    $S = json_decode((string)(rdRaw('estado') ?? 'null')); $P = json_decode((string)(rdRaw('publico') ?? 'null'));
+    if (!is_object($S) || !isset($S->content) || !is_object($P)) return;
+    if ($doRedes) {
+      $S->content->socials = $fix($S->content->socials ?? []);
+      $P->socials = array_values(array_filter($fix($P->socials ?? []), fn($x) => (string)($x->url ?? '') !== ''));
+    }
+    $S->content->settings = $setCh($S->content->settings ?? null);
+    $P->settings = $setCh($P->settings ?? null);
+    wr('estado', $S); wr('publico', $P); bump();
+    if ($doRedes) @file_put_contents($flag, (string)time());
+  });
+}
+if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); } catch (Throwable $e) {} }
+
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && $a !== 'studio_pub' && !$post) fail('Método não permitido.', 405);
