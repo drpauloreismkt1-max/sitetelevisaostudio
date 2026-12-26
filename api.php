@@ -1445,9 +1445,11 @@ switch ($a) {
         if ($id !== '' && ($L[$id]['st'] ?? '') === 'publicada') return ['err' => 'Essa pauta já virou matéria.'];
         $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
         $na = count(array_filter($L, fn($o) => ($o['st'] ?? '') === 'fila' && ($o['dia'] ?? '') === $dia && ($o['ext'] ?? '') !== $ext));
-        if ($id === '' && $na >= 2) return ['err' => 'Já existem 2 pautas na fila para ' . $dia . '.'];
+        $jaPub = in_array($ext, dm2dep()['done'], true);
+        if ($id === '' && $na >= 2 && !$jaPub) return ['err' => 'Já existem 2 pautas na fila para ' . $dia . '.'];
         if ($id === '') $id = bin2hex(random_bytes(5));
-        $L[$id] = ['id' => $id, 'ext' => $ext, 'dia' => $dia, 'st' => 'fila', 'nid' => '', 'at' => (int)($L[$id]['at'] ?? time()), 'upd' => time()] + $x;
+        $P0 = dm2dep(); $pubN = null; foreach ($P0['pub'] as $q) if (($q['ext'] ?? '') === $ext && !empty($q['id'])) { $pubN = $q; break; } // matéria já publicada: o roteiro fica como pauta do dia dela
+        $L[$id] = ['id' => $id, 'ext' => $ext, 'dia' => $pubN ? (new DateTime('@' . (int)$pubN['at']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d') : $dia, 'st' => $pubN ? 'publicada' : 'fila', 'nid' => $pubN ? $pubN['id'] : '', 'at' => (int)($L[$id]['at'] ?? time()), 'upd' => time()] + $x;
         $L = array_filter($L, fn($o) => ($o['dia'] ?? '') >= (new DateTime('-30 days'))->format('Y-m-d'));
         wr('dm2pautas', $L);
         $P = dm2dep(); array_unshift($P['log'], ['t' => time(), 'ag' => 4, 'm' => 'Pauta para ' . date('d/m', strtotime($dia)) . ' na fila, com roteiro para a Paulo Reis TV: “' . mb_substr($x['titulo'], 0, 80) . '”']); $P['log'] = array_slice($P['log'], 0, 80); wr('dm2dep', $P);
