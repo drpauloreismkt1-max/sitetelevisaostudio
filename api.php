@@ -455,6 +455,94 @@ function kitGravar(string $dep, string $ext, string $title, array $kit, string $
   });
 }
 
+/* ---------- Guia Gastronômico: lista geral grátis + TOP 10 de parceiros pagos (contrato de 1 a 12 meses) ---------- */
+const GUIA_CATS = [
+  ['goiana', 'Goiana e regional', 'Brasileira'], ['mineira', 'Mineira', 'Brasileira'], ['nordestina', 'Nordestina', 'Brasileira'], ['churrascaria', 'Churrascaria e carnes', 'Brasileira'], ['caseira', 'Comida caseira e self-service', 'Brasileira'], ['peixes', 'Peixes e frutos do mar', 'Brasileira'],
+  ['japonesa', 'Japonesa e oriental', 'Internacional'], ['italiana', 'Italiana e massas', 'Internacional'], ['pizzaria', 'Pizzaria', 'Internacional'], ['arabe', 'Árabe', 'Internacional'], ['mexicana', 'Mexicana', 'Internacional'], ['contemporanea', 'Contemporânea e internacional', 'Internacional'],
+  ['vegana', 'Vegana e vegetariana', 'Vegana e fit'], ['fit', 'Fit e saudável', 'Vegana e fit'],
+  ['hamburgueria', 'Hamburgueria', 'Outras'], ['cafeteria', 'Cafeteria e padaria', 'Outras'], ['doces', 'Doces e sorveteria', 'Outras'], ['bar', 'Bar e petiscos', 'Outras'], ['delivery', 'Delivery', 'Outras'],
+];
+const GUIA_PRECOS = ['1' => 390, '2' => 720, '3' => 990, '6' => 1790, '12' => 2990];
+function guiaDb(): array {
+  $G = rd('guia') ?: [];
+  $G['cfg'] = ($G['cfg'] ?? []) + ['precos' => GUIA_PRECOS, 'vagas' => 10, 'on' => true, 'start' => time()];
+  foreach (['itens', 'log'] as $k) $G[$k] = $G[$k] ?? [];
+  return $G;
+}
+function guiaFim(array $c): string { // último dia do contrato (AAAA-MM-DD), meses + meses de bônus
+  $st = (string)($c['ctStart'] ?? ''); $mo = (int)($c['ctMonths'] ?? 0) + (($c['bonus']['tipo'] ?? '') === 'meses' ? (int)($c['bonus']['meses'] ?? 0) : 0);
+  if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $st) || $mo < 1) return '';
+  return (new DateTime($st))->modify('+' . $mo . ' months')->modify('-1 day')->format('Y-m-d');
+}
+function guiaAtivo(array $it, string $hoje): bool { $c = $it['parceiro'] ?? []; if (empty($c['on'])) return false; $f = guiaFim($c); return $f !== '' && ($c['ctStart'] ?? '') <= $hoje && $hoje <= $f; }
+function guiaTop(array $G): array { // ids no TOP 10 (parceiros com contrato em vigor, na ordem do dono) e na fila de espera
+  $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+  $at = array_values(array_filter($G['itens'], fn($x) => guiaAtivo($x, $hoje)));
+  usort($at, fn($a, $b) => ((int)($a['parceiro']['ordem'] ?? 99)) <=> ((int)($b['parceiro']['ordem'] ?? 99)) ?: (($a['parceiro']['desde'] ?? 0) <=> ($b['parceiro']['desde'] ?? 0)));
+  $v = max(1, (int)$G['cfg']['vagas']);
+  return ['top' => array_map(fn($x) => $x['id'], array_slice($at, 0, $v)), 'fila' => array_map(fn($x) => $x['id'], array_slice($at, $v))];
+}
+function guiaLimpa(array $in, array $old = []): array {
+  $t = fn($k, $n) => mb_substr(trim(strip_tags((string)($in[$k] ?? ($old[$k] ?? '')))), 0, $n);
+  $u = function ($k) use ($in, $old) { $v = trim((string)($in[$k] ?? ($old[$k] ?? ''))); if ($v === '') return ''; if (!preg_match('~^https?://~i', $v)) $v = 'https://' . $v; return preg_match('~^https?://[^\s"<>]{3,400}$~', $v) ? $v : ''; };
+  $cats = array_column(GUIA_CATS, 0); $cat = in_array($in['cat'] ?? ($old['cat'] ?? ''), $cats, true) ? ($in['cat'] ?? $old['cat']) : 'caseira';
+  $foto = (string)($in['foto'] ?? ($old['foto'] ?? '')); if ($foto !== '' && !preg_match('~^uploads/[A-Za-z0-9/_.-]+$~', $foto)) $foto = '';
+  $insta = trim((string)($in['insta'] ?? ($old['insta'] ?? ''))); $insta = preg_replace('~^(https?://)?(www\.)?instagram\.com/~i', '', $insta); $insta = trim(preg_replace('/[^A-Za-z0-9._]/', '', $insta), '.');
+  return ['nome' => $t('nome', 80), 'cat' => $cat, 'bairro' => $t('bairro', 60), 'cidade' => $t('cidade', 60) ?: 'Goiânia', 'endereco' => $t('endereco', 160), 'tel' => $t('tel', 30), 'whats' => preg_replace('/\D/', '', (string)($in['whats'] ?? ($old['whats'] ?? ''))),
+    'insta' => mb_substr($insta, 0, 40), 'site' => $u('site'), 'horario' => $t('horario', 200), 'preco' => max(0, min(4, (int)($in['preco'] ?? ($old['preco'] ?? 0)))), 'desc' => $t('desc', 600), 'foto' => $foto, 'fonte' => $u('fonte')];
+}
+function guiaPublico(): array {
+  $G = guiaDb(); $T = guiaTop($G); $pos = array_flip($T['top']);
+  $out = [];
+  foreach ($G['itens'] as $x) { if (!empty($x['oculto'])) continue; $o = array_intersect_key($x, array_flip(['id', 'nome', 'cat', 'bairro', 'cidade', 'endereco', 'tel', 'whats', 'insta', 'site', 'horario', 'preco', 'desc', 'foto', 'fonte', 'at']));
+    if (isset($pos[$x['id']])) $o['top'] = $pos[$x['id']] + 1; $out[] = $o; }
+  return ['cats' => array_map(fn($c) => ['k' => $c[0], 'n' => $c[1], 'g' => $c[2]], GUIA_CATS), 'itens' => $out, 'vagas' => (int)$G['cfg']['vagas']];
+}
+
+/* ---------- Agenda Cultural (Goiás): eventos + 1 matéria por semana (sexta às 7h) e 1 extra na semana de grande evento ---------- */
+const CUL_SIGN = 'Redação Cultura · Televisão Studio';
+const CUL_AVISO = 'Atenção: este conteúdo é apenas informativo. Antes de sair de casa ou comprar ingressos, confirme datas, horários, locais e preços nos canais oficiais de cada evento. A Televisão Studio não vende ingressos.';
+const CUL_TIPOS = ['teatro', 'musica', 'danca', 'exposicao', 'cinema', 'festival', 'literatura', 'feira', 'tradicional', 'infantil', 'outros'];
+function culdep(): array {
+  $P = rd('culdep') ?: [];
+  $P['cfg'] = ($P['cfg'] ?? []) + ['on' => true, 'start' => time()];
+  foreach (['done', 'pub', 'log', 'agendadas'] as $k) $P[$k] = $P[$k] ?? [];
+  return $P;
+}
+function culAgenda(bool $all = false): array {
+  $A = rd('culagenda') ?: []; $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+  $A = array_values(array_filter($A, fn($e) => $all || (($e['data'] ?? '') >= $hoje || ($e['fim'] ?? '') >= $hoje)));
+  usort($A, fn($a, $b) => strcmp(($a['data'] ?? '') . ($a['hora'] ?? ''), ($b['data'] ?? '') . ($b['hora'] ?? '')));
+  return $A;
+}
+/** publica no portal uma matéria da Cultura (agora) */
+function culPublicaAgora(array $m): ?array {
+  $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+  if (!is_array($st) || !isset($st['content'])) return null;
+  $nid = bin2hex(random_bytes(6)); $file = autoArte((string)$m['title'], 'Agenda Cultural');
+  $full = $m['body'] . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $m['fontes'])) . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . CUL_AVISO;
+  $n = ['id' => $nid, 'created' => time(), 'ed' => 'entretenimento', 'title' => $m['title'], 'description' => $m['description'], 'body' => $full, 'plantao' => false, 'head' => false, 'author' => CUL_SIGN, 'editor' => '', 'sponsored' => false,
+    'video' => '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'cul', 'tags' => ['Agenda Cultural'], 'ext' => $m['ext']] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+  $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
+  wr('estado', $st); wr('publico', $pb); bump();
+  $P = culdep(); array_unshift($P['pub'], ['id' => $nid, 'title' => $m['title'], 'ext' => $m['ext'], 'at' => time(), 'tipo' => $m['tipo'], 'semana' => $m['semana']]); $P['pub'] = array_slice($P['pub'], 0, 200);
+  array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Publicou no portal: “' . mb_substr($m['title'], 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80);
+  if ($m['eventos']) { $A = rd('culagenda') ?: []; foreach ($A as &$o) if (in_array($o['id'] ?? '', $m['eventos'], true)) $o['news'] = $nid; unset($o); wr('culagenda', $A); }
+  wr('culdep', $P);
+  return $n;
+}
+/** matéria da semana preparada na quinta: vai ao ar sozinha na sexta às 7h */
+function culPendentes(): void {
+  $P = rd('culdep'); if (!$P || empty($P['agendadas'])) return;
+  $due = false; foreach ($P['agendadas'] as $x) if ((int)$x['quando'] <= time()) $due = true; if (!$due) return;
+  locked(function () {
+    $P = culdep(); $resto = []; $sai = [];
+    foreach ($P['agendadas'] as $x) { if ((int)$x['quando'] <= time()) $sai[] = $x; else $resto[] = $x; }
+    $P['agendadas'] = $resto; wr('culdep', $P);
+    foreach ($sai as $x) culPublicaAgora($x['m']);
+  });
+}
+
 /* ---------- Departamento Sertanejo & Rodeio ---------- */
 const SJ_SIGN = 'Redação Sertanejo & Rodeio · Televisão Studio';
 const SJ_AVISO = 'Atenção: este conteúdo é apenas informativo. Antes de comprar ingressos ou viajar, confirme datas, horários, locais e preços nos canais oficiais de cada evento. A Televisão Studio não vende ingressos.';
@@ -769,11 +857,11 @@ function migrInstitucional(): void {
     wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, (string)time());
   });
 }
-if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); } catch (Throwable $e) {} }
+if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); culPendentes(); } catch (Throwable $e) {} }
 
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && $a !== 'studio_pub' && !$post) fail('Método não permitido.', 405);
+if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && $a !== 'guia_pub' && $a !== 'cul_agenda' && $a !== 'studio_pub' && !$post) fail('Método não permitido.', 405);
 
 switch ($a) {
   /* ---------- Público ---------- */
@@ -1219,7 +1307,7 @@ switch ($a) {
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
     if ($a === 'adm_state') {
-      try { planoAplicar(); planoAvisos(); prFallback(); } catch (Throwable $e) {}
+      try { planoAplicar(); planoAvisos(); prFallback(); culPendentes(); } catch (Throwable $e) {}
       $A = admdep(); $tz = new DateTimeZone('America/Sao_Paulo'); $now = new DateTime('now', $tz);
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $cx = rd('caixa') ?: [];
       $pend = [];
@@ -1573,6 +1661,190 @@ switch ($a) {
       $x['pub'] = $n ? ['id' => $n['id'], 'title' => $n['title'] ?? $x['title'], 'url' => admUrl((string)$n['id'], (string)($n['title'] ?? '')), 'file' => $n['file'] ?? '', 'created' => $n['created'] ?? 0] : null;
     } unset($x);
     out(['ok' => true, 'kits' => $K]);
+
+  /* ---------- Guia Gastronômico e Agenda Cultural: público ---------- */
+  case 'guia_pub':
+    header('Cache-Control: public, max-age=300');
+    out(['ok' => true] + guiaPublico());
+  case 'cul_agenda':
+    try { culPendentes(); } catch (Throwable $e) {}
+    header('Cache-Control: public, max-age=300');
+    out(['ok' => true, 'aviso' => CUL_AVISO, 'eventos' => array_map(fn($e) => array_intersect_key($e, array_flip(['id', 'titulo', 'tipo', 'cidade', 'uf', 'local', 'data', 'fim', 'hora', 'gratuito', 'preco', 'ingressos', 'fonte', 'status', 'obs', 'destaque', 'news'])), culAgenda())]);
+
+  /* ---------- Guia Gastronômico e Agenda Cultural: agentes ---------- */
+  case 'guia_state':
+  case 'guia_upsert':
+  case 'guia_note':
+  case 'cul_state':
+  case 'cul_agenda_upsert':
+  case 'cul_publish':
+  case 'cul_note':
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    $tz = new DateTimeZone('America/Sao_Paulo'); $now = new DateTime('now', $tz);
+    if ($a === 'guia_state') {
+      $G = guiaDb(); $porCid = []; $porCat = [];
+      foreach ($G['itens'] as $x) { $porCid[$x['cidade']] = ($porCid[$x['cidade']] ?? 0) + 1; $porCat[$x['cat']] = ($porCat[$x['cat']] ?? 0) + 1; }
+      out(['ok' => true, 'agora' => $now->format('Y-m-d H:i'), 'total' => count($G['itens']), 'porCidade' => $porCid, 'porCategoria' => $porCat, 'categorias' => array_map(fn($c) => ['k' => $c[0], 'n' => $c[1], 'g' => $c[2]], GUIA_CATS),
+        'restaurantes' => array_map(fn($x) => ['id' => $x['id'], 'nome' => $x['nome'], 'cat' => $x['cat'], 'bairro' => $x['bairro'], 'cidade' => $x['cidade'], 'fonte' => $x['fonte'] ?? '', 'upd' => $x['upd'] ?? 0, 'parceiro' => !empty($x['parceiro']['on'])], $G['itens'])]);
+    }
+    if ($a === 'cul_state') {
+      try { culPendentes(); } catch (Throwable $e) {}
+      $P = culdep(); $sem = $now->format('o-\WW'); $pubSem = array_values(array_filter($P['pub'], fn($x) => ($x['semana'] ?? '') === $sem));
+      out(['ok' => true, 'cfg' => $P['cfg'], 'agora' => $now->format('Y-m-d H:i'), 'diaSemana' => (int)$now->format('N'), 'semana' => $sem,
+        'materiaDaSemana' => ['feita' => (bool)array_filter($pubSem, fn($x) => $x['tipo'] === 'semana') || (bool)array_filter($P['agendadas'], fn($x) => ($x['m']['semana'] ?? '') === $sem && $x['m']['tipo'] === 'semana'), 'extraFeita' => (bool)array_filter($pubSem, fn($x) => $x['tipo'] === 'grande')],
+        'agendadas' => array_map(fn($x) => ['title' => $x['m']['title'], 'quando' => date('c', (int)$x['quando'])], $P['agendadas']), 'feitos' => array_slice($P['done'], -400), 'recentes' => array_slice($P['pub'], 0, 30), 'tipos' => CUL_TIPOS, 'agenda' => culAgenda()]);
+    }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n);
+    $url = fn($v) => preg_match('~^https://[^\s"<>]{4,400}$~', (string)$v) ? (string)$v : '';
+    if ($a === 'guia_note' || $a === 'cul_note') {
+      $m = $tx($in['msg'] ?? '', 200); if ($m === '') fail('Mensagem vazia.'); $key = $a === 'guia_note' ? 'guia' : 'culdep';
+      locked(function () use ($m, $in, $key) { $P = $key === 'guia' ? guiaDb() : culdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(6, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 80); wr($key, $P); });
+      out(['ok' => true]);
+    }
+    if ($a === 'guia_upsert') {
+      $L = array_slice((array)($in['restaurantes'] ?? []), 0, 10); $ok = 0; $err = [];
+      locked(function () use ($L, &$ok, &$err) {
+        $G = guiaDb();
+        foreach ($L as $i => $r) {
+          if (!is_array($r)) { $err[] = $i; continue; }
+          $pos = -1; $rid = preg_replace('/[^a-z0-9]/', '', (string)($r['id'] ?? ''));
+          $key = mb_strtolower(trim((string)($r['nome'] ?? '')) . '|' . trim((string)($r['cidade'] ?? 'Goiânia')));
+          foreach ($G['itens'] as $j => $o) if (($rid !== '' && $o['id'] === $rid) || mb_strtolower($o['nome'] . '|' . $o['cidade']) === $key) { $pos = $j; break; }
+          $x = guiaLimpa($r, $pos >= 0 ? $G['itens'][$pos] : []);
+          if ($x['nome'] === '' || $x['endereco'] === '' || $x['fonte'] === '' || !preg_match('~^https://~', $x['fonte'])) { $err[] = $i; continue; }
+          if ($pos >= 0) { if (($G['itens'][$pos]['por'] ?? '') === 'painel') { $err[] = $i; continue; } $G['itens'][$pos] = array_merge($G['itens'][$pos], $x, ['upd' => time()]); }
+          else $G['itens'][] = ['id' => bin2hex(random_bytes(5)), 'at' => time(), 'upd' => time(), 'por' => 'agente', 'parceiro' => ['on' => false]] + $x;
+          $ok++;
+        }
+        $G['itens'] = array_slice($G['itens'], -3000);
+        if ($ok) { array_unshift($G['log'], ['t' => time(), 'ag' => 1, 'm' => 'Atualizou o Guia Gastronômico: ' . $ok . ' restaurante(s)']); $G['log'] = array_slice($G['log'], 0, 80); }
+        wr('guia', $G);
+      });
+      out(['ok' => true, 'gravados' => $ok, 'recusados' => $err, 'regra' => 'Cada restaurante precisa de nome, endereço e fonte oficial (https). Restaurantes editados pelo dono no painel não são alterados pelos agentes. Dados de contrato não são aceitos por aqui.']);
+    }
+    if ($a === 'cul_agenda_upsert') {
+      $evs = array_slice((array)($in['eventos'] ?? []), 0, 40); $ok = 0; $err = [];
+      locked(function () use ($evs, $tx, $url, &$ok, &$err) {
+        $A = rd('culagenda') ?: [];
+        foreach ($evs as $i => $e) {
+          if (!is_array($e)) continue;
+          $d = (string)($e['data'] ?? ''); $f = (string)($e['fim'] ?? ''); $fonte = $url($e['fonte'] ?? '');
+          $x = ['titulo' => $tx($e['titulo'] ?? '', 140), 'tipo' => in_array($e['tipo'] ?? '', CUL_TIPOS, true) ? $e['tipo'] : 'outros', 'cidade' => $tx($e['cidade'] ?? '', 80) ?: 'Goiânia', 'uf' => 'GO', 'local' => $tx($e['local'] ?? '', 140),
+            'data' => $d, 'fim' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? $f : '', 'hora' => preg_match('/^\d{2}:\d{2}$/', (string)($e['hora'] ?? '')) ? $e['hora'] : '', 'gratuito' => !empty($e['gratuito']), 'preco' => $tx($e['preco'] ?? '', 80),
+            'ingressos' => $url($e['ingressos'] ?? ''), 'fonte' => $fonte, 'status' => in_array($e['status'] ?? '', ['confirmado', 'adiado', 'cancelado', 'esgotado'], true) ? $e['status'] : 'confirmado', 'obs' => $tx($e['obs'] ?? '', 200), 'destaque' => !empty($e['destaque']), 'at' => time()];
+          if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $x['titulo'] === '' || $fonte === '') { $err[] = $i; continue; }
+          $key = mb_strtolower($x['titulo'] . '|' . $x['cidade'] . '|' . $d); $id = preg_replace('/[^a-z0-9]/', '', (string)($e['id'] ?? '')); $pos = -1;
+          foreach ($A as $j => $o) if (($id !== '' && ($o['id'] ?? '') === $id) || mb_strtolower(($o['titulo'] ?? '') . '|' . ($o['cidade'] ?? '') . '|' . ($o['data'] ?? '')) === $key) { $pos = $j; break; }
+          if ($pos >= 0) { if (($A[$pos]['por'] ?? '') === 'painel') { $err[] = $i; continue; } $x['id'] = $A[$pos]['id']; $x['criado'] = $A[$pos]['criado'] ?? time(); if (!empty($A[$pos]['news'])) $x['news'] = $A[$pos]['news']; $A[$pos] = $x; }
+          else { $x['id'] = bin2hex(random_bytes(5)); $x['criado'] = time(); $A[] = $x; }
+          $ok++;
+        }
+        $lim = (new DateTime('-3 days', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+        $A = array_values(array_filter($A, fn($o) => max($o['data'] ?? '', $o['fim'] ?? '') >= $lim)); $A = array_slice($A, -1500);
+        wr('culagenda', $A);
+        if ($ok) { $P = culdep(); array_unshift($P['log'], ['t' => time(), 'ag' => 2, 'm' => 'Atualizou a Agenda Cultural: ' . $ok . ' evento(s)']); $P['log'] = array_slice($P['log'], 0, 80); wr('culdep', $P); }
+      });
+      out(['ok' => true, 'gravados' => $ok, 'recusados' => $err, 'regra' => 'Cada evento precisa de titulo, data (AAAA-MM-DD) e fonte oficial (https). Só eventos em Goiás.']);
+    }
+    // cul_publish
+    $tipo = ($in['tipo'] ?? '') === 'grande' ? 'grande' : 'semana'; $sem = $now->format('o-\WW');
+    $ext = $tipo === 'semana' ? 'semana:' . $sem : preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? ''));
+    $m = ['ext' => $ext, 'tipo' => $tipo, 'semana' => $sem, 'title' => $tx($in['title'] ?? '', 140), 'description' => $tx($in['description'] ?? '', 300), 'body' => mb_substr(trim(strip_tags(str_replace("\r", '', (string)($in['body'] ?? '')))), 0, 15000), 'fontes' => [],
+      'eventos' => array_values(array_filter(array_map(fn($x) => preg_replace('/[^a-z0-9]/', '', (string)$x), (array)($in['eventos'] ?? []))))];
+    foreach (array_slice((array)($in['fontes'] ?? []), 0, 10) as $f) { if (is_array($f) && ($u = $url($f['url'] ?? '')) !== '') $m['fontes'][] = ['nome' => $tx($f['nome'] ?? '', 160) ?: (string)parse_url($u, PHP_URL_HOST), 'url' => $u]; }
+    if ($ext === '' || $m['title'] === '' || $m['description'] === '' || $m['body'] === '' || !$m['fontes']) fail('Faltam ext (na matéria de grande evento), title, description, body ou fontes.');
+    $res = locked(function () use ($m, $tipo, $sem, $now) {
+      $P = culdep(); if (empty($P['cfg']['on'])) return ['err' => 'Publicação da Cultura desligada pelo dono.'];
+      if (in_array($m['ext'], $P['done'], true)) return ['dup' => true];
+      foreach ($P['agendadas'] as $x) if (($x['m']['ext'] ?? '') === $m['ext']) return ['dup' => true];
+      if ($tipo === 'grande') {
+        foreach ($P['pub'] as $x) if (($x['semana'] ?? '') === $sem && ($x['tipo'] ?? '') === 'grande') return ['lim' => 'A matéria extra de grande evento desta semana já saiu.'];
+        $h = (int)$now->format('G'); if ($h < 7 || $h >= 22) return ['lim' => 'Fora do horário de publicação (7h às 22h).'];
+        $P['done'][] = $m['ext']; wr('culdep', $P); $n = culPublicaAgora($m); return $n ? ['id' => $n['id']] : ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
+      }
+      // matéria da semana: sai na sexta às 7h (se já passou desse horário na semana, sai agora)
+      $sexta = (clone $now)->setISODate((int)$now->format('o'), (int)$now->format('W'), 5)->setTime(7, 0);
+      $P['done'][] = $m['ext']; $P['done'] = array_slice($P['done'], -800);
+      if ($now < $sexta) { $P['agendadas'][] = ['quando' => $sexta->getTimestamp(), 'm' => $m]; array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Matéria da semana pronta, agendada para sexta às 7h: “' . mb_substr($m['title'], 0, 80) . '”']); $P['log'] = array_slice($P['log'], 0, 80); wr('culdep', $P); return ['agendada' => $sexta->format('d/m H:i')]; }
+      wr('culdep', $P); $n = culPublicaAgora($m); return $n ? ['id' => $n['id']] : ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
+    });
+    if (!empty($res['dup'])) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi feita.']);
+    if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
+    if (!empty($res['err'])) fail($res['err'], 409);
+    if (!empty($res['agendada'])) out(['ok' => true, 'agendada' => $res['agendada'], 'msg' => 'Matéria guardada; vai ao ar sozinha na sexta às 7h.']);
+    out(['ok' => true, 'id' => $res['id'], 'url' => admUrl($res['id'], $m['title'])]);
+
+  /* ---------- Guia Gastronômico e Agenda Cultural: painel ---------- */
+  case 'guia_get':
+    me(); $G = guiaDb(); $T = guiaTop($G); $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+    foreach ($G['itens'] as &$x) { $x['fim'] = guiaFim($x['parceiro'] ?? []); $x['ativo'] = guiaAtivo($x, $hoje); } unset($x);
+    out(['ok' => true, 'cfg' => $G['cfg'], 'cats' => array_map(fn($c) => ['k' => $c[0], 'n' => $c[1], 'g' => $c[2]], GUIA_CATS), 'itens' => $G['itens'], 'top' => $T['top'], 'fila' => $T['fila'], 'log' => $G['log'], 'hoje' => $hoje]);
+  case 'guia_save':
+    me(); $in = json_decode((string)($_POST['data'] ?? ''), true); if (!is_array($in)) fail('Dados inválidos.');
+    $r = locked(function () use ($in) {
+      $G = guiaDb(); $id = preg_replace('/[^a-z0-9]/', '', (string)($in['id'] ?? '')); $pos = -1;
+      foreach ($G['itens'] as $j => $o) if ($o['id'] === $id) { $pos = $j; break; }
+      $old = $pos >= 0 ? $G['itens'][$pos] : []; $x = guiaLimpa($in, $old); if ($x['nome'] === '') return ['err' => 'Informe o nome do restaurante.'];
+      $pc = (array)($in['parceiro'] ?? []); $po = (array)($old['parceiro'] ?? []);
+      $mo = in_array((int)($pc['ctMonths'] ?? 0), [1, 2, 3, 6, 12], true) ? (int)$pc['ctMonths'] : (int)($po['ctMonths'] ?? 1);
+      $bt = in_array($pc['bonus']['tipo'] ?? '', ['', 'cortesia', 'meses'], true) ? ($pc['bonus']['tipo'] ?? '') : '';
+      $x['parceiro'] = ['on' => !empty($pc['on']), 'cliente' => mb_substr(trim(strip_tags((string)($pc['cliente'] ?? ''))), 0, 80), 'ctStart' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($pc['ctStart'] ?? '')) ? $pc['ctStart'] : (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'),
+        'ctMonths' => $mo, 'valor' => max(0, (float)str_replace(',', '.', (string)($pc['valor'] ?? ($G['cfg']['precos'][(string)$mo] ?? 0)))), 'bonus' => ['tipo' => $bt, 'meses' => $bt === 'meses' ? max(1, min(12, (int)($pc['bonus']['meses'] ?? 1))) : 0],
+        'obs' => mb_substr(trim(strip_tags((string)($pc['obs'] ?? ''))), 0, 500), 'ordem' => (int)($po['ordem'] ?? 99), 'desde' => (int)($po['desde'] ?? time()), 'visto' => $po['visto'] ?? ''];
+      if ($pos >= 0) $G['itens'][$pos] = array_merge($old, $x, ['upd' => time(), 'por' => 'painel']);
+      else { $id = bin2hex(random_bytes(5)); $G['itens'][] = ['id' => $id, 'at' => time(), 'upd' => time(), 'por' => 'painel'] + $x; }
+      wr('guia', $G); return ['id' => $id ?: $old['id']];
+    });
+    if (!empty($r['err'])) fail($r['err']); out(['ok' => true, 'id' => $r['id']]);
+  case 'guia_acao':
+    me(); $id = preg_replace('/[^a-z0-9]/', '', p('id', 20)); $acao = p('acao', 20);
+    $r = locked(function () use ($id, $acao) {
+      $G = guiaDb(); $pos = -1; foreach ($G['itens'] as $j => $o) if ($o['id'] === $id) { $pos = $j; break; }
+      if ($pos < 0) return ['err' => 'Restaurante não encontrado.'];
+      if ($acao === 'excluir') { array_splice($G['itens'], $pos, 1); wr('guia', $G); return ['msg' => 'Restaurante excluído do guia.']; }
+      if ($acao === 'ocultar') { $G['itens'][$pos]['oculto'] = empty($G['itens'][$pos]['oculto']); wr('guia', $G); return ['msg' => !empty($G['itens'][$pos]['oculto']) ? 'Restaurante escondido do site.' : 'Restaurante de volta ao site.']; }
+      if ($acao === 'visto') { $G['itens'][$pos]['parceiro']['visto'] = guiaFim($G['itens'][$pos]['parceiro']); wr('guia', $G); return ['msg' => 'Aviso marcado como visto.']; }
+      if (preg_match('/^renovar(\d+)$/', $acao, $m) && in_array((int)$m[1], [1, 2, 3, 6, 12], true)) {
+        $c = $G['itens'][$pos]['parceiro']; $fim = guiaFim($c); $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'); $n = (int)$m[1];
+        if ($fim !== '' && $fim >= $hoje && !empty($c['on'])) $c = array_merge($c, ['ctMonths' => (int)$c['ctMonths'] + $n, 'valor' => (float)($c['valor'] ?? 0) + (float)($G['cfg']['precos'][$m[1]] ?? 0), 'visto' => '']); // em vigor: soma os meses ao contrato atual
+        else $c = array_merge($c, ['on' => true, 'ctStart' => $hoje, 'ctMonths' => $n, 'valor' => (float)($G['cfg']['precos'][$m[1]] ?? 0), 'bonus' => ['tipo' => '', 'meses' => 0], 'visto' => '', 'desde' => time()]);
+        $G['itens'][$pos]['parceiro'] = $c;
+        wr('guia', $G); return ['msg' => 'Contrato renovado por ' . $m[1] . ' mês(es).'];
+      }
+      if ($acao === 'subir' || $acao === 'descer') {
+        $T = guiaTop($G); $ord = array_merge($T['top'], $T['fila']); $k = array_search($id, $ord, true); if ($k === false) return ['err' => 'Só parceiros com contrato em vigor têm posição.'];
+        $j = $acao === 'subir' ? $k - 1 : $k + 1; if ($j < 0 || $j >= count($ord)) return ['msg' => 'Já está no limite.'];
+        [$ord[$k], $ord[$j]] = [$ord[$j], $ord[$k]];
+        foreach ($G['itens'] as &$o) { $q = array_search($o['id'], $ord, true); if ($q !== false) $o['parceiro']['ordem'] = $q + 1; } unset($o);
+        wr('guia', $G); return ['msg' => 'Posição atualizada.'];
+      }
+      return ['err' => 'Ação inválida.'];
+    });
+    if (!empty($r['err'])) fail($r['err']); out(['ok' => true, 'msg' => $r['msg']]);
+  case 'guia_cfg':
+    owner(); $in = json_decode((string)($_POST['data'] ?? ''), true); if (!is_array($in)) fail('Dados inválidos.');
+    locked(function () use ($in) { $G = guiaDb(); foreach (['1', '2', '3', '6', '12'] as $m) if (isset($in['precos'][$m])) $G['cfg']['precos'][$m] = max(0, (float)str_replace(',', '.', (string)$in['precos'][$m])); if (isset($in['vagas'])) $G['cfg']['vagas'] = max(1, min(30, (int)$in['vagas'])); wr('guia', $G); });
+    out(['ok' => true]);
+  case 'cul_get':
+    me(); try { culPendentes(); } catch (Throwable $e) {} $P = culdep();
+    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => CUL_SIGN, 'aviso' => CUL_AVISO, 'pub' => array_slice($P['pub'], 0, 40), 'agendadas' => array_map(fn($x) => ['title' => $x['m']['title'], 'quando' => (int)$x['quando']], $P['agendadas']), 'log' => $P['log'], 'agenda' => culAgenda()]);
+  case 'cul_cfg':
+    owner(); locked(function () { $P = culdep(); $P['cfg']['on'] = p('on', 1) === '1'; wr('culdep', $P); }); out(['ok' => true]);
+  case 'cul_evento_del':
+    me(); $id = preg_replace('/[^a-z0-9]/', '', p('id', 20));
+    locked(function () use ($id) { $A = rd('culagenda') ?: []; wr('culagenda', array_values(array_filter($A, fn($o) => ($o['id'] ?? '') !== $id))); }); out(['ok' => true]);
+  case 'cul_evento_save':
+    me(); $e = json_decode((string)($_POST['data'] ?? ''), true); if (!is_array($e)) fail('Dados inválidos.');
+    $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n); $u = fn($v) => preg_match('~^https?://[^\s"<>]{4,400}$~', (string)$v) ? (string)$v : '';
+    $x = ['titulo' => $tx($e['titulo'] ?? '', 140), 'tipo' => in_array($e['tipo'] ?? '', CUL_TIPOS, true) ? $e['tipo'] : 'outros', 'cidade' => $tx($e['cidade'] ?? '', 80) ?: 'Goiânia', 'uf' => 'GO', 'local' => $tx($e['local'] ?? '', 140), 'data' => (string)($e['data'] ?? ''), 'fim' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($e['fim'] ?? '')) ? $e['fim'] : '',
+      'hora' => preg_match('/^\d{2}:\d{2}$/', (string)($e['hora'] ?? '')) ? $e['hora'] : '', 'gratuito' => !empty($e['gratuito']), 'preco' => $tx($e['preco'] ?? '', 80), 'ingressos' => $u($e['ingressos'] ?? ''), 'fonte' => $u($e['fonte'] ?? ''), 'status' => 'confirmado', 'obs' => $tx($e['obs'] ?? '', 200), 'destaque' => !empty($e['destaque']), 'at' => time(), 'por' => 'painel'];
+    if ($x['titulo'] === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $x['data'])) fail('Informe o nome do evento e a data.');
+    $id = preg_replace('/[^a-z0-9]/', '', (string)($e['id'] ?? ''));
+    locked(function () use ($x, $id) { $A = rd('culagenda') ?: []; $pos = -1; foreach ($A as $j => $o) if ($id !== '' && ($o['id'] ?? '') === $id) $pos = $j;
+      if ($pos >= 0) { $x['id'] = $id; $x['criado'] = $A[$pos]['criado'] ?? time(); $A[$pos] = $x; } else { $x['id'] = bin2hex(random_bytes(5)); $x['criado'] = time(); $A[] = $x; } wr('culagenda', $A); });
+    out(['ok' => true]);
 
   case 'sj_get':
     me(); $P = sjdep();
