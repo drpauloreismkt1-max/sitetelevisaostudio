@@ -1565,26 +1565,23 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     return {
       content: {
         settings: {
-          siteName: 'Televisão Studio', brand: 'TELEVISÃO TV',
+          siteName: 'Televisão Studio', brand: 'Televisão Studio & Paulo Reis TV',
           tagline: 'Produtora, estúdio de gravação e canal de TV. Seu conteúdo com qualidade de televisão.',
           about: 'Studios equipados para gravação de programas, podcasts, entrevistas, comerciais e conteúdo para redes sociais. Iluminação profissional, chroma key, áudio tratado e edição no mesmo lugar.',
-          whatsapp: '11999990000', phone: '(11) 3333-0000', email: 'contato@exemplo.com.br',
-          address: 'Av. Paulista, 1000 - Bela Vista, São Paulo - SP', mapsUrl: '', hours: 'Segunda a sexta, 9h às 19h · sábado, 9h às 13h',
-          ctaText: 'Agendar gravação', youtubeChannel: 'https://www.youtube.com/', domains: ''
+          whatsapp: '', phone: '', email: '',
+          address: 'Rua 10, nº 250, Qd. B-6, Lt. 5/9, 2º andar, Sala 202, Ed. Trade Center, Setor Oeste, Goiânia - GO, CEP 74120-020', mapsUrl: '', hours: 'Segunda a sexta, 9h às 19h · sábado, 9h às 13h',
+          ctaText: 'Agendar gravação', youtubeChannel: 'https://www.youtube.com/@televisaostudio', domains: ''
         },
         stories: [
-          { id: 'st1', created: t - 1800, file: SEED.story, fileKind: 'video', caption: 'Bastidores de hoje', link: '', linkText: '', duration: 24, expires: t + 22 * 3600 },
-          { id: 'st2', created: t - 7200, file: SEED.story2, fileKind: 'image', caption: 'Agenda de novembro', link: 'https://wa.me/5511999990000', linkText: 'Agendar', duration: 168, expires: t + 6 * 86400 }
+          { id: 'st1', created: t - 1800, file: SEED.story, fileKind: 'video', caption: 'Bastidores de hoje', link: '', linkText: '', duration: 24, expires: t + 22 * 3600 }
         ],
         highlights: { mode: 'auto', items: ['', '', '', ''] },
         advertisers: [
-          { id: 'a1', created: t, name: 'Televisão Studio', contact: 'Equipe comercial', phone: '', email: '', link: '', notes: 'Anúncios da própria emissora (exemplo).' },
-          { id: 'a2', created: t, name: 'Loja Bella Moda', contact: 'Exemplo de cliente', phone: '', email: '', link: '', notes: 'Cliente de exemplo para testar o fluxo.' }
+          { id: 'a1', created: t, name: 'Televisão Studio', contact: 'Equipe comercial', phone: '', email: '', link: '', notes: 'Anúncios da própria emissora (exemplo).' }
         ],
         commercials: [
           { id: 'c1', created: t, source: 'upload', file: SEED.bumper, fileKind: 'video', orientation: 'h', title: 'Vinheta Televisão Studio', description: 'No ar no canal e nas redes', advId: 'a1', ctStart: ctD(-12), ctMonths: 3, pl_tv: '1', pl_live: '1' },
-          { id: 'c2', created: t, source: 'upload', file: SEED.ad2, fileKind: 'image', orientation: 'h', title: 'Seu comercial com padrão de TV', description: 'Roteiro, gravação e edição em um só lugar', advId: 'a1', ctStart: ctMonthAgo(1, 3), ctMonths: 1, pl_tv: '1', pl_news: '1', pl_art: '1' },
-          { id: 'c3', created: t, source: 'youtube', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', cover: SEED.vid2, orientation: 'h', title: 'Comercial Loja Bella Moda', description: 'Gravado no chroma key', advId: 'a2', ctStart: ctMonthAgo(2, -4), ctMonths: 2, pl_tv: '1', pl_news: '1', pl_art: '1', pl_live: '1' }
+          { id: 'c2', created: t, source: 'upload', file: SEED.ad2, fileKind: 'image', orientation: 'h', title: 'Seu comercial com padrão de TV', description: 'Roteiro, gravação e edição em um só lugar', advId: 'a1', ctStart: ctMonthAgo(1, 3), ctMonths: 1, pl_tv: '1', pl_news: '1', pl_art: '1' }
         ],
         programs: [
           { id: 'p1', created: t, source: 'youtube', orientation: 'h', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', cover: SEED.prog1, coverGen: { style: 'laranja', title: 'Programa Conexão', sub: 'Entrevistas com empreendedores', sync: true }, title: 'Programa Conexão', description: 'Entrevistas semanais com empreendedores da região.' },
@@ -1908,7 +1905,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     SRV.ready = pre.then(function (j) {
       if (j && j.ok && j.content) { usouSnap = true; return j; } // abre já com o conteúdo do arquivo estático
       return pubServidor();
-    }).then(pubAplica).catch(function () { SRV.on = false; }).then(function () {
+    }).then(pubAplica).catch(function () { SRV.on = false; window.TVS_FALHOU = true; }).then(function () {
       clearTimeout(srvT); document.documentElement.classList.remove('srv-wait'); refresh();
       if (!usouSnap) return;
       // confirma com o servidor em segundo plano: votos das enquetes e alguma mudança de última hora
@@ -3215,7 +3212,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function footer() {
     var soc = C.socials.map(function (s) { return '<a data-net="' + esc(s.network) + '" href="' + esc(safeUrl(s.url)) + '" target="_blank" rel="noopener" aria-label="' + esc(s.label || (SOC[s.network] || SOC.outro)[0]) + '">' + socIcon(s.network) + '</a>'; }).join('');
     return '<footer class="footer"><img src="' + IMG.wordmark + '" alt="Televisão Studio"><div>' +
-      (S.address ? '<p>' + esc(S.address) + '</p>' : '') + '<p>© ' + new Date().getFullYear() + ' ' + esc(/^TELEVIS[ÃA]O TV$/i.test(S.brand || '') || !S.brand ? 'Televisão Studio' : S.brand) + '. Todos os direitos reservados.</p><p><a class="ft-link" href="/quem-somos.php">Quem somos</a> · <a class="ft-link" href="/politica-editorial.php">Política editorial</a></p>' + (portalOn() && C.expediente && C.expediente.on ? '<p><a class="ft-link" href="#expediente">Expediente</a></p>' : '') + (portalOn() && (C.news || []).length ? '<p><a class="ft-link" href="/noticias.php">Arquivo de notícias</a></p>' : '') + '</div>' +
+      (S.address ? '<p>' + esc(S.address) + '</p>' : '') + '<p>© ' + new Date().getFullYear() + ' ' + esc(/^TELEVIS[ÃA]O TV$/i.test(S.brand || '') || !S.brand || S.brand === 'Televisão Studio' ? 'Televisão Studio & Paulo Reis TV' : S.brand) + '. Todos os direitos reservados.</p><p><a class="ft-link" href="/quem-somos.php">Quem somos</a> · <a class="ft-link" href="/politica-editorial.php">Política editorial</a></p>' + (portalOn() && C.expediente && C.expediente.on ? '<p><a class="ft-link" href="#expediente">Expediente</a></p>' : '') + (portalOn() && (C.news || []).length ? '<p><a class="ft-link" href="/noticias.php">Arquivo de notícias</a></p>' : '') + '</div>' +
       (soc ? '<div class="social-icons">' + soc + '</div>' : '') + '</footer>';
   }
 
@@ -3696,6 +3693,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var r = route();
     document.querySelectorAll('a[href="#noticias"]').forEach(function (a) { if (a.closest('.topnav, .tabbar')) a.hidden = !portalOn(); });
     clearTimeout(tv.timer);
+    if (window.TVS_FALHOU) { // sem conexão com o servidor: nunca mostra conteúdo de exemplo no site real
+      main.innerHTML = '<section class="view"><div class="empty" style="margin-top:40px"><strong>Não foi possível carregar as notícias agora</strong>Verifique a sua internet e tente de novo.<p style="margin-top:16px"><button class="btn btn-primary" type="button" onclick="location.reload()">Tentar de novo</button></p><p style="margin-top:12px"><a href="/noticias.php">Ver as últimas notícias</a></p></div></section>';
+      return;
+    }
     main.innerHTML = '<section class="view">' + views[r]() + '</section>';
     document.querySelectorAll('[data-tab], .topnav a').forEach(function (a) {
       var on = a.getAttribute('href') === '#' + r;
@@ -4408,7 +4409,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (w === 'studio') return h + lpPanel();
     var f = '';
     if (w === 'contrato') f = ctrPanel(); else {
-    f += '<div class="pk-box"><h3>Cliente e validade</h3><div class="pk-row">' + pkIn('client', 'Nome do cliente', { ph: 'Ex.: Loja Bella Moda' }) + pkIn('validity', 'Validade (dias)', { num: 1, step: 1, cls: 'sm' }) + '</div></div>';
+    f += '<div class="pk-box"><h3>Cliente e validade</h3><div class="pk-row">' + pkIn('client', 'Nome do cliente', { ph: 'Ex.: nome da empresa' }) + pkIn('validity', 'Validade (dias)', { num: 1, step: 1, cls: 'sm' }) + '</div></div>';
     if (w === 'pacotes') {
       f += '<div class="pk-box"><h3>Quem somos</h3>' + pkIn('intro', 'Texto de apresentação', { ta: 1, rows: 4 }) +
         '<p class="pk-warn">Os números abaixo são de exemplo e começam desligados. Troque pelos números reais do canal e ligue a chave dos que devem aparecer para o cliente.</p><div class="pk-grid2">' +
@@ -5073,7 +5074,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (canSee('anunciantes')) chips.push('Qual comercial teve mais cliques?');
     if (canSee('news')) chips.push('Quais notícias de Saúde eu publiquei?');
     if (canSee('redacao')) chips.push('O que está parado na Redação?');
-    if (canSee('anunciantes')) chips.push('O que a Loja Bella Moda comprou?');
+    if (canSee('anunciantes')) chips.push('Quais anunciantes estão com contrato ativo?');
     if (canSee('aovivo')) chips.push('Qual programa está no ar agora?');
     return '<h2>Pergunte em linguagem simples</h2><p class="hint">O assistente responde só com os dados do portal' + (ST.viewAs ? ' que esta pessoa pode ver' : '') + '. Se a informação não estiver aqui, ele avisa.</p>' +
       '<div class="ai-chips">' + chips.map(function (c) { return '<button data-ai-chip>' + esc(c) + '</button>'; }).join('') + '</div>' +
@@ -5705,7 +5706,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     return '<div class="work-head"><h1>Anunciantes</h1><button class="btn btn-primary" data-adv-new="adv:">' + ico('plus') + 'Novo anunciante</button></div>' +
       '<p class="work-lead">Tudo o que cada cliente comprou fica junto: os <b>comerciais</b> (vídeo ou imagem que passa na TV do Início, em Notícias, dentro das matérias e no Ao vivo) e as <b>matérias publicitárias</b> (matérias pagas, que aparecem em Notícias). No site, o comercial leva a etiqueta laranja “Comercial” e a matéria publicitária, a etiqueta amarela “Publicidade”. O relatório de cada anunciante está em Métricas.</p>' +
       '<details class="adv-help"><summary>Qual a diferença entre Comercial e Matéria publicitária?</summary><div class="adv-hg">' +
-        '<div><span class="adv-k com">Comercial</span><p><b>É o anúncio pronto do cliente</b>: um vídeo ou uma imagem, como na TV.</p><ul><li>Passa na TV do Início, em Notícias, no fim das matérias e no Ao vivo. Você escolhe onde.</li><li>Quando há vários no mesmo espaço, eles se revezam.</li><li>Pode levar para o WhatsApp ou o site do cliente.</li><li>No site, leva a etiqueta laranja “Comercial”.</li><li>Mede visualizações e cliques.</li></ul><small>Exemplo: o vídeo de 30 segundos da Loja Bella Moda.</small></div>' +
+        '<div><span class="adv-k com">Comercial</span><p><b>É o anúncio pronto do cliente</b>: um vídeo ou uma imagem, como na TV.</p><ul><li>Passa na TV do Início, em Notícias, no fim das matérias e no Ao vivo. Você escolhe onde.</li><li>Quando há vários no mesmo espaço, eles se revezam.</li><li>Pode levar para o WhatsApp ou o site do cliente.</li><li>No site, leva a etiqueta laranja “Comercial”.</li><li>Mede visualizações e cliques.</li></ul><small>Exemplo: o vídeo de 30 segundos de uma loja anunciante.</small></div>' +
         '<div><span class="adv-k pat">Matéria publicitária</span><p><b>É um texto em formato de notícia</b>, pago pelo cliente, para contar a história dele com mais detalhes.</p><ul><li>Aparece na lista de Notícias, com foto, título e texto.</li><li>Leva sempre a etiqueta “Publicidade”, para o leitor saber que é conteúdo pago.</li><li>Não passa pela fila da Redação: é cadastrada pela equipe comercial.</li><li>Mede quantas vezes foi lida.</li></ul><small>Exemplo: “Padaria lança pão de queijo recheado”.</small></div>' +
         '</div><p class="adv-hn">No site, cada um tem sua etiqueta: <span class="adv-k com">Comercial</span> em laranja e <span class="adv-k pat">Publicidade</span> em amarelo. As duas avisam ao visitante que é conteúdo pago.</p></details>' +
       '<button class="pk-go" data-tab-go="pacotes">' + ico('box') + '<span><b>Pacotes e propostas comerciais</b><small>Monte a proposta para o cliente e baixe em PDF</small></span><i>›</i></button>' +
