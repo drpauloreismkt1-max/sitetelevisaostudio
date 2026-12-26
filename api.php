@@ -1545,6 +1545,11 @@ switch ($a) {
     });
     out(['ok' => true, 'id' => $res['id'], 'url' => admUrl($res['id'], $title)]);
 
+  case 'yt_info': // agentes: duração e título de um vídeo do YouTube (mesma consulta do botão de duração do painel)
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    $vid = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_POST['id'] ?? '')); if (strlen($vid) !== 11) fail('Link inválido.');
+    out(['ok' => true] + ytInfo($vid) + ['migr' => is_file($D . '/.migr-codigo-1') ? json_decode((string)file_get_contents($D . '/.migr-codigo-1'), true) : null]);
   case 'dm2_get':
     me(); $P = dm2dep();
     out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => DM2_SIGN, 'aviso' => DM2_AVISO, 'hoje' => dm2Today($P), 'podePublicar' => dm2Can($P), 'motivo' => dm2Can($P, true), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log']]);
