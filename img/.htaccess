@@ -2,3 +2,5 @@
 <IfModule mod_headers.c>
   Header set Cache-Control "public, max-age=2592000"
 </IfModule>
+# o servidor não conhecia o tipo .webp
+AddType image/webp .webp
