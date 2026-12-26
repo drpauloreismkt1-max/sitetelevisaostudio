@@ -704,7 +704,8 @@ switch ($a) {
     $sec = 0;
     if (preg_match('/"lengthSeconds"\s*:\s*"(\d+)"/', $html, $m)) $sec = (int)$m[1];
     elseif (preg_match('/itemprop="duration" content="PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"/', $html, $m)) $sec = (int)($m[1] ?? 0) * 3600 + (int)($m[2] ?? 0) * 60 + (int)($m[3] ?? 0);
-    out(['ok' => $sec > 0, 'dur' => $sec]);
+    $tit = preg_match('~<meta property="og:title" content="([^"]*)"~', $html, $m) ? mb_substr(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'), 0, 140) : '';
+    out(['ok' => $sec > 0 || $tit !== '', 'dur' => $sec, 'title' => $tit]);
 
   case 'pub':
     try { autoRun(); } catch (Throwable $e) {}
