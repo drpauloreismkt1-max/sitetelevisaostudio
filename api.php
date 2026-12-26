@@ -1127,7 +1127,7 @@ switch ($a) {
         'operacao' => ['publicadasHoje' => $pubHoje, 'porEditoria' => $porEd, 'ultimaPublicacao' => $last ? date('c', $last) : null, 'rascunhosNaFila' => count($cx['drafts'] ?? []) + count($st['content']['drafts'] ?? []),
           'redacaoHoje' => autoToday($AU, 'rd'), 'brasiliaHoje' => autoToday($AU, 'bm'), 'drPauloHoje' => prToday(prdep()), 'sertanejoHoje' => sjToday(sjdep()), 'agendaSertaneja' => count(sjAgenda()),
           'audiencia' => ['hoje' => ['visitas' => (int)($d0['pv'] ?? 0), 'visitantes' => (int)($d0['uv'] ?? 0)], 'ontem' => ['visitas' => (int)($d1['pv'] ?? 0), 'visitantes' => (int)($d1['uv'] ?? 0)], 'agora' => stLive()]],
-        'relatorioDeHojeFeito' => $relHoje, 'alertasAbertos' => count(array_filter($A['alertas'], fn($x) => empty($x['visto']))), 'log' => array_slice($A['log'], 0, 12)]);
+        'servidor' => ['indexGravavel' => is_writable(__DIR__ . '/index.html'), 'pastaGravavel' => is_writable(__DIR__), 'sapi' => PHP_SAPI],'relatorioDeHojeFeito' => $relHoje, 'alertasAbertos' => count(array_filter($A['alertas'], fn($x) => empty($x['visto']))), 'log' => array_slice($A['log'], 0, 12)]);
     }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
     $ag = max(0, min(14, (int)($in['ag'] ?? 0))); $nota = mb_substr(trim(strip_tags((string)($in['nota'] ?? $in['msg'] ?? ''))), 0, 400);
