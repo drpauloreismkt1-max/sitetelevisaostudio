@@ -64,6 +64,18 @@ function wrRaw(string $n, string $json): void {
   global $D; $f = "$D/$n.php"; $t = "$D/.tmp-" . bin2hex(random_bytes(6)) . '.php';
   if (file_put_contents($t, HEAD . $json) === false) fail('Não foi possível gravar no servidor. Verifique a permissão da pasta "dados".', 500);
   rename($t, $f);
+  if ($n === 'publico' || $n === 'meta') snapAgendar();
+}
+/* conteúdo inicial do site num arquivo estático (/conteudo-inicial.json):
+   o celular começa a baixar junto com a página, sem esperar o PHP, e a tela abre mais rápido */
+function snapAgendar(): void { static $ag = false; if ($ag) return; $ag = true; register_shutdown_function('snapGravar'); }
+function snapGravar(): void {
+  try {
+    clearstatcache(); $raw = pubLight(); if ($raw === null) return;
+    $j = '{"ok":true,"snap":1,"rev":' . rev() . ',"votes":{},"content":' . $raw . '}';
+    $f = __DIR__ . '/conteudo-inicial.json'; $t = __DIR__ . '/.ci-' . bin2hex(random_bytes(5)) . '.json';
+    if (@file_put_contents($t, $j) !== false) { @chmod($t, 0644); @rename($t, $f); }
+  } catch (Throwable $e) {}
 }
 function wr(string $n, $v): void { wrRaw($n, json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
 function locked(callable $fn) {
@@ -696,6 +708,8 @@ switch ($a) {
 
   case 'pub':
     try { autoRun(); } catch (Throwable $e) {}
+    $ci = __DIR__ . '/conteudo-inicial.json';
+    if (!is_file($ci) || filemtime($ci) < filemtime("$D/publico.php")) snapAgendar();
     $raw = pubLight();
     if ($raw === null) out(['ok' => true, 'empty' => true]);
     $votes = rd('votos') ?: [];
