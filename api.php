@@ -66,15 +66,15 @@ function wrRaw(string $n, string $json): void {
   rename($t, $f);
   if ($n === 'publico' || $n === 'meta') snapAgendar();
 }
-/* conteúdo inicial do site num arquivo estático (/conteudo-inicial.json):
+/* conteúdo inicial do site num arquivo estático (/conteudo-inicial.js; .js para o Apache comprimir):
    o celular começa a baixar junto com a página, sem esperar o PHP, e a tela abre mais rápido */
 function snapAgendar(): void { static $ag = false; if ($ag) return; $ag = true; register_shutdown_function('snapGravar'); }
 function snapGravar(): void {
   try {
     clearstatcache(); $raw = pubLight(); if ($raw === null) return;
     $j = '{"ok":true,"snap":1,"rev":' . rev() . ',"votes":{},"content":' . $raw . '}';
-    $f = __DIR__ . '/conteudo-inicial.json'; $t = __DIR__ . '/.ci-' . bin2hex(random_bytes(5)) . '.json';
-    if (@file_put_contents($t, $j) !== false) { @chmod($t, 0644); @rename($t, $f); }
+    $f = __DIR__ . '/conteudo-inicial.js'; $t = __DIR__ . '/.ci-' . bin2hex(random_bytes(5)) . '.json';
+    if (@file_put_contents($t, $j) !== false) { @chmod($t, 0644); @rename($t, $f); } @unlink(__DIR__ . '/conteudo-inicial.json');
   } catch (Throwable $e) {}
 }
 function wr(string $n, $v): void { wrRaw($n, json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
@@ -708,7 +708,7 @@ switch ($a) {
 
   case 'pub':
     try { autoRun(); } catch (Throwable $e) {}
-    $ci = __DIR__ . '/conteudo-inicial.json';
+    $ci = __DIR__ . '/conteudo-inicial.js';
     if (!is_file($ci) || filemtime($ci) < filemtime("$D/publico.php")) snapAgendar();
     $raw = pubLight();
     if ($raw === null) out(['ok' => true, 'empty' => true]);
