@@ -1442,10 +1442,10 @@ switch ($a) {
       $id = locked(function () use ($ext, $dia, $x) {
         $L = rd('dm2pautas') ?: []; $id = '';
         foreach ($L as $k => $o) if (($o['ext'] ?? '') === $ext) { $id = $k; break; }
-        if ($id !== '' && ($L[$id]['st'] ?? '') === 'publicada') return ['err' => 'Essa pauta já virou matéria.'];
         $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
         $na = count(array_filter($L, fn($o) => ($o['st'] ?? '') === 'fila' && ($o['dia'] ?? '') === $dia && ($o['ext'] ?? '') !== $ext));
         $jaPub = in_array($ext, dm2dep()['done'], true);
+        if ($id !== '' && ($L[$id]['st'] ?? '') === 'publicada' && !$jaPub) return ['err' => 'Essa pauta já virou matéria.'];
         if ($id === '' && $na >= 2 && !$jaPub) return ['err' => 'Já existem 2 pautas na fila para ' . $dia . '.'];
         if ($id === '') $id = bin2hex(random_bytes(5));
         $P0 = dm2dep(); $pubN = null; foreach ($P0['pub'] as $q) if (($q['ext'] ?? '') === $ext && !empty($q['id'])) { $pubN = $q; break; } // matéria já publicada: o roteiro fica como pauta do dia dela
