@@ -737,6 +737,13 @@ main,.work{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:ma
 .ptv-foot strong{color:var(--text)}
 .ptv-foot .x{color:var(--o2);font-weight:800}
 .ptv.on .ptv-foot{display:none}
+.ptv-seg{display:flex;gap:6px;margin:0 0 12px}
+.ptv-seg button{flex:1;min-height:40px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.ptv-seg button[aria-pressed=true]{background:var(--orange);color:#160700;border-color:transparent}
+.ptv-seg .dot{width:7px;height:7px;border-radius:50%;background:#ff3d00}
+.ptv-seg button[aria-pressed=true] .dot{background:#fff}
+.ptv-stage video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+.ptv-err{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;font-size:14px;color:#fff;background:#000}
 .prtv-navbtn{position:relative;margin:6px 0 !important;background:var(--orange) !important;color:#160700 !important;border:1px solid rgba(255,255,255,.25) !important;box-shadow:0 6px 22px rgba(255,122,0,.35);font-weight:800 !important}.prtv-navbtn small{display:block;font-size:11px;font-weight:600;opacity:.8;line-height:1.1}.prtv-navbtn>span:first-of-type{display:flex;flex-direction:column;align-items:flex-start;text-align:left;flex:1}.prtv-navbtn svg{color:#160700 !important;stroke:#160700 !important}.prtv-navbtn[aria-current=page]{outline:2px solid #fff;outline-offset:2px}
 .ptv-adm-v{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .ptv-adm-v img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#17171a}
@@ -2353,7 +2360,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       if (a === 'prtv_save') {
         c.settings = c.settings || {}; var pd = {}; try { pd = JSON.parse(get('data') || '{}'); } catch (e) { fail('Dados inválidos.'); }
         var pv = []; (Array.isArray(pd.videos) ? pd.videos : []).forEach(function (v) { if (v && /^[A-Za-z0-9_-]{11}$/.test(v.id) && pv.length < 60 && !pv.some(function (x) { return x.id === v.id; })) pv.push({ id: v.id, title: text(v.title || '', 140) }); });
-        c.settings.prtv = { on: pd.on !== false, titulo: text(pd.titulo || 'Paulo Reis TV', 60), sub: text(pd.sub || '', 90), canal: /^UC[A-Za-z0-9_-]{22}$/.test(pd.canal) ? pd.canal : 'UC9UAT66RDfVKLoKHGf4fdfw', canalUrl: url(pd.canalUrl) || 'https://www.youtube.com/@drpauloreistv', modo: pd.modo === 'lista' ? 'lista' : 'canal', videos: pv, foto: /^\/img\/[A-Za-z0-9._\/-]+$|^\/uploads\/[A-Za-z0-9._\/-]+$/.test(pd.foto || '') ? pd.foto : '/img/prtv-foto.jpg', logo: /^\/(img|uploads)\/[A-Za-z0-9._\/-]+$/.test(pd.logo || '') ? pd.logo : '' };
+        c.settings.prtv = { on: pd.on !== false, titulo: text(pd.titulo || 'Paulo Reis TV', 60), sub: text(pd.sub || '', 90), canal: /^UC[A-Za-z0-9_-]{22}$/.test(pd.canal) ? pd.canal : 'UC9UAT66RDfVKLoKHGf4fdfw', canalUrl: url(pd.canalUrl) || 'https://www.youtube.com/@drpauloreistv', modo: pd.modo === 'lista' ? 'lista' : 'canal', videos: pv, foto: /^\/img\/[A-Za-z0-9._\/-]+$|^\/uploads\/[A-Za-z0-9._\/-]+$/.test(pd.foto || '') ? pd.foto : '/img/prtv-foto.jpg', logo: /^\/(img|uploads)\/[A-Za-z0-9._\/-]+$/.test(pd.logo || '') ? pd.logo : '', fast: (function (f) { f = f || {}; var u = String(f.url || '').trim(); if (!/^https:\/\/[^\s"'<>]+$/i.test(u)) u = ''; return { on: !!f.on && !!u, tipo: f.tipo === 'embed' ? 'embed' : 'hls', url: u.slice(0, 600), primeiro: f.primeiro === 'videos' ? 'videos' : 'aovivo' }; })(pd.fast) };
         save(); refresh(); return out({ msg: get('msg') || 'Paulo Reis TV atualizada no site.' });
       }
       if (a === 'shorts_onoff') {
@@ -2913,6 +2920,8 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     return C[col] || [];
   }
   main.addEventListener('click', function (e) {
+    var pm = e.target.closest && e.target.closest('[data-prtv-mode]');
+    if (pm) { var tocando = !!window.TVS_PRTV_ON; prtvModo = pm.getAttribute('data-prtv-mode'); var bx = document.getElementById('ptv'); if (bx) bx.outerHTML = prtvHTML(); if (tocando) prtvPlay(0); else window.TVS_PRTV_ON = false; return; }
     var pt = e.target.closest && e.target.closest('[data-prtv-play],[data-prtv-close],[data-prtv-vid]');
     if (pt) { e.preventDefault(); if (pt.hasAttribute('data-prtv-close')) prtvClose(); else prtvPlay(pt.hasAttribute('data-prtv-vid') ? +pt.getAttribute('data-prtv-vid') : 0); return; }
     if (portalClick(e)) return;
@@ -3454,10 +3463,13 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       '<form id="nlForm" class="nl-form" novalidate><label for="nl-mail">Seu e-mail</label><div class="nl-row"><input id="nl-mail" name="email" type="email" placeholder="nome@email.com" autocomplete="email"><button class="btn" type="submit">Assinar</button></div>' +
       '<label class="check"><input type="checkbox" name="push" value="1"> Quero alertas de plantão no celular</label><div id="nl-out" aria-live="polite"></div></form></div></section>';
   }
-  var PRTV_DEF = { on: true, titulo: 'Paulo Reis TV', sub: 'Saúde, ciência e entrevistas', canal: 'UC9UAT66RDfVKLoKHGf4fdfw', canalUrl: 'https://www.youtube.com/@drpauloreistv', modo: 'canal', videos: [], foto: '/img/prtv-foto.jpg', logo: '' };
+  var PRTV_DEF = { on: true, titulo: 'Paulo Reis TV', sub: 'Saúde, ciência e entrevistas', canal: 'UC9UAT66RDfVKLoKHGf4fdfw', canalUrl: 'https://www.youtube.com/@drpauloreistv', modo: 'canal', videos: [], foto: '/img/prtv-foto.jpg', logo: '', fast: { on: false, tipo: 'hls', url: '', primeiro: 'aovivo' } };
   function prtvCfg() { return Object.assign({}, PRTV_DEF, (S && S.prtv) || {}); }
   window.TVS_PRTV = { cfg: function (st) { return Object.assign({}, PRTV_DEF, (st && st.prtv) || {}); }, def: PRTV_DEF };
-  var prtvAt = 0;
+  var prtvAt = 0, prtvModo = '';
+  function prtvFast(P) { var f = P.fast || {}; return !!(f.on && /^https:\/\//i.test(f.url || '')); }
+  function prtvModoAt(P) { if (!prtvFast(P)) return 'videos'; return prtvModo || ((P.fast || {}).primeiro === 'videos' ? 'videos' : 'aovivo'); }
+  function prtvHls(cb) { if (window.Hls) return cb(); var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js'; sc.onload = cb; sc.onerror = function () { cb(new Error('hls')); }; document.head.appendChild(sc); }
   function prtvSrc(P, at) {
     var base = 'https://www.youtube.com/embed/', q = 'autoplay=1&playsinline=1&rel=0&modestbranding=1';
     var vs = (P.videos || []).filter(function (v) { return v && /^[A-Za-z0-9_-]{11}$/.test(v.id); });
@@ -3469,16 +3481,34 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var nm = esc(P.titulo || 'Paulo Reis TV'), parts = (P.titulo || 'Paulo Reis TV').trim().split(/\s+/), last = parts.length > 1 ? parts.pop() : '';
     var logo = P.logo ? '<img class="ptv-logo-img" src="' + esc(P.logo) + '" alt="' + nm + '">' : '<span class="ptv-logo">' + esc(parts.join(' ')) + (last ? '<span>' + esc(last) + '</span>' : '') + '</span>';
     return '<section class="ptv" id="ptv" aria-label="' + nm + ' · parceria"><div class="ptv-head"><h2>' + nm + '</h2><span class="ptv-tag">Parceria oficial</span></div>' +
+      (prtvFast(P) ? '<div class="ptv-seg" role="group" aria-label="O que assistir">' + [['aovivo', '<span class="dot"></span>Ao vivo'], ['videos', 'Vídeos']].map(function (m) { return '<button type="button" data-prtv-mode="' + m[0] + '" aria-pressed="' + (prtvModoAt(P) === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' : '') +
       '<div class="ptv-tv" id="ptv-tv"><button class="ptv-scr" type="button" data-prtv-play aria-label="Assistir à programação da ' + nm + ' aqui no portal">' +
         (P.foto ? '<img class="ptv-img" src="' + esc(P.foto) + '" alt="" loading="lazy">' : '') + '<span class="ptv-fade"></span>' +
-        '<span class="ptv-txt"><span class="ptv-air"><i></i>Programação no ar</span>' + logo + (P.sub ? '<span class="ptv-sub">' + esc(P.sub) + '</span>' : '') +
-        '<span class="ptv-play"><b><svg viewBox="0 0 12 14" fill="#111" aria-hidden="true"><path d="M0 0l12 7-12 7z"/></svg></b>Assistir aqui</span></span><span class="ptv-lines"></span></button></div>' +
+        '<span class="ptv-txt"><span class="ptv-air"><i></i>' + (prtvModoAt(P) === 'aovivo' ? 'Ao vivo' : 'Programação no ar') + '</span>' + logo + (P.sub ? '<span class="ptv-sub">' + esc(P.sub) + '</span>' : '') +
+        '<span class="ptv-play"><b><svg viewBox="0 0 12 14" fill="#111" aria-hidden="true"><path d="M0 0l12 7-12 7z"/></svg></b>' + (prtvModoAt(P) === 'aovivo' ? 'Assistir ao vivo' : 'Assistir aqui') + '</span></span><span class="ptv-lines"></span></button></div>' +
       '<div id="ptv-extra"></div><p class="ptv-foot"><strong>' + nm + '</strong><span class="x">&amp;</span><strong>Televisão Studio</strong></p></section>';
   }
   function prtvPlay(at) {
     var P = prtvCfg(), box = document.getElementById('ptv'), tv = document.getElementById('ptv-tv'); if (!box || !tv) return;
     prtvAt = at || 0; box.classList.add('on'); window.TVS_PRTV_ON = true;
     try { document.querySelectorAll('#main video').forEach(function (v) { if (!v.muted) v.pause(); }); } catch (e) {}
+    if (prtvModoAt(P) === 'aovivo') {
+      var F = P.fast || {};
+      if (F.tipo === 'embed') tv.innerHTML = '<div class="ptv-stage"><iframe src="' + esc(F.url) + '" title="' + esc(P.titulo || 'Paulo Reis TV') + ' ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+      else {
+        tv.innerHTML = '<div class="ptv-stage"><video id="ptv-live" controls playsinline autoplay aria-label="' + esc(P.titulo || 'Paulo Reis TV') + ' ao vivo"></video></div>';
+        var vd = document.getElementById('ptv-live'), falhou = function () { var st = tv.querySelector('.ptv-stage'); if (st && !st.querySelector('.ptv-err')) st.insertAdjacentHTML('beforeend', '<div class="ptv-err">O sinal ao vivo não abriu agora.<br>Tente de novo em instantes ou toque em “Vídeos”.</div>'); };
+        vd.addEventListener('error', falhou);
+        if (vd.canPlayType('application/vnd.apple.mpegurl')) { vd.src = F.url; var pp = vd.play(); if (pp && pp.catch) pp.catch(function () {}); }
+        else prtvHls(function (er) {
+          if (er || !window.Hls || !window.Hls.isSupported()) { vd.src = F.url; return; }
+          var hl = new window.Hls(); hl.on(window.Hls.Events.ERROR, function (ev, d) { if (d && d.fatal) falhou(); }); hl.loadSource(F.url); hl.attachMedia(vd);
+          hl.on(window.Hls.Events.MANIFEST_PARSED, function () { var pp = vd.play(); if (pp && pp.catch) pp.catch(function () {}); });
+        });
+      }
+      document.getElementById('ptv-extra').innerHTML = '<div class="ptv-bar"><button class="btn btn-ghost" type="button" data-prtv-close>Fechar</button></div>';
+      return;
+    }
     tv.innerHTML = '<div class="ptv-stage"><iframe src="' + esc(prtvSrc(P, prtvAt)) + '" title="' + esc(P.titulo || 'Paulo Reis TV') + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
     var vs = P.modo === 'lista' ? (P.videos || []) : [];
     document.getElementById('ptv-extra').innerHTML = '<div class="ptv-bar"><a class="btn btn-ghost" href="' + esc(P.canalUrl || PRTV_DEF.canalUrl) + '" target="_blank" rel="noopener">Ver o canal no YouTube</a><button class="btn btn-ghost" type="button" data-prtv-close>Fechar</button></div>' +
@@ -7625,6 +7655,23 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   /* ---------- Paulo Reis TV (parceria) ---------- */
   function prtvAdm() { return ST.prtvD || (ST.prtvD = JSON.parse(JSON.stringify(window.TVS_PRTV.cfg((ST.content && ST.content.settings) || {})))); }
   function prtvSave(msg) { var D = prtvAdm(); return api({ action: 'prtv_save', data: JSON.stringify(D), msg: msg || '' }).then(function (j) { toast(j.msg); ST.prtvD = null; render(); }).catch(function (er) { toast(er.message, true); }); }
+  function prtvFastBox(D) {
+    var F = D.fast = D.fast || { on: false, tipo: 'hls', url: '', primeiro: 'aovivo' };
+    return '<div class="pk-box"><h3>Ao vivo (TV FAST)</h3><p class="hint" style="margin:0 0 10px">Quando a parceria com a TV FAST fechar, cole aqui o link da transmissão ou o código do player que eles mandarem. A TV do site ganha os botões <b>Ao vivo</b> e <b>Vídeos</b>. Enquanto estiver vazio, nada muda no site.</p>' +
+      '<label class="check"><input type="radio" name="ptv-ftipo" value="hls"' + (F.tipo !== 'embed' ? ' checked' : '') + '> <span><b>Link da transmissão</b> (termina em .m3u8)</span></label>' +
+      '<label class="check" style="margin-top:6px"><input type="radio" name="ptv-ftipo" value="embed"' + (F.tipo === 'embed' ? ' checked' : '') + '> <span><b>Código do player</b> (embed, começa com &lt;iframe)</span></label>' +
+      '<label class="pk-f" style="margin-top:10px"><span>' + (F.tipo === 'embed' ? 'Cole o código do player' : 'Cole o link da transmissão') + '</span><textarea id="ptv-furl" rows="3" placeholder="' + (F.tipo === 'embed' ? '<iframe src=&quot;https://…&quot;></iframe>' : 'https://…/playlist.m3u8') + '">' + esc(F.url || '') + '</textarea></label>' +
+      '<label class="pk-f"><span>O que aparece primeiro</span><select id="ptv-fprim"><option value="aovivo"' + (F.primeiro !== 'videos' ? ' selected' : '') + '>Ao vivo (TV FAST)</option><option value="videos"' + (F.primeiro === 'videos' ? ' selected' : '') + '>Vídeos do YouTube</option></select></label>' +
+      '<label class="lv-sw" style="margin-top:6px"><input type="checkbox" id="ptv-fon"' + (F.on ? ' checked' : '') + '><span>Ligar o Ao vivo no site<small>Só funciona com o link ou o código preenchido.</small></span></label>' +
+      '<div class="pk-acts" style="margin-top:10px"><button class="btn btn-primary" data-ptv-fsave>Salvar Ao vivo</button>' + (F.url ? '<a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Testar no site</a>' : '') + '</div></div>';
+  }
+  function prtvFastLer(D) {
+    var F = D.fast = D.fast || {}, raw = ((document.getElementById('ptv-furl') || {}).value || '').trim();
+    F.tipo = ((document.querySelector('input[name=ptv-ftipo]:checked') || {}).value) === 'embed' ? 'embed' : 'hls';
+    if (F.tipo === 'embed' && /<iframe/i.test(raw)) { var m = raw.match(/src\s*=\s*["']([^"']+)["']/i); raw = m ? m[1].replace(/&amp;/g, '&') : ''; }
+    if (raw && !/^https:\/\//i.test(raw)) throw new Error(F.tipo === 'embed' ? 'Não achei o endereço (https://…) dentro do código do player.' : 'O link precisa começar com https://');
+    F.url = raw; F.primeiro = ((document.getElementById('ptv-fprim') || {}).value) === 'videos' ? 'videos' : 'aovivo'; F.on = !!(document.getElementById('ptv-fon') || {}).checked && !!raw;
+  }
   function renderPrtv() {
     var D = prtvAdm(), vs = D.videos || [];
     var h = '<div class="work-head"><h1>Paulo Reis TV</h1><a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Ver no site</a></div>' +
@@ -7636,6 +7683,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         '<label class="check" style="margin-top:8px"><input type="radio" name="ptv-modo" value="lista"' + (D.modo === 'lista' ? ' checked' : '') + '> <span><b>Só os vídeos que eu escolher</b>, na ordem da lista abaixo.</span></label>' +
         '<p class="hint" style="margin:10px 0 0">Canal: <a href="' + esc(D.canalUrl) + '" target="_blank" rel="noopener">' + esc(D.canalUrl) + '</a></p>' +
         '<div class="sh-addrow" style="margin-top:8px"><input id="ptv-canal" class="lv-in" type="url" inputmode="url" placeholder="Trocar canal: https://www.youtube.com/@nomedocanal" autocomplete="off"><button class="btn btn-ghost" data-ptv-canal>Trocar</button></div></div>' +
+      prtvFastBox(D) +
       '<div class="pk-box"><h3>Vídeos escolhidos (' + vs.length + ')</h3>' + (D.modo !== 'lista' ? '<p class="hint" style="margin:0 0 8px">Esta lista só vale quando a opção “Só os vídeos que eu escolher” está marcada.</p>' : '') +
         '<div class="sh-addrow"><input id="ptv-url" class="lv-in" type="url" inputmode="url" placeholder="Cole o link do vídeo do YouTube" autocomplete="off"><button class="btn btn-primary" data-ptv-add>Adicionar</button></div>' +
         (vs.length ? vs.map(function (v, i) {
@@ -7651,9 +7699,12 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (ST.tab !== 'prtv') return;
     if (e.target.hasAttribute && e.target.hasAttribute('data-ptv-on')) { prtvAdm().on = e.target.checked; prtvSave(e.target.checked ? 'A TV da Paulo Reis TV voltou para a página inicial.' : 'A TV da Paulo Reis TV saiu da página inicial.'); }
     if (e.target.name === 'ptv-modo') { prtvAdm().modo = e.target.value; render(); }
+    if (e.target.name === 'ptv-ftipo') { var D0 = prtvAdm(); D0.fast = D0.fast || {}; D0.fast.tipo = e.target.value; render(); }
   });
   work.addEventListener('click', function (e) {
     if (ST.tab !== 'prtv') return;
+    var tf = e.target.closest && e.target.closest('[data-ptv-fsave]');
+    if (tf) { var DF = prtvAdm(); try { prtvFastLer(DF); } catch (er) { toast(er.message, true); return; } var want = !!(document.getElementById('ptv-fon') || {}).checked; return prtvSave(DF.fast.on ? 'Ao vivo ligado: a TV do site agora tem os botões Ao vivo e Vídeos.' : (want && !DF.fast.url ? 'Cole o link ou o código antes de ligar o Ao vivo.' : 'Ao vivo salvo (desligado no site).')); }
     var t = e.target.closest && e.target.closest('[data-ptv-save],[data-ptv-add],[data-ptv-del],[data-ptv-up],[data-ptv-down],[data-ptv-canal]'); if (!t) return;
     var D = prtvAdm(), vs = D.videos = D.videos || [];
     if (t.hasAttribute('data-ptv-save')) return prtvSave(D.modo === 'lista' && !vs.length ? 'Salvo. Atenção: a lista está vazia, então a TV mostra todos os vídeos do canal.' : '');
