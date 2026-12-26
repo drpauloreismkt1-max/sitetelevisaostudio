@@ -3391,8 +3391,16 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       var p = st.prog, off = Math.max(0, Math.floor(st.offset)), isLive = p.live && p.liveOn;
       clearTimeout(tvTimer);
       if (p.vinheta && st.seg.kind === 'idle') {
-        // STUDIO + sem entrevista neste horário: vinheta em loop com a chamada
         tvTimer = setTimeout(tvRefresh, Math.min(2147483000, Math.max(1000, (st.seg.end - Date.now() / 1000) * 1000 + 800)));
+        var spI = S.spIdle || {}, spIds = (spI.ids || []).filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); });
+        if (spI.on && spIds.length) { // sem entrevista contratada: vídeos escolhidos pelo dono alternando 24h
+          var k0 = new Date().getHours() % spIds.length, ord = spIds.slice(k0).concat(spIds.slice(0, k0));
+          var ysrc = 'https://www.youtube.com/embed/' + ord[0] + '?autoplay=1&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&loop=1&playlist=' + ord.join(',') + (tvSound ? '&mute=0&controls=1' : '&mute=1&controls=0&disablekb=1&fs=0') + '&origin=' + encodeURIComponent(location.origin);
+          var yfr = '<span class="hl-yt h live-pv"><iframe tabindex="-1" src="' + esc(ysrc) + '" title="' + esc(spI.titulo || 'STUDIO +') + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></span>';
+          if (tvSound) return '<div class="live-btn live-on snd">' + yfr + '</div>';
+          return '<button class="live-btn live-on" data-live aria-label="Assistir com som: ' + esc(spI.titulo || '') + '">' + yfr + '<span class="live-play">' + I.play + '</span><span class="live-sound">Toque para assistir com som</span></button>';
+        }
+        // STUDIO + sem entrevista neste horário: vinheta em loop com a chamada
         return '<div class="live-btn live-on sp-idle"><video class="sp-loop" src="' + esc(p.file) + '" poster="' + esc(p.cover) + '" autoplay muted loop playsinline disablepictureinpicture></video>' +
           '<div class="sp-cta"><b>Quer ser entrevistado no STUDIO +?</b><a class="btn btn-primary" href="/studio/#orcamento">Fale com a gente</a></div></div>';
       }

@@ -734,29 +734,25 @@ function ytInfo(string $vid, bool $dbg = false): array { // duração (segundos)
   $r = ['dur' => $sec, 'title' => $tit]; if ($dbg) { $p1 = strpos($html, 'lengthSeconds'); $p2 = strpos($html, 'itemprop="duration"'); $r['dbg'] = ['code' => $code, 'len' => strlen($html), 'ls' => $p1 === false ? '' : substr($html, $p1 - 5, 60), 'it' => $p2 === false ? '' : substr($html, $p2, 60)]; }
   return $r;
 }
-/** pedido do dono (26/12/2026): Código Diabetes da Paulo Reis TV na TV da página inicial (programa longo, fixo) e os 3 blocos alternando 24h na TV do STUDIO + */
+/** pedido do dono (26/12/2026): programa Código Diabetes #1 (Paulo Reis TV) fixo na TV da página inicial; os 3 vídeos de miniatura vermelha alternando 24h na TV do STUDIO + quando não há entrevista contratada */
 function migrCodigo(): void {
-  global $D; $flag = "$D/.migr-codigo-1"; if (is_file($flag)) return;
-  $tent = "$D/.migr-codigo-t"; if (is_file($tent) && time() - (int)file_get_contents($tent) < 600) return; @file_put_contents($tent, (string)time());
-  $ids = ['KOkR8EvBZN0', '9SE3MbIdaNE', 'RHkNNAfrjNc', '65KzabLmE2s']; $inf = [];
-  foreach ($ids as $v) { $inf[$v] = ytInfo($v); if ($inf[$v]['dur'] <= 0) return; }
-  $longo = $ids[0]; foreach ($ids as $v) if ($inf[$v]['dur'] > $inf[$longo]['dur']) $longo = $v;
-  $blocos = array_values(array_filter($ids, fn($v) => $v !== $longo));
-  locked(function () use ($flag, $inf, $longo, $blocos) {
+  global $D; $flag = "$D/.migr-codigo-2"; if (is_file($flag)) return;
+  $longo = '65KzabLmE2s'; $blocos = ['KOkR8EvBZN0', '9SE3MbIdaNE', 'RHkNNAfrjNc'];
+  locked(function () use ($flag, $longo, $blocos) {
     if (is_file($flag)) return;
     $S = json_decode((string)(rdRaw('estado') ?? 'null')); $P = json_decode((string)(rdRaw('publico') ?? 'null'));
     if (!is_object($S) || !isset($S->content) || !is_object($P)) return;
     $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
-    $com = ['id' => 'cdprog', 'created' => time(), 'source' => 'youtube', 'url' => 'https://www.youtube.com/watch?v=' . $longo, 'orientation' => 'h', 'title' => $inf[$longo]['title'] ?: 'Código Diabetes · Paulo Reis TV', 'description' => 'Programa Código Diabetes · Paulo Reis TV', 'advId' => '', 'ctStart' => $hoje, 'ctMonths' => 12, 'pl_tv' => '1', 'provisorio' => true];
-    $sp = []; foreach ($blocos as $i => $v) $sp[] = ['id' => 'cdb' . ($i + 1), 'created' => time() + $i, 'nome' => 'Dr. Paulo Reis', 'prof' => 'Cirurgião especialista em cirurgia metabólica', 'tema' => $inf[$v]['title'] ?: ('Código Diabetes · bloco ' . ($i + 1)), 'categoria' => 'Saúde', 'source' => 'youtube', 'url' => 'https://www.youtube.com/watch?v=' . $v, 'file' => '', 'dur' => $inf[$v]['dur'], 'horas' => '', 'repetir' => '1', 'cliente' => 'Paulo Reis TV · Código Diabetes (provisório)', 'ctStart' => $hoje, 'ctMonths' => 12, 'obs' => 'Conteúdo provisório pedido pelo dono em 26/12/2026 para a TV não ficar vazia. Pode excluir quando entrarem as entrevistas contratadas.', 'cover' => '', 'provisorio' => true];
+    $com = ['id' => 'cdprog', 'created' => time(), 'source' => 'youtube', 'url' => 'https://www.youtube.com/watch?v=' . $longo, 'orientation' => 'h', 'title' => 'Tenho diabetes tipo 2, e agora? | Código Diabetes #1', 'description' => 'Paulo Reis TV · programa Código Diabetes', 'advId' => '', 'ctStart' => $hoje, 'ctMonths' => 12, 'pl_tv' => '1', 'provisorio' => true];
+    $idle = ['on' => true, 'ids' => $blocos, 'titulo' => 'Paulo Reis TV · Código Diabetes', 'provisorio' => true];
     foreach ([$S->content, $P] as $o) {
       $cs = array_values(array_filter((array)($o->commercials ?? []), fn($x) => (string)($x->id ?? '') !== 'cdprog'));
       foreach ($cs as $x) if (is_object($x) && ($x->pl_tv ?? '1') === '1') { $x->pl_tv_antes = '1'; $x->pl_tv = '0'; } // o programa fica fixo sozinho na TV da Home (reversível)
       array_unshift($cs, json_decode(json_encode($com, JSON_UNESCAPED_UNICODE))); $o->commercials = $cs;
-      $ss = array_values(array_filter((array)($o->studioplus ?? []), fn($x) => !preg_match('/^cdb\d$/', (string)($x->id ?? ''))));
-      foreach ($sp as $x) $ss[] = json_decode(json_encode($x, JSON_UNESCAPED_UNICODE)); $o->studioplus = $ss;
+      if (!isset($o->settings) || !is_object($o->settings)) $o->settings = new stdClass;
+      $o->settings->spIdle = json_decode(json_encode($idle, JSON_UNESCAPED_UNICODE));
     }
-    wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, json_encode(['t' => time(), 'longo' => $longo, 'blocos' => $blocos, 'inf' => $inf], JSON_UNESCAPED_UNICODE));
+    wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, (string)time());
   });
 }
 function migrInstitucional(): void {
