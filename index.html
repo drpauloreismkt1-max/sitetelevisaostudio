@@ -2890,15 +2890,17 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function openPlayer(list, idx) {
     playList = list; playIdx = idx;
     var it = list[idx]; if (!it) return;
-    var k = kindOf(it), stage = '', cls = 'stage';
+    var k = kindOf(it), stage = '', cls = 'stage', ytFora = '';
     if (k !== 'video' && k !== 'photo' && embedBlocked()) return openOutside(it, list);
     if (k === 'youtube') {
       var id = ytId(it.url), pl = ytList(it.url);
       if (!id && !pl) { window.open(safeUrl(it.url), '_blank', 'noopener'); return; }
-      var src = id ? 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1' + (pl ? '&list=' + pl : '')
-                   : 'https://www.youtube-nocookie.com/embed/videoseries?list=' + pl + '&autoplay=1&rel=0';
+      var src = id ? 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1' + (pl ? '&list=' + pl : '')
+                   : 'https://www.youtube.com/embed/videoseries?list=' + pl + '&autoplay=1&rel=0';
       if (isVertical(it)) cls += ' v';
-      stage = '<iframe src="' + esc(src) + '" title="' + esc(it.title || 'Vídeo') + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+      src += '&enablejsapi=0&origin=' + encodeURIComponent(location.origin);
+      stage = '<iframe src="' + esc(src) + '" title="' + esc(it.title || 'Vídeo') + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+      ytFora = 'https://www.youtube.com/' + (id ? 'watch?v=' + id : 'playlist?list=' + pl);
     } else if (k === 'instagram') {
       var p = igPath(it.url);
       if (!p) { window.open(safeUrl(it.url), '_blank', 'noopener'); return; }
@@ -2920,7 +2922,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var nav = list.length > 1 ? '<button class="tv-arrow prev" data-pnav="-1" aria-label="Anterior">' + I.left + '</button><button class="tv-arrow next" data-pnav="1" aria-label="Próximo">' + I.right + '</button>' : '';
     player.innerHTML = '<button class="modal-close" data-close aria-label="Fechar">' + I.close + '</button>' +
       '<div class="' + cls + '">' + stage + '</div>' + nav +
-      ((it.title || it.description) ? '<div class="modal-info">' + (it.title ? '<h3>' + esc(it.title) + '</h3>' : '') + (it.description ? '<p>' + esc(it.description) + '</p>' : '') + '</div>' : '');
+      ((it.title || it.description || ytFora) ? '<div class="modal-info">' + (it.title ? '<h3>' + esc(it.title) + '</h3>' : '') + (it.description ? '<p>' + esc(it.description) + '</p>' : '') + (ytFora ? '<p style="margin-top:10px"><a class="btn btn-ghost" href="' + esc(ytFora) + '" target="_blank" rel="noopener">O vídeo não abriu? Assistir no YouTube</a></p>' : '') + '</div>' : '');
     player.hidden = false;
     body.style.overflow = 'hidden';
     main.querySelectorAll('video.hl-media').forEach(function (v) { v.pause(); });
@@ -3202,7 +3204,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       }
       if (y && !still && !y.firstChild) {
         var id = y.getAttribute('data-yt');
-        y.innerHTML = '<iframe tabindex="-1" aria-hidden="true" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0" allow="autoplay; encrypted-media"></iframe>';
+        y.innerHTML = '<iframe tabindex="-1" aria-hidden="true" src="https://www.youtube.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0" allow="autoplay; encrypted-media"></iframe>';
       }
     }
     function off(fr) {
@@ -3241,7 +3243,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         if (keep.indexOf(f) > -1) {
           if (!y.firstChild) {
             var id = y.getAttribute('data-yt');
-            y.innerHTML = '<iframe tabindex="-1" aria-hidden="true" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" allow="autoplay; encrypted-media" title=""></iframe>';
+            y.innerHTML = '<iframe tabindex="-1" aria-hidden="true" src="https://www.youtube.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" allow="autoplay; encrypted-media" title=""></iframe>';
             var ifr = y.firstChild;
             ifr.addEventListener('load', function () {
               // avisa o player do YouTube que queremos saber quando ele começar a tocar (repete até ele responder)
@@ -3400,7 +3402,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         media = '<video class="live-vid" src="' + esc(p.vinheta ? p.file : file(p.file)) + '" data-off="' + off + '" autoplay playsinline' + (tvSound ? ' controls' : ' muted') + ' controlslist="nodownload noplaybackrate" disablepictureinpicture' + (p.cover ? ' poster="' + esc(p.vinheta ? p.cover : file(p.cover)) + '"' : '') + '></video>';
       } else {
         var vid = ytId(p.url); if (!vid) return tvFallback();
-        media = '<span class="hl-yt h live-pv"><iframe tabindex="-1" src="https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3' + (isLive ? '' : '&start=' + off) + (tvSound ? '&mute=0&controls=1' : '&mute=1&controls=0&disablekb=1&fs=0') + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"' + (tvSound ? ' style="pointer-events:auto"' : '') + '></iframe></span>';
+        media = '<span class="hl-yt h live-pv"><iframe tabindex="-1" src="https://www.youtube.com/embed/' + vid + '?autoplay=1&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3' + (isLive ? '' : '&start=' + off) + (tvSound ? '&mute=0&controls=1' : '&mute=1&controls=0&disablekb=1&fs=0') + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"' + (tvSound ? ' style="pointer-events:auto"' : '') + '></iframe></span>';
       }
       if (tvSound) return '<div class="live-btn live-on snd">' + media + '</div>';
       return '<button class="live-btn live-on" data-live aria-label="Assistir com som: ' + esc(p.title || '') + '">' + media + '<span class="live-play">' + I.play + '</span><span class="live-sound">Toque para assistir com som</span></button>';
@@ -3411,7 +3413,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var lu = safeUrl(S.liveUrl), id = lu && /youtu/.test(lu) ? ytId(lu) : '';
     if (!id || embedBlocked()) return '<button class="tv-empty live-btn" data-live aria-label="Assistir ao vivo"><img src="' + IMG.symbol + '" alt=""><span class="live-play">' + I.play + '</span></button>';
     return '<button class="live-btn live-on" data-live aria-label="Assistir ao vivo com som">' +
-      '<span class="hl-yt h live-pv"><iframe tabindex="-1" aria-hidden="true" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe></span>' +
+      '<span class="hl-yt h live-pv"><iframe tabindex="-1" aria-hidden="true" src="https://www.youtube.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe></span>' +
       '<span class="live-play">' + I.play + '</span><span class="live-sound">Toque para assistir com som</span></button>';
   }
   function tvBindVid() {
