@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Atualiza a versão do painel.js dentro do index.html (rodar depois de qualquer mudança no painel.js)."""
+"""Atualiza as versões do painel.js e do painel.css dentro do index.html (rodar depois de mudar qualquer um deles)."""
 import hashlib, re, pathlib
 raiz = pathlib.Path(__file__).resolve().parent.parent
-v = hashlib.md5((raiz / 'painel.js').read_bytes()).hexdigest()[:10]
-p = raiz / 'index.html'; s = p.read_text()
-s2 = re.sub(r"var PAINEL_V = '[0-9a-f]+'", "var PAINEL_V = '" + v + "'", s, count=1)
-p.write_text(s2); print('painel.js versão', v, '(mudou)' if s2 != s else '(igual)')
+p = raiz / 'index.html'; s = p.read_text(); s0 = s
+for nome, var in (('painel.js', 'PAINEL_V'), ('painel.css', 'PAINEL_CSS_V')):
+    v = hashlib.md5((raiz / nome).read_bytes()).hexdigest()[:10]
+    s = re.sub(var + r" = '[0-9a-f]+'", var + " = '" + v + "'", s, count=1)
+    print(nome, 'versão', v)
+p.write_text(s); print('index.html', 'atualizado' if s != s0 else 'igual')
