@@ -705,6 +705,12 @@ main,.work{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:ma
 .dm2-navbtn{position:relative;margin:6px 0 !important;background:linear-gradient(135deg,#0b4fd6,#2f8cff 55%,#5fd3ff) !important;color:#fff !important;border:1px solid rgba(255,255,255,.25) !important;box-shadow:0 6px 22px rgba(47,140,255,.45);font-weight:800 !important}.dm2-navbtn small{display:block;font-size:11px;font-weight:600;opacity:.85;line-height:1.1}.dm2-navbtn>span:first-of-type{display:flex;flex-direction:column;align-items:flex-start;text-align:left;flex:1}.dm2-navbtn svg{color:#fff !important;stroke:#fff !important;fill:none !important}.dm2-navbtn[aria-current=page]{outline:2px solid #fff;outline-offset:2px}
 .dm2-homebtn{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 18px;padding:16px 18px;border-radius:18px;border:1px solid rgba(255,255,255,.25);background:linear-gradient(135deg,#0b4fd6,#2f8cff 55%,#5fd3ff);color:#fff;text-align:left;cursor:pointer;box-shadow:0 10px 30px rgba(47,140,255,.4);font:inherit}.dm2-homebtn b{display:block;font-size:18px}.dm2-homebtn small{display:block;opacity:.92;font-size:13px}.dm2-homebtn .go{margin-left:auto;padding:8px 14px;border-radius:999px;background:#fff;color:#0b4fd6;font-weight:800;white-space:nowrap}.dm2-homebtn svg{width:30px !important;height:30px !important;flex:none;fill:none !important;stroke:#fff !important}
 .dm2-hero{background:radial-gradient(600px 260px at 100% 0,rgba(47,140,255,.35),transparent 70%),radial-gradient(500px 240px at 0 100%,rgba(255,122,0,.18),transparent 70%),var(--surface-1,#0d0d10) !important}
+.tvp-g{margin:4px 0 10px;font-size:13px;font-weight:800;color:var(--muted)}
+.tvp-c{border:1px solid rgba(47,140,255,.35);border-radius:18px;padding:14px;margin:0 0 12px;background:linear-gradient(180deg,rgba(47,140,255,.08),transparent 60%),var(--surface-1,#0d0d10)}
+.tvp-c b{display:block;font-size:15px;line-height:1.3}.tvp-c small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.tvp-imgs{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 0 4px}
+.tvp-imgs figure{margin:0;flex:0 0 78%;max-width:360px;scroll-snap-align:start}.tvp-imgs img{width:100%;aspect-ratio:16/9;border-radius:10px;display:block;background:#111}
+.tvp-imgs figcaption{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--muted)}.tvp-imgs a{color:var(--o2);font-weight:700;text-decoration:none}
 .kit-sec{margin:22px 0}.kit-sec>p{margin:0 0 12px}
 .kit-c{border:1px solid var(--line);border-radius:18px;padding:14px;margin:0 0 12px;background:var(--surface-1,#0d0d10)}
 .kit-top{display:flex;gap:12px;align-items:flex-start}
@@ -6471,7 +6477,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       '<h1>DM2 em foco</h1><p>Departamento jornalístico e de marketing sobre diabetes, principalmente o tipo 2. 9 agentes de IA: 4 jornalistas apuram e escrevem, 4 especialistas em marketing digital montam o kit de stories de cada matéria, e o chefe do departamento (advogado, jornalista e pós-graduado em marketing digital) revisa tudo antes de publicar. Publicação automática de ' + (d.cfg.perDay || 2) + ' matérias por dia (7h às 22h, intervalo mínimo de 4 horas).</p></section>' +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : DMD.err ? '<span class="rd-flag">' + esc(DMD.err) + '</span>' : !DMD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje || 0) + '/' + (d.cfg.perDay || 2) + '</b><span>matérias publicadas hoje</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias no total</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Pausada' : 'Ligada') + '</b><span>publicação automática</span></div></div>' +
-      kitSection('dm2') +
+      tvpSection() + kitSection('dm2') +
       '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="pr-24"><i></i>24h</span></h2><div id="dm2-team">' +
         grp('Chefe do departamento · revisa tudo', 8, 9) + grp('Jornalismo · 4 agentes', 0, 4) + grp('Marketing digital · 4 agentes', 4, 8) +
       '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 30).map(function (e) { return feedRow({ t: new Date(e.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), i: DM0 + Math.max(0, Math.min(8, e.ag || 0)), m: esc(e.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe publica a primeira matéria nas próximas horas.</p>') + '</div></aside></div>' +
@@ -6498,6 +6504,137 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (el) { el.classList.toggle('on', RD.on[i]); document.getElementById('ag-st-' + i).textContent = a[5][s] + (last ? '' : '…'); document.getElementById('ag-pr-' + i).style.width = Math.round((s + 1) / a[5].length * 100) + '%'; document.getElementById('ag-pl-' + i).textContent = RD.on[i] ? 'Trabalhando' : 'Aguardando'; }
   }, 1700);
 
+  /* ---------- Pautas do DM2 para o programa Paulo Reis TV: roteiro em PDF + kit de artes horizontais ---------- */
+  var TVP = { d: null, busy: false, err: '' }, TVPOPEN = '', TVPIMG = {};
+  function tvpLoad(force) {
+    if (TVP.busy || (TVP.d && !force) || !(window.TVS_SRV && window.TVS_SRV.on())) return;
+    TVP.busy = true;
+    window.TVS_SRV.req('dm2_pautas').then(function (j) { TVP.busy = false; if (j.ok) { TVP.d = j; TVP.err = ''; } else TVP.err = j.error || 'Não foi possível carregar as pautas.'; if (ST.tab === 'dm2') render(); }).catch(function () { TVP.busy = false; TVP.err = 'Sem conexão com o servidor.'; });
+  }
+  function tvpDia(d) { return d ? d.split('-').reverse().slice(0, 2).join('/') : ''; }
+  function tvpSection() {
+    if (window.TVS_SRV && window.TVS_SRV.on()) tvpLoad();
+    var d = TVP.d, L = d ? d.pautas : [], hoje = d ? d.hoje : '';
+    var deHoje = L.filter(function (x) { return x.dia === hoje && x.st === 'publicada'; }), amanha = L.filter(function (x) { return x.st === 'fila'; }), antes = L.filter(function (x) { return x.dia < hoje && x.st === 'publicada'; }).slice(0, 6);
+    var card = function (x) {
+      var open = TVPOPEN === x.id, im = TVPIMG[x.id];
+      return '<article class="tvp-c"><b>' + esc(x.titulo) + '</b><small>' + (x.st === 'publicada' ? 'Matéria publicada · ' + tvpDia(x.dia) : 'Na fila para ' + tvpDia(x.dia)) + ' · ' + esc(x.tema || '') + ' · roteiro de ' + ((x.roteiro || {}).duracao || 8) + ' min · ' + (x.fontes || []).length + ' fonte(s)</small>' +
+        '<div class="kit-acts"><button class="btn btn-primary" type="button" data-tvp-pdf="' + esc(x.id) + '">Baixar roteiro (PDF)</button><button class="btn btn-ghost" type="button" data-tvp-open="' + esc(x.id) + '">' + (open ? 'Fechar kit da TV' : 'Kit da TV (horizontal)') + '</button>' + (x.url ? '<a class="btn btn-ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener">Ver a matéria</a>' : '') + '</div>' +
+        (open ? (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-tvp-share="' + esc(x.id) + '">Salvar no celular</button></div><div class="tvp-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + '"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tv-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') : '') + '</article>';
+    };
+    return '<section class="kit-sec"><h2 class="sec-title" style="margin-top:0">Pautas para a Paulo Reis TV</h2><p class="muted">Todo dia, 4 pautas com roteiro pronto (8 minutos ou mais) para o seu programa: as 2 matérias de hoje e as 2 que estão na fila para amanhã. Cada roteiro traz as fontes para o senhor dar os créditos e espaços para os seus comentários. O kit da TV tem as artes na horizontal para passar enquanto o senhor comenta.</p>' +
+      (TVP.err ? '<span class="rd-flag">' + esc(TVP.err) + '</span>' : '') + (!d && !TVP.err ? '<p class="muted">Carregando as pautas…</p>' : '') +
+      (d ? '<p class="tvp-g">HOJE · ' + tvpDia(hoje) + ' (' + deHoje.length + '/2)</p>' + (deHoje.length ? deHoje.map(card).join('') : '<p class="muted">As pautas de hoje aparecem aqui assim que as matérias forem publicadas.</p>') +
+        '<p class="tvp-g" style="margin-top:16px">AMANHÃ · NA FILA (' + amanha.length + '/2)</p>' + (amanha.length ? amanha.map(card).join('') : '<p class="muted">A equipe deixa as 2 pautas de amanhã prontas durante a tarde.</p>') +
+        (antes.length ? '<details style="margin-top:12px"><summary class="tvp-g">Dias anteriores</summary>' + antes.map(card).join('') + '</details>' : '') : '') + '</section>';
+  }
+  function tvpFind(id) { var L = (TVP.d && TVP.d.pautas) || []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
+  function tvpSlug(t) { return (t || 'pauta').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'pauta'; }
+  /* PDF simples (A4, Helvetica, acentos do português), sem biblioteca externa */
+  function tvpPDF(x) {
+    var W = 595, H = 842, M = 54, cv = document.createElement('canvas').getContext('2d'), pages = [], cur = [], y = 0, links = [], curLinks = [];
+    var WIN = { 0x20AC: 128, 0x201A: 130, 0x201E: 132, 0x2026: 133, 0x2022: 149, 0x2018: 145, 0x2019: 146, 0x201C: 147, 0x201D: 148, 0x2013: 150, 0x2014: 151, 0x2122: 153 };
+    var enc = function (t) { var o = ''; for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i), b = c < 256 ? c : WIN[c]; if (b == null) continue; var ch = String.fromCharCode(b); o += ch === '(' || ch === ')' || ch === '\\' ? '\\' + ch : ch; } return o; };
+    var meas = function (t, sz, bold) { cv.font = (bold ? 'bold ' : '') + sz + 'px Helvetica, Arial, sans-serif'; return cv.measureText(t).width; };
+    var wrap = function (t, sz, bold, w) { var out = []; String(t || '').split(/\n/).forEach(function (par) { var ws = par.split(/\s+/), l = ''; ws.forEach(function (wd) { while (meas(wd, sz, bold) > w && wd.length > 8) { var k = wd.length; while (k > 1 && meas(wd.slice(0, k), sz, bold) > w) k--; if (l) { out.push(l); l = ''; } out.push(wd.slice(0, k)); wd = wd.slice(k); } var tt = l ? l + ' ' + wd : wd; if (meas(tt, sz, bold) > w && l) { out.push(l); l = wd; } else l = tt; }); out.push(l); }); return out; };
+    var newPage = function () { if (cur.length) { pages.push(cur); links.push(curLinks); } cur = []; curLinks = []; y = H - M; };
+    var color = function (r, g, b) { cur.push(r + ' ' + g + ' ' + b + ' rg'); };
+    var line = function (t, sz, bold, opt) { opt = opt || {}; if (y - sz < M + 20) newPage(); y -= sz * 1.35; color.apply(null, opt.c || [0.1, 0.1, 0.12]); cur.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + sz + ' Tf ' + (M + (opt.x || 0)) + ' ' + y.toFixed(1) + ' Td (' + enc(t) + ') Tj ET'); if (opt.url) curLinks.push([M + (opt.x || 0), y - 2, M + (opt.x || 0) + meas(t, sz, bold), y + sz, opt.url]); };
+    var para = function (t, sz, bold, opt) { opt = opt || {}; wrap(t, sz, bold, W - 2 * M - (opt.x || 0)).forEach(function (l) { line(l, sz, bold, opt); }); };
+    var gap = function (h) { y -= h; };
+    var bar = function (h, rgb) { if (y - h < M + 20) newPage(); cur.push(rgb.join(' ') + ' rg ' + M + ' ' + (y - h).toFixed(1) + ' ' + (W - 2 * M) + ' ' + h + ' re f'); y -= h; };
+    var R = x.roteiro || {}, OR = [1, 0.48, 0], BL = [0.18, 0.55, 1], GR = [0.42, 0.43, 0.47];
+    newPage();
+    line('PAULO REIS TV  ·  ROTEIRO DE PAUTA', 10, true, { c: OR }); line('DM2 em foco · portal Televisão Studio · ' + tvpDia(x.dia) + ' · ' + (x.tema || '') + ' · duração sugerida: ' + (R.duracao || 8) + ' minutos ou mais', 9, false, { c: GR });
+    gap(8); para(x.titulo, 20, true); if (x.linha) { gap(2); para(x.linha, 11, false, { c: GR }); }
+    gap(10); bar(2, OR); gap(10);
+    var sec = function (t) { gap(10); line(t, 12, true, { c: BL }); gap(2); };
+    sec('1. ABERTURA (cerca de 30 segundos)'); para(R.abertura, 11);
+    sec('2. CONTEXTO (cerca de 1 minuto e meio)'); para(R.contexto, 11);
+    (R.pontos || []).forEach(function (p, i) {
+      sec((i + 3) + '. ' + (p.titulo || 'Ponto ' + (i + 1)).toUpperCase()); para(p.texto, 11);
+      gap(4); line('SEU COMENTÁRIO', 9, true, { c: OR }); if (p.comentario) para('Sugestão: ' + p.comentario, 10, false, { c: GR, x: 0 });
+      for (var k = 0; k < 3; k++) { gap(14); if (y < M + 30) newPage(); cur.push('0.8 0.8 0.82 RG 0.5 w ' + M + ' ' + y.toFixed(1) + ' m ' + (W - M) + ' ' + y.toFixed(1) + ' l S'); }
+    });
+    var n = (R.pontos || []).length + 3;
+    if ((R.perguntas || []).length) { sec(n + '. PERGUNTAS DO PÚBLICO (para responder no ar)'); R.perguntas.forEach(function (q) { gap(4); para('P: ' + q.pergunta, 11, true); if (q.resposta) para('Base para a resposta: ' + q.resposta, 10.5, false, { c: GR }); }); n++; }
+    sec(n + '. FECHAMENTO'); para(R.fechamento, 11);
+    gap(6); para('Leia a matéria completa no portal Televisão Studio: ' + (x.url || 'portaltelevisaostudio.com.br'), 10.5, true, { c: OR, url: x.url || 'https://portaltelevisaostudio.com.br/' });
+    gap(10); bar(1, [0.85, 0.85, 0.87]);
+    sec('FONTES E CRÉDITOS (cite no ar)'); (x.fontes || []).forEach(function (f) { gap(2); para('• ' + f.nome, 11, true); para(f.url, 9.5, false, { c: BL, x: 10, url: f.url }); });
+    gap(14); para('Conteúdo informativo, com apoio de inteligência artificial, apurado e revisado pela equipe do DM2 em foco do portal Televisão Studio. Não substitui a consulta médica. Confira as fontes antes de gravar.', 8.5, false, { c: GR });
+    pages.push(cur); links.push(curLinks);
+    // monta o arquivo
+    var objs = [], add = function (s) { objs.push(s); return objs.length; };
+    var cat = add(''), pgs = add(''), f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'), f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'), kids = [];
+    pages.forEach(function (ops, i) {
+      var total = pages.length; ops = ops.concat(['0.55 0.56 0.6 rg BT /F1 8 Tf ' + M + ' 28 Td (' + enc('Paulo Reis TV · roteiro DM2 em foco · página ' + (i + 1) + ' de ' + total) + ') Tj ET']);
+      var st = ops.join('\n'), cs = add('<< /Length ' + st.length + ' >>\nstream\n' + st + '\nendstream');
+      var an = links[i].map(function (l) { return add('<< /Type /Annot /Subtype /Link /Rect [' + l.slice(0, 4).map(function (v) { return v.toFixed(1); }).join(' ') + '] /Border [0 0 0] /A << /S /URI /URI (' + enc(l[4]) + ') >> >>'); });
+      kids.push(add('<< /Type /Page /Parent ' + pgs + ' 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R >> >> /Contents ' + cs + ' 0 R' + (an.length ? ' /Annots [' + an.map(function (a) { return a + ' 0 R'; }).join(' ') + ']' : '') + ' >>'));
+    });
+    objs[cat - 1] = '<< /Type /Catalog /Pages ' + pgs + ' 0 R >>'; objs[pgs - 1] = '<< /Type /Pages /Kids [' + kids.map(function (k) { return k + ' 0 R'; }).join(' ') + '] /Count ' + kids.length + ' >>';
+    var out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', offs = [];
+    objs.forEach(function (o, i) { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var xref = out.length; out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(function (o) { return ('0000000000' + o).slice(-10) + ' 00000 n \n'; }).join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + cat + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+    var bytes = new Uint8Array(out.length); for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+    return new Blob([bytes], { type: 'application/pdf' });
+  }
+  /* artes horizontais 1920x1080 para a TV, no estilo dos stories */
+  function tvpArtes(x) {
+    var W = 1920, H = 1080, K = x.tvkit || {}, telas = [{ k: 'capa' }].concat((K.telas || []).map(function (t) { return { k: 'meio', t: t }; })).concat([{ k: 'fontes' }, { k: 'fim' }]);
+    var fonts = document.fonts && document.fonts.load ? Promise.all(['800 80px Manrope', '400 50px Manrope', '700 50px Manrope', '40px Michroma'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
+    return fonts.then(function () {
+      return telas.map(function (T, idx) {
+        var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c = cv.getContext('2d');
+        c.fillStyle = '#050507'; c.fillRect(0, 0, W, H);
+        var g = c.createRadialGradient(W, 0, 0, W, 0, 1100); g.addColorStop(0, 'rgba(255,122,0,.36)'); g.addColorStop(1, 'rgba(255,122,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        var g2 = c.createRadialGradient(0, H, 0, 0, H, 1000); g2.addColorStop(0, 'rgba(47,140,255,.30)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(0, 0, W, H);
+        // marca do programa
+        c.textBaseline = 'alphabetic'; c.font = '44px Michroma, sans-serif'; var gm = c.createLinearGradient(110, 0, 600, 0); gm.addColorStop(0, '#ffffff'); gm.addColorStop(1, '#c9cbd1'); c.fillStyle = gm; c.fillText('PAULO REIS', 110, 150); var wpr = c.measureText('PAULO REIS ').width; var go = c.createLinearGradient(110 + wpr, 0, 110 + wpr + 120, 0); go.addColorStop(0, '#ffb300'); go.addColorStop(1, '#ff3d00'); c.fillStyle = go; c.fillText('TV', 110 + wpr, 150);
+        c.font = '800 32px Manrope, sans-serif'; var lbl = 'DM2 em foco', pw = c.measureText(lbl).width + 56; c.fillStyle = '#2f8cff'; kitRR(c, W - 110 - pw, 104, pw, 62, 31); c.fill(); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(lbl, W - 110 - pw + 28, 136); c.textBaseline = 'alphabetic';
+        var MW = W - 220;
+        if (T.k === 'capa') {
+          var f1 = kitFit(c, K.titulo || x.titulo, MW, 3, 104, 70, 800), y = 430 - (f1.lines.length - 1) * f1.sz * .5;
+          c.fillStyle = '#fff'; f1.lines.forEach(function (l) { c.fillText(l, 110, y); y += f1.sz * 1.1; });
+          var gb = c.createLinearGradient(110, 0, 400, 0); gb.addColorStop(0, '#ffb300'); gb.addColorStop(1, '#ff3d00'); c.fillStyle = gb; c.fillRect(110, y - f1.sz * .4, 220, 12);
+          if (K.subtitulo) { var f2 = kitFit(c, K.subtitulo, MW, 2, 52, 40, 400); y += 60; c.fillStyle = '#c9cbd1'; f2.lines.forEach(function (l) { c.fillText(l, 110, y); y += f2.sz * 1.3; }); }
+        } else if (T.k === 'meio') {
+          c.fillStyle = '#ff7a00'; c.beginPath(); c.arc(170, 330, 60, 0, 7); c.fill(); c.fillStyle = '#160700'; c.font = '800 64px Manrope, sans-serif'; c.textAlign = 'center'; c.fillText(String(idx), 170, 353); c.textAlign = 'left';
+          var y2 = 330 + 22; if (T.t.titulo) { var f3 = kitFit(c, T.t.titulo, MW - 160, 2, 84, 56, 800); c.fillStyle = '#ffb300'; var yy = 330 - (f3.lines.length - 1) * f3.sz * .55 + f3.sz * .35; f3.lines.forEach(function (l) { c.fillText(l, 270, yy); yy += f3.sz * 1.1; }); y2 = Math.max(y2, yy); }
+          var f4 = kitFit(c, T.t.texto, MW, 5, 62, 44, 400); y2 += 60; c.fillStyle = '#fff'; f4.lines.forEach(function (l) { c.fillText(l, 110, y2 + f4.sz * .8); y2 += f4.sz * 1.3; });
+        } else if (T.k === 'fontes') {
+          c.font = '800 76px Manrope, sans-serif'; c.fillStyle = '#fff'; c.fillText('Fontes', 110, 330);
+          var y3 = 420; (x.fontes || []).slice(0, 5).forEach(function (f) { var host = ''; try { host = new URL(f.url).hostname.replace(/^www\./, ''); } catch (e) {} c.font = '700 48px Manrope, sans-serif'; c.fillStyle = '#ffb300'; c.fillText('•', 110, y3); c.fillStyle = '#fff'; var ln = kitWrap(c, f.nome, MW - 60)[0] || ''; c.fillText(ln, 160, y3); c.font = '400 34px Manrope, sans-serif'; c.fillStyle = '#9fa1a8'; c.fillText(host, 160, y3 + 46); y3 += 116; });
+        } else {
+          c.font = '800 88px Manrope, sans-serif'; c.fillStyle = '#fff'; c.fillText('Leia a matéria completa', 110, 420); c.fillStyle = '#ffb300'; c.fillText('no portal Televisão Studio', 110, 530);
+          c.font = '800 64px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('portaltelevisaostudio.com.br', 110, 680);
+        }
+        c.font = '400 30px Manrope, sans-serif'; c.fillStyle = 'rgba(255,255,255,.6)'; c.fillText('Fonte: portal Televisão Studio · DM2 em foco', 110, H - 70);
+        c.textAlign = 'right'; c.fillText('Conteúdo informativo. Não substitui a consulta médica.', W - 110, H - 70); c.textAlign = 'left';
+        return cv.toDataURL('image/png');
+      });
+    });
+  }
+  function tvpPrep(id) {
+    var x = tvpFind(id); if (!x || TVPIMG[id]) return; var base = tvpSlug(x.titulo);
+    tvpArtes(x).then(function (urls) { return Promise.all(urls.map(function (u, i) { return fetch(u).then(function (r) { return r.blob(); }).then(function (b) { return new File([b], base + '-tv-' + (i + 1) + '.png', { type: 'image/png' }); }); })).then(function (files) { TVPIMG[id] = { urls: urls, files: files, base: base }; if (TVPOPEN === id) render(); }); }).catch(function () { toast('Não foi possível montar as artes agora.', true); });
+  }
+  document.addEventListener('click', function (e) {
+    var pd = e.target.closest && e.target.closest('[data-tvp-pdf]');
+    if (pd) {
+      var x = tvpFind(pd.getAttribute('data-tvp-pdf')); if (!x) return;
+      var name = 'roteiro-' + tvpSlug(x.titulo) + '.pdf', file;
+      try { file = new File([tvpPDF(x)], name, { type: 'application/pdf' }); } catch (er) { toast('Não foi possível montar o PDF.', true); return; }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: x.titulo }).catch(function () {});
+      else { var u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); }
+      return;
+    }
+    var op = e.target.closest && e.target.closest('[data-tvp-open]');
+    if (op) { var id = op.getAttribute('data-tvp-open'); TVPOPEN = TVPOPEN === id ? '' : id; if (TVPOPEN) tvpPrep(id); render(); return; }
+    var sh = e.target.closest && e.target.closest('[data-tvp-share]');
+    if (sh) { var im = TVPIMG[sh.getAttribute('data-tvp-share')]; if (!im) return; if (navigator.canShare && navigator.canShare({ files: im.files })) navigator.share({ files: im.files }).catch(function () {}); else im.urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = im.base + '-tv-' + (i + 1) + '.png'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); }); }
+  });
   /* ---------- Kits de stories (DM2 em foco e Dr. Paulo Reis): telas 1080x1920 geradas no próprio celular ---------- */
   var KITS = { pr: { d: null, busy: false, err: '' }, dm2: { d: null, busy: false, err: '' } }, KITOPEN = '', KITIMG = {};
   function kitLoad(dep, force) {

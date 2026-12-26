@@ -425,6 +425,27 @@ function kitLimpo($k): ?array {
   $g = $t($k['gancho'] ?? '', 110); if ($g === '' || !$telas) return null;
   return ['gancho' => $g, 'apoio' => $t($k['apoio'] ?? '', 120), 'telas' => $telas, 'cta' => $t($k['cta'] ?? '', 80) ?: 'Leia a matéria completa no portal', 'legenda' => mb_substr(trim(strip_tags((string)($k['legenda'] ?? ''))), 0, 900), 'hashtags' => $t($k['hashtags'] ?? '', 220)];
 }
+/** pauta do DM2 para o programa Paulo Reis TV: roteiro (8 min ou mais) e kit de artes horizontais */
+function dm2PautaLimpa(array $in): array {
+  $t = fn($v, $n) => mb_substr(trim(preg_replace('/[ \t]+/u', ' ', strip_tags((string)$v))), 0, $n);
+  $fontes = [];
+  foreach (array_slice((array)($in['fontes'] ?? []), 0, 8) as $f) { if (!is_array($f)) continue; $u = (string)($f['url'] ?? ''); if (!preg_match('~^https://[^\s"<>]{4,400}$~', $u)) continue; $fontes[] = ['nome' => $t($f['nome'] ?? '', 160) ?: (string)parse_url($u, PHP_URL_HOST), 'url' => $u]; }
+  $r = (array)($in['roteiro'] ?? []); $pontos = [];
+  foreach (array_slice((array)($r['pontos'] ?? []), 0, 6) as $x) { if (!is_array($x)) continue; $a = $t($x['titulo'] ?? '', 90); $b = $t($x['texto'] ?? '', 1600); if ($a === '' && $b === '') continue; $pontos[] = ['titulo' => $a, 'texto' => $b, 'comentario' => $t($x['comentario'] ?? '', 400)]; }
+  $pergs = [];
+  foreach (array_slice((array)($r['perguntas'] ?? []), 0, 5) as $x) { if (!is_array($x)) continue; $q = $t($x['pergunta'] ?? '', 200); $a = $t($x['resposta'] ?? '', 800); if ($q !== '') $pergs[] = ['pergunta' => $q, 'resposta' => $a]; }
+  $k = (array)($in['tvkit'] ?? []); $telas = [];
+  foreach (array_slice((array)($k['telas'] ?? []), 0, 5) as $x) { if (!is_array($x)) continue; $a = $t($x['titulo'] ?? '', 70); $b = $t($x['texto'] ?? '', 220); if ($a !== '' || $b !== '') $telas[] = ['titulo' => $a, 'texto' => $b]; }
+  return ['titulo' => $t($in['titulo'] ?? '', 140), 'linha' => $t($in['linha'] ?? '', 260), 'tema' => in_array($in['tema'] ?? '', DM2_TEMAS, true) ? $in['tema'] : 'Diabetes tipo 2', 'fontes' => $fontes,
+    'roteiro' => ['duracao' => max(8, min(20, (int)($r['duracao'] ?? 8))), 'abertura' => $t($r['abertura'] ?? '', 1200), 'contexto' => $t($r['contexto'] ?? '', 2500), 'pontos' => $pontos, 'perguntas' => $pergs, 'fechamento' => $t($r['fechamento'] ?? '', 900)],
+    'tvkit' => ['titulo' => $t($k['titulo'] ?? '', 110) ?: $t($in['titulo'] ?? '', 110), 'subtitulo' => $t($k['subtitulo'] ?? '', 140), 'telas' => $telas]];
+}
+function dm2PautaOk(array $x): string {
+  if ($x['titulo'] === '' || !$x['fontes']) return 'Faltam titulo ou fontes (pelo menos uma, com url https).';
+  if ($x['roteiro']['abertura'] === '' || $x['roteiro']['contexto'] === '' || count($x['roteiro']['pontos']) < 3 || $x['roteiro']['fechamento'] === '') return 'O roteiro precisa de abertura, contexto, pelo menos 3 pontos e fechamento.';
+  if (count($x['tvkit']['telas']) < 3) return 'O kit da TV precisa de pelo menos 3 telas.';
+  return '';
+}
 function kitGravar(string $dep, string $ext, string $title, array $kit, string $nid = ''): void {
   locked(function () use ($dep, $ext, $title, $kit, $nid) {
     $K = rd('kits') ?: []; $key = $dep . ':' . $ext; $old = $K[$key] ?? [];
@@ -1398,6 +1419,7 @@ switch ($a) {
   case 'dm2_state':
   case 'dm2_publish':
   case 'dm2_note':
+  case 'dm2_pauta_set':
   case 'kit_set':
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
@@ -1406,11 +1428,34 @@ switch ($a) {
       planoAplicar(); $P = dm2dep(); $now = new DateTime('now', new DateTimeZone('America/Sao_Paulo'));
       out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => dm2Can($P), 'motivo' => dm2Can($P, true), 'hoje' => dm2Today($P), 'agora' => $now->format('Y-m-d H:i'), 'temas' => DM2_TEMAS,
         'feitos' => array_slice($P['done'], -600), 'recentes' => array_slice($P['pub'], 0, 60),
+        'fila' => array_values(array_map(fn($x) => ['id' => $x['id'], 'dia' => $x['dia'], 'ext' => $x['ext'], 'titulo' => $x['titulo'], 'linha' => $x['linha'], 'tema' => $x['tema'], 'fontes' => $x['fontes']], array_filter(rd('dm2pautas') ?: [], fn($x) => ($x['st'] ?? '') === 'fila'))),
+        'amanha' => (new DateTime('tomorrow', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'),
         'regras' => 'Matéria: texto próprio (nada copiado), fatos checados em fonte confiável, crédito e link de cada fonte. Fontes aceitas: órgãos oficiais (Ministério da Saúde, Anvisa, SUS, INSS, Receita, Planalto/leis), sociedades médicas (SBD, SBCBM, SBEM, ADA, IDF), OMS/OPAS, estudos revisados por pares, veículos de imprensa reconhecidos e os conteúdos do Dr. Paulo Reis (drpauloreismetabolica.com.br e o canal Paulo Reis TV no YouTube). Kit de stories obrigatório.']);
     }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
     $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n);
     if ($a === 'dm2_note') { $m = $tx($in['msg'] ?? '', 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $P = dm2dep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(8, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 80); wr('dm2dep', $P); }); out(['ok' => true]); }
+    if ($a === 'dm2_pauta_set') {
+      $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $dia = (string)($in['dia'] ?? '');
+      if ($ext === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dia)) fail('Faltam ext ou dia (AAAA-MM-DD).');
+      $x = dm2PautaLimpa($in); $why = dm2PautaOk($x); if ($why !== '') fail($why);
+      $id = locked(function () use ($ext, $dia, $x) {
+        $L = rd('dm2pautas') ?: []; $id = '';
+        foreach ($L as $k => $o) if (($o['ext'] ?? '') === $ext) { $id = $k; break; }
+        if ($id !== '' && ($L[$id]['st'] ?? '') === 'publicada') return ['err' => 'Essa pauta já virou matéria.'];
+        $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+        $na = count(array_filter($L, fn($o) => ($o['st'] ?? '') === 'fila' && ($o['dia'] ?? '') === $dia && ($o['ext'] ?? '') !== $ext));
+        if ($id === '' && $na >= 2) return ['err' => 'Já existem 2 pautas na fila para ' . $dia . '.'];
+        if ($id === '') $id = bin2hex(random_bytes(5));
+        $L[$id] = ['id' => $id, 'ext' => $ext, 'dia' => $dia, 'st' => 'fila', 'nid' => '', 'at' => (int)($L[$id]['at'] ?? time()), 'upd' => time()] + $x;
+        $L = array_filter($L, fn($o) => ($o['dia'] ?? '') >= (new DateTime('-30 days'))->format('Y-m-d'));
+        wr('dm2pautas', $L);
+        $P = dm2dep(); array_unshift($P['log'], ['t' => time(), 'ag' => 4, 'm' => 'Pauta para ' . date('d/m', strtotime($dia)) . ' na fila, com roteiro para a Paulo Reis TV: “' . mb_substr($x['titulo'], 0, 80) . '”']); $P['log'] = array_slice($P['log'], 0, 80); wr('dm2dep', $P);
+        return ['id' => $id];
+      });
+      if (!empty($id['err'])) fail($id['err'], 409);
+      out(['ok' => true, 'id' => $id['id']]);
+    }
     if ($a === 'kit_set') {
       $dep = in_array($in['dep'] ?? '', ['pr', 'dm2'], true) ? $in['dep'] : fail('dep precisa ser pr ou dm2.');
       $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $title = $tx($in['title'] ?? '', 140);
@@ -1452,6 +1497,15 @@ switch ($a) {
     if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
     if (!empty($res['err'])) fail($res['err'], 409);
     kitGravar('dm2', $ext, $title, $kit, $res['id']);
+    $pid = preg_replace('/[^a-f0-9]/', '', (string)($in['pauta'] ?? ''));
+    $px = isset($in['roteiro']) ? dm2PautaLimpa(['titulo' => $title, 'linha' => $desc, 'tema' => $tema, 'fontes' => $fontes] + $in) : null;
+    locked(function () use ($pid, $px, $ext, $res, $title) {
+      $L = rd('dm2pautas') ?: []; $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'); $hit = '';
+      foreach ($L as $k => $o) if (($pid !== '' && $k === $pid) || ($o['ext'] ?? '') === $ext) { $hit = $k; break; }
+      if ($hit !== '') { $L[$hit]['st'] = 'publicada'; $L[$hit]['nid'] = $res['id']; $L[$hit]['dia'] = $hoje; $L[$hit]['titulo'] = $title; if ($px && dm2PautaOk($px) === '') { $L[$hit]['roteiro'] = $px['roteiro']; $L[$hit]['tvkit'] = $px['tvkit']; } }
+      elseif ($px && dm2PautaOk($px) === '') { $id = bin2hex(random_bytes(5)); $L[$id] = ['id' => $id, 'ext' => $ext, 'dia' => $hoje, 'st' => 'publicada', 'nid' => $res['id'], 'at' => time(), 'upd' => time()] + $px; }
+      wr('dm2pautas', $L);
+    });
     out(['ok' => true, 'id' => $res['id'], 'url' => admUrl($res['id'], $title)]);
 
   case 'dm2_get':
@@ -1461,6 +1515,11 @@ switch ($a) {
     owner();
     locked(function () { $P = dm2dep(); $P['cfg']['on'] = p('on', 1) === '1'; $P['cfg']['perDay'] = max(1, min(6, (int)p('perDay', 2))); wr('dm2dep', $P); });
     out(['ok' => true]);
+  case 'dm2_pautas':
+    me(); $L = array_values(rd('dm2pautas') ?: []);
+    usort($L, fn($a, $b) => strcmp(($b['dia'] ?? '') . sprintf('%012d', $b['at'] ?? 0), ($a['dia'] ?? '') . sprintf('%012d', $a['at'] ?? 0)));
+    foreach ($L as &$x) $x['url'] = !empty($x['nid']) ? admUrl((string)$x['nid'], (string)$x['titulo']) : ''; unset($x);
+    out(['ok' => true, 'hoje' => (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'), 'pautas' => array_slice($L, 0, 30)]);
   case 'kit_list':
     me(); $dep = in_array(p('dep', 10), ['pr', 'dm2'], true) ? p('dep', 10) : 'dm2';
     $K = array_values(array_filter(rd('kits') ?: [], fn($x) => ($x['dep'] ?? '') === $dep));
