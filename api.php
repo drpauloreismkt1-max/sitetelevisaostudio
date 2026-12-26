@@ -300,11 +300,11 @@ function prFallback(): ?string {
 
 /* ---------- Plano de crescimento da publicação (aprovado pelo dono em 24/12/2026) ---------- */
 const PLANO_INICIO = '2026-12-24';
-const PLANO = [ // [a partir de, total por dia, Redação, Brasília e Mundo, Sertanejo, Dr. Paulo]
-  ['2026-12-24', 15, 7, 3, 3, 2],
-  ['2027-02-24', 25, 12, 5, 5, 3],
-  ['2027-04-24', 35, 18, 7, 6, 4],
-  ['2027-06-24', 45, 25, 10, 6, 4],
+const PLANO = [ // [a partir de, total por dia, Redação, Brasília e Mundo, Sertanejo, Dr. Paulo, DM2 em foco] — DM2 entrou em 26/12/2026 com 2 por dia, tirados da Redação
+  ['2026-12-24', 15, 5, 3, 3, 2, 2],
+  ['2027-02-24', 25, 10, 5, 5, 3, 2],
+  ['2027-04-24', 35, 16, 7, 6, 4, 2],
+  ['2027-06-24', 45, 23, 10, 6, 4, 2],
 ];
 function planoInfo(): array {
   $A = autoCfg(); $pl = $A['plano'] ?? []; $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
@@ -315,13 +315,21 @@ function planoInfo(): array {
 }
 /** aplica os limites da fase atual (só quando a fase muda; ajustes manuais no painel valem até a próxima fase) */
 function planoAplicar(): void {
+  if (!file_exists($GLOBALS['D'] . '/.migr-dm2-1')) locked(function () { // DM2 em foco (26/12/2026): 2 matérias por dia saem da cota da Redação
+    if (file_exists($GLOBALS['D'] . '/.migr-dm2-1')) return;
+    $A = autoCfg(); if (isset($A['cfg']['rd']['perDay'])) { $A['cfg']['rd']['perDay'] = max(1, (int)$A['cfg']['rd']['perDay'] - 2); wr('autopub', $A); }
+    $M = dm2dep(); $M['cfg']['perDay'] = 2; wr('dm2dep', $M);
+    $D = admdep(); admLog($D, 10, 'Novo departamento DM2 em foco: 2 matérias por dia, tiradas da cota da Redação (o total do plano não mudou).'); wr('admdep', $D);
+    @file_put_contents($GLOBALS['D'] . '/.migr-dm2-1', (string)time());
+  });
   $I = planoInfo(); if ($I['aplicada'] === $I['fase']) return;
   locked(function () use ($I) {
     $f = $I['atual'];
     $A = autoCfg(); $A['cfg']['rd']['perDay'] = $f[2]; $A['cfg']['bm']['perDay'] = $f[3]; $A['plano'] = ($A['plano'] ?? []) + ['inicio' => PLANO_INICIO]; $A['plano']['aplicada'] = $I['fase']; wr('autopub', $A);
     $S = sjdep(); $S['cfg']['perDay'] = $f[4]; wr('sjdep', $S);
     $P = prdep(); $P['cfg']['perDay'] = $f[5]; wr('prdep', $P);
-    $D = admdep(); admLog($D, 10, 'Plano de publicação: fase de ' . $f[1] . ' matérias por dia aplicada (Redação ' . $f[2] . ', Brasília e Mundo ' . $f[3] . ', Sertanejo ' . $f[4] . ', Dr. Paulo ' . $f[5] . ').');
+    $M = dm2dep(); $M['cfg']['perDay'] = $f[6]; wr('dm2dep', $M);
+    $D = admdep(); admLog($D, 10, 'Plano de publicação: fase de ' . $f[1] . ' matérias por dia aplicada (Redação ' . $f[2] . ', Brasília e Mundo ' . $f[3] . ', Sertanejo ' . $f[4] . ', Dr. Paulo ' . $f[5] . ', DM2 em foco ' . $f[6] . ').');
     if ($I['fase'] > 0) admAlert($D, 'medio', 'Hoje a publicação subiu para ' . $f[1] . ' matérias por dia, como previsto no plano. Confira no Search Console se o portal segue crescendo.', 12);
     wr('admdep', $D);
   });
@@ -385,6 +393,46 @@ function admUrl(string $id, string $title): string {
 }
 /** rascunhos que só saem depois da Administração: plantão e Saúde */
 function admPrecisa(array $d): bool { return !empty($d['plantao']) || ($d['ed'] ?? '') === 'saude'; }
+
+/* ---------- Departamento DM2 em foco: 9 agentes (4 jornalistas, 4 de marketing e o chefe) — tudo sobre diabetes, principalmente o tipo 2 ---------- */
+const DM2_SIGN = 'Redação DM2 em foco · Televisão Studio';
+const DM2_AVISO = 'Conteúdo informativo: não substitui a consulta médica. Não mude nem suspenda remédios por conta própria; converse com o seu médico.';
+const DM2_TEMAS = ['Diabetes tipo 2', 'Cirurgia metabólica', 'Complicações', 'Dicas', 'Políticas públicas', 'Direitos', 'Benefícios', 'Pesquisa', 'Prevenção'];
+function dm2dep(): array {
+  $P = rd('dm2dep') ?: [];
+  $P['cfg'] = ($P['cfg'] ?? []) + ['on' => true, 'perDay' => 2, 'start' => time()];
+  foreach (['done', 'pub', 'log'] as $k) $P[$k] = $P[$k] ?? [];
+  return $P;
+}
+function dm2Today(array $P): int {
+  $tz = new DateTimeZone('America/Sao_Paulo'); $d = (new DateTime('now', $tz))->format('Y-m-d'); $n = 0;
+  foreach ($P['pub'] as $x) if ((new DateTime('@' . (int)$x['at']))->setTimezone($tz)->format('Y-m-d') === $d) $n++;
+  return $n;
+}
+function dm2Can(array $P, bool $why = false) {
+  $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G'); $r = true;
+  if (dm2Today($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
+  elseif ($h < 7 || $h >= 22) $r = 'Fora do horário de publicação (7h às 22h).';
+  elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 4 * 3600 - 300) $r = 'Intervalo mínimo de 4 horas entre matérias.';
+  return $why ? $r : $r === true;
+}
+/** kit de stories (marketing) de uma matéria: fica só no painel, separado da matéria */
+function kitLimpo($k): ?array {
+  if (!is_array($k)) return null;
+  $t = fn($v, $n) => mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$v))), 0, $n);
+  $telas = [];
+  foreach (array_slice((array)($k['telas'] ?? []), 0, 4) as $x) { if (!is_array($x)) continue; $a = $t($x['titulo'] ?? '', 70); $b = $t($x['texto'] ?? '', 240); if ($a !== '' || $b !== '') $telas[] = ['titulo' => $a, 'texto' => $b]; }
+  $g = $t($k['gancho'] ?? '', 110); if ($g === '' || !$telas) return null;
+  return ['gancho' => $g, 'apoio' => $t($k['apoio'] ?? '', 120), 'telas' => $telas, 'cta' => $t($k['cta'] ?? '', 80) ?: 'Leia a matéria completa no portal', 'legenda' => mb_substr(trim(strip_tags((string)($k['legenda'] ?? ''))), 0, 900), 'hashtags' => $t($k['hashtags'] ?? '', 220)];
+}
+function kitGravar(string $dep, string $ext, string $title, array $kit, string $nid = ''): void {
+  locked(function () use ($dep, $ext, $title, $kit, $nid) {
+    $K = rd('kits') ?: []; $key = $dep . ':' . $ext; $old = $K[$key] ?? [];
+    $K[$key] = ['dep' => $dep, 'ext' => $ext, 'title' => $title, 'nid' => $nid !== '' ? $nid : (string)($old['nid'] ?? ''), 'at' => (int)($old['at'] ?? time()), 'upd' => time(), 'kit' => $kit];
+    if (count($K) > 400) { uasort($K, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0)); $K = array_slice($K, 0, 400, true); }
+    wr('kits', $K);
+  });
+}
 
 /* ---------- Departamento Sertanejo & Rodeio ---------- */
 const SJ_SIGN = 'Redação Sertanejo & Rodeio · Televisão Studio';
@@ -1346,6 +1394,84 @@ switch ($a) {
     $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
     out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id']]);
+
+  case 'dm2_state':
+  case 'dm2_publish':
+  case 'dm2_note':
+  case 'kit_set':
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    if ($a === 'dm2_state') {
+      if (rd('dm2dep') === null) locked(function () { if (rd('dm2dep') !== null) return; wr('dm2dep', dm2dep()); });
+      planoAplicar(); $P = dm2dep(); $now = new DateTime('now', new DateTimeZone('America/Sao_Paulo'));
+      out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => dm2Can($P), 'motivo' => dm2Can($P, true), 'hoje' => dm2Today($P), 'agora' => $now->format('Y-m-d H:i'), 'temas' => DM2_TEMAS,
+        'feitos' => array_slice($P['done'], -600), 'recentes' => array_slice($P['pub'], 0, 60),
+        'regras' => 'Matéria: texto próprio (nada copiado), fatos checados em fonte confiável, crédito e link de cada fonte. Fontes aceitas: órgãos oficiais (Ministério da Saúde, Anvisa, SUS, INSS, Receita, Planalto/leis), sociedades médicas (SBD, SBCBM, SBEM, ADA, IDF), OMS/OPAS, estudos revisados por pares, veículos de imprensa reconhecidos e os conteúdos do Dr. Paulo Reis (drpauloreismetabolica.com.br e o canal Paulo Reis TV no YouTube). Kit de stories obrigatório.']);
+    }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n);
+    if ($a === 'dm2_note') { $m = $tx($in['msg'] ?? '', 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $P = dm2dep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(8, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 80); wr('dm2dep', $P); }); out(['ok' => true]); }
+    if ($a === 'kit_set') {
+      $dep = in_array($in['dep'] ?? '', ['pr', 'dm2'], true) ? $in['dep'] : fail('dep precisa ser pr ou dm2.');
+      $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $title = $tx($in['title'] ?? '', 140);
+      $kit = kitLimpo($in['kit'] ?? null); if ($ext === '' || $title === '' || !$kit) fail('Faltam ext, title ou o kit (gancho e pelo menos 1 tela).');
+      kitGravar($dep, $ext, $title, $kit, preg_replace('/[^a-f0-9]/', '', (string)($in['nid'] ?? '')));
+      if ($dep === 'pr') locked(function () use ($title) { $P = prdep(); array_unshift($P['log'], ['t' => time(), 'ag' => 6, 'm' => 'Montou o kit de stories: “' . mb_substr($title, 0, 80) . '”']); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P); });
+      out(['ok' => true]);
+    }
+    // dm2_publish
+    $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $title = $tx($in['title'] ?? '', 140); $desc = $tx($in['description'] ?? '', 300);
+    $body = mb_substr(trim(strip_tags(str_replace("\r", '', (string)($in['body'] ?? '')))), 0, 15000);
+    $fontes = [];
+    foreach (array_slice((array)($in['fontes'] ?? []), 0, 8) as $f) { if (!is_array($f)) continue; $u = (string)($f['url'] ?? ''); if (!preg_match('~^https://[^\s"<>]{4,400}$~', $u)) continue; $fontes[] = ['nome' => $tx($f['nome'] ?? '', 160) ?: parse_url($u, PHP_URL_HOST), 'url' => $u]; }
+    $tema = in_array($in['tema'] ?? '', DM2_TEMAS, true) ? $in['tema'] : 'Diabetes tipo 2';
+    if ($ext === '' || $title === '' || $body === '' || $desc === '' || !$fontes) fail('Faltam ext, title, description, body ou fontes (pelo menos uma, com url https).');
+    $kit = kitLimpo($in['kit'] ?? null); if (!$kit) fail('Falta o kit de stories (gancho e pelo menos 1 tela).');
+    $video = (string)($in['video'] ?? ''); if ($video !== '' && !preg_match('~^https://(www\.)?(youtube\.com/(watch\?v=|shorts/)|youtu\.be/)[A-Za-z0-9_-]{11}~', $video)) $video = '';
+    $P0 = dm2dep(); if (in_array($ext, $P0['done'], true)) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
+    $why = dm2Can($P0, true); if ($why !== true) out(['ok' => false, 'limite' => true, 'error' => $why], 429);
+    if (empty($P0['cfg']['on'])) out(['ok' => false, 'desligado' => true, 'error' => 'Publicação do DM2 em foco desligada pelo dono.'], 409);
+    $file = autoArte($title, 'DM2 em foco');
+    $res = locked(function () use ($ext, $title, $desc, $body, $fontes, $video, $file, $tema) {
+      $P = dm2dep(); if (in_array($ext, $P['done'], true)) return ['dup' => true];
+      $why = dm2Can($P, true); if ($why !== true) return ['lim' => $why];
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+      if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
+      $nid = bin2hex(random_bytes(6));
+      $full = $body . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $fontes)) . "\nTexto produzido com apoio de inteligência artificial, checado e revisado pela equipe do DM2 em foco da Televisão Studio.\n" . DM2_AVISO;
+      $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => DM2_SIGN, 'editor' => '', 'sponsored' => false,
+        'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'dm2', 'tags' => ['DM2 em foco', $tema], 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+      $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
+      wr('estado', $st); wr('publico', $pb); $rv = bump();
+      $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
+      array_unshift($P['pub'], ['id' => $nid, 'title' => $title, 'ext' => $ext, 'at' => time(), 'tema' => $tema, 'fontes' => $fontes]); $P['pub'] = array_slice($P['pub'], 0, 300);
+      array_unshift($P['log'], ['t' => time(), 'ag' => 8, 'm' => 'Revisou e publicou no portal: “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80);
+      wr('dm2dep', $P); return ['id' => $nid, 'rev' => $rv];
+    });
+    if (!empty($res['dup'])) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
+    if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
+    if (!empty($res['err'])) fail($res['err'], 409);
+    kitGravar('dm2', $ext, $title, $kit, $res['id']);
+    out(['ok' => true, 'id' => $res['id'], 'url' => admUrl($res['id'], $title)]);
+
+  case 'dm2_get':
+    me(); $P = dm2dep();
+    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => DM2_SIGN, 'aviso' => DM2_AVISO, 'hoje' => dm2Today($P), 'podePublicar' => dm2Can($P), 'motivo' => dm2Can($P, true), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log']]);
+  case 'dm2_cfg':
+    owner();
+    locked(function () { $P = dm2dep(); $P['cfg']['on'] = p('on', 1) === '1'; $P['cfg']['perDay'] = max(1, min(6, (int)p('perDay', 2))); wr('dm2dep', $P); });
+    out(['ok' => true]);
+  case 'kit_list':
+    me(); $dep = in_array(p('dep', 10), ['pr', 'dm2'], true) ? p('dep', 10) : 'dm2';
+    $K = array_values(array_filter(rd('kits') ?: [], fn($x) => ($x['dep'] ?? '') === $dep));
+    usort($K, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0)); $K = array_slice($K, 0, 60);
+    $news = (rd('publico') ?: [])['news'] ?? []; $byId = []; $byExt = []; $byTit = [];
+    foreach ($news as $n) { $byId[$n['id'] ?? ''] = $n; if (!empty($n['ext'])) $byExt[($n['dep'] ?? '') . ':' . $n['ext']] = $n; $byTit[mb_strtolower(trim((string)($n['title'] ?? '')))] = $n; }
+    foreach ($K as &$x) {
+      $n = $byId[$x['nid'] ?? ''] ?? $byExt[$dep . ':' . $x['ext']] ?? $byTit[mb_strtolower(trim((string)$x['title']))] ?? null;
+      $x['pub'] = $n ? ['id' => $n['id'], 'title' => $n['title'] ?? $x['title'], 'url' => admUrl((string)$n['id'], (string)($n['title'] ?? '')), 'file' => $n['file'] ?? '', 'created' => $n['created'] ?? 0] : null;
+    } unset($x);
+    out(['ok' => true, 'kits' => $K]);
 
   case 'sj_get':
     me(); $P = sjdep();
