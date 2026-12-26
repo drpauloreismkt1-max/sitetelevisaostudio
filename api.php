@@ -721,14 +721,17 @@ function migrEndereco(): void {
   });
 }
 /* uma vez só: nome oficial no rodapé + textos de Quem somos e Política editorial (24/12/2026) */
-function ytInfo(string $vid): array { // duração (segundos) e título de um vídeo do YouTube, pela página pública do vídeo
-  $ch = curl_init('https://www.youtube.com/watch?v=' . $vid . '&hl=pt-BR');
-  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 12, CURLOPT_HTTPHEADER => ['Accept-Language: pt-BR,pt;q=0.9', 'Cookie: CONSENT=YES+1'], CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36']);
-  $html = (string)curl_exec($ch); curl_close($ch); $sec = 0;
+function ytInfo(string $vid, bool $dbg = false): array { // duração (segundos) e título de um vídeo do YouTube, pela página pública do vídeo
+  $get = function (string $u) { $ch = curl_init($u); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 4, CURLOPT_TIMEOUT => 12, CURLOPT_HTTPHEADER => ['Accept-Language: pt-BR,pt;q=0.9,en;q=0.8', 'Cookie: CONSENT=YES+1; SOCS=CAI'], CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36']);
+    $r = (string)curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $fin = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL); curl_close($ch); return [$r, $code, $fin]; };
+  [$html, $code, $fin] = $get('https://www.youtube.com/watch?v=' . $vid . '&hl=pt-BR&persist_hl=1'); $sec = 0;
   if (preg_match('/"lengthSeconds"\s*:\s*"(\d+)"/', $html, $m)) $sec = (int)$m[1];
   elseif (preg_match('/itemprop="duration" content="PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"/', $html, $m)) $sec = (int)($m[1] ?? 0) * 3600 + (int)($m[2] ?? 0) * 60 + (int)($m[3] ?? 0);
+  elseif (preg_match('/"approxDurationMs"\s*:\s*"(\d+)"/', $html, $m)) $sec = (int)round((int)$m[1] / 1000);
   $tit = preg_match('~<meta property="og:title" content="([^"]*)"~', $html, $m) ? mb_substr(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'), 0, 140) : '';
-  return ['dur' => $sec, 'title' => $tit];
+  if ($tit === '') { [$oj] = $get('https://www.youtube.com/oembed?format=json&url=' . rawurlencode('https://www.youtube.com/watch?v=' . $vid)); $o = json_decode($oj, true); if (is_array($o) && !empty($o['title'])) $tit = mb_substr((string)$o['title'], 0, 140); }
+  $r = ['dur' => $sec, 'title' => $tit]; if ($dbg) $r['dbg'] = ['code' => $code, 'len' => strlen($html), 'fim' => substr($fin, 0, 120)];
+  return $r;
 }
 /** pedido do dono (26/12/2026): Código Diabetes da Paulo Reis TV na TV da página inicial (programa longo, fixo) e os 3 blocos alternando 24h na TV do STUDIO + */
 function migrCodigo(): void {
@@ -1549,7 +1552,7 @@ switch ($a) {
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? '');
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
     $vid = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_POST['id'] ?? '')); if (strlen($vid) !== 11) fail('Link inválido.');
-    out(['ok' => true] + ytInfo($vid) + ['migr' => is_file($D . '/.migr-codigo-1') ? json_decode((string)file_get_contents($D . '/.migr-codigo-1'), true) : null]);
+    out(['ok' => true] + ytInfo($vid, true) + ['migr' => is_file($D . '/.migr-codigo-1') ? json_decode((string)file_get_contents($D . '/.migr-codigo-1'), true) : null]);
   case 'dm2_get':
     me(); $P = dm2dep();
     out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => DM2_SIGN, 'aviso' => DM2_AVISO, 'hoje' => dm2Today($P), 'podePublicar' => dm2Can($P), 'motivo' => dm2Can($P, true), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log']]);
