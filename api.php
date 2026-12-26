@@ -721,6 +721,40 @@ function migrEndereco(): void {
   });
 }
 /* uma vez só: nome oficial no rodapé + textos de Quem somos e Política editorial (24/12/2026) */
+function ytInfo(string $vid): array { // duração (segundos) e título de um vídeo do YouTube, pela página pública do vídeo
+  $ch = curl_init('https://www.youtube.com/watch?v=' . $vid . '&hl=pt-BR');
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 12, CURLOPT_HTTPHEADER => ['Accept-Language: pt-BR,pt;q=0.9', 'Cookie: CONSENT=YES+1'], CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36']);
+  $html = (string)curl_exec($ch); curl_close($ch); $sec = 0;
+  if (preg_match('/"lengthSeconds"\s*:\s*"(\d+)"/', $html, $m)) $sec = (int)$m[1];
+  elseif (preg_match('/itemprop="duration" content="PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"/', $html, $m)) $sec = (int)($m[1] ?? 0) * 3600 + (int)($m[2] ?? 0) * 60 + (int)($m[3] ?? 0);
+  $tit = preg_match('~<meta property="og:title" content="([^"]*)"~', $html, $m) ? mb_substr(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'), 0, 140) : '';
+  return ['dur' => $sec, 'title' => $tit];
+}
+/** pedido do dono (26/12/2026): Código Diabetes da Paulo Reis TV na TV da página inicial (programa longo, fixo) e os 3 blocos alternando 24h na TV do STUDIO + */
+function migrCodigo(): void {
+  global $D; $flag = "$D/.migr-codigo-1"; if (is_file($flag)) return;
+  $tent = "$D/.migr-codigo-t"; if (is_file($tent) && time() - (int)file_get_contents($tent) < 600) return; @file_put_contents($tent, (string)time());
+  $ids = ['KOkR8EvBZN0', '9SE3MbIdaNE', 'RHkNNAfrjNc', '65KzabLmE2s']; $inf = [];
+  foreach ($ids as $v) { $inf[$v] = ytInfo($v); if ($inf[$v]['dur'] <= 0) return; }
+  $longo = $ids[0]; foreach ($ids as $v) if ($inf[$v]['dur'] > $inf[$longo]['dur']) $longo = $v;
+  $blocos = array_values(array_filter($ids, fn($v) => $v !== $longo));
+  locked(function () use ($flag, $inf, $longo, $blocos) {
+    if (is_file($flag)) return;
+    $S = json_decode((string)(rdRaw('estado') ?? 'null')); $P = json_decode((string)(rdRaw('publico') ?? 'null'));
+    if (!is_object($S) || !isset($S->content) || !is_object($P)) return;
+    $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+    $com = ['id' => 'cdprog', 'created' => time(), 'source' => 'youtube', 'url' => 'https://www.youtube.com/watch?v=' . $longo, 'orientation' => 'h', 'title' => $inf[$longo]['title'] ?: 'Código Diabetes · Paulo Reis TV', 'description' => 'Programa Código Diabetes · Paulo Reis TV', 'advId' => '', 'ctStart' => $hoje, 'ctMonths' => 12, 'pl_tv' => '1', 'provisorio' => true];
+    $sp = []; foreach ($blocos as $i => $v) $sp[] = ['id' => 'cdb' . ($i + 1), 'created' => time() + $i, 'nome' => 'Dr. Paulo Reis', 'prof' => 'Cirurgião especialista em cirurgia metabólica', 'tema' => $inf[$v]['title'] ?: ('Código Diabetes · bloco ' . ($i + 1)), 'categoria' => 'Saúde', 'source' => 'youtube', 'url' => 'https://www.youtube.com/watch?v=' . $v, 'file' => '', 'dur' => $inf[$v]['dur'], 'horas' => '', 'repetir' => '1', 'cliente' => 'Paulo Reis TV · Código Diabetes (provisório)', 'ctStart' => $hoje, 'ctMonths' => 12, 'obs' => 'Conteúdo provisório pedido pelo dono em 26/12/2026 para a TV não ficar vazia. Pode excluir quando entrarem as entrevistas contratadas.', 'cover' => '', 'provisorio' => true];
+    foreach ([$S->content, $P] as $o) {
+      $cs = array_values(array_filter((array)($o->commercials ?? []), fn($x) => (string)($x->id ?? '') !== 'cdprog'));
+      foreach ($cs as $x) if (is_object($x) && ($x->pl_tv ?? '1') === '1') { $x->pl_tv_antes = '1'; $x->pl_tv = '0'; } // o programa fica fixo sozinho na TV da Home (reversível)
+      array_unshift($cs, json_decode(json_encode($com, JSON_UNESCAPED_UNICODE))); $o->commercials = $cs;
+      $ss = array_values(array_filter((array)($o->studioplus ?? []), fn($x) => !preg_match('/^cdb\d$/', (string)($x->id ?? ''))));
+      foreach ($sp as $x) $ss[] = json_decode(json_encode($x, JSON_UNESCAPED_UNICODE)); $o->studioplus = $ss;
+    }
+    wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, json_encode(['t' => time(), 'longo' => $longo, 'blocos' => $blocos, 'inf' => $inf], JSON_UNESCAPED_UNICODE));
+  });
+}
 function migrInstitucional(): void {
   global $D; $flag = "$D/.migr-inst-1"; if (is_file($flag)) return;
   $INST = json_decode('{"quem": {"titulo": "Quem somos", "sub": "TV digital, portal de notícias e produtora de conteúdo em Goiânia.", "texto": "A Televisão Studio é uma empresa de comunicação de Goiânia (GO) que reúne, em um só lugar, uma TV digital, um portal de notícias e uma produtora de conteúdo com estúdio próprio de gravação. Nosso trabalho é informar o público com responsabilidade e ajudar empresas, profissionais e instituições a se comunicarem com qualidade de televisão.\\n\\n## Nossa missão\\nLevar informação confiável ao público de Goiás e do Brasil e transformar ideias, marcas e conhecimento em conteúdo em vídeo de alto padrão.\\n\\n## O que fazemos\\n- TV digital: programação no ar no portal, com o programa STUDIO +, de entrevistas com profissionais de diversas áreas.\\n- Portal de notícias: cobertura de Goiânia, de Goiás, de Brasília e do mundo, com fontes verificáveis e crédito em todas as matérias.\\n- Produtora e estúdio: gravação de programas, podcasts, entrevistas e comerciais, com cenário, iluminação, câmeras e edição profissionais.\\n- Publicidade: espaços para marcas no portal e na TV, com propostas sob medida para cada anunciante.\\n\\n## Nossos valores\\n- Credibilidade: publicamos apenas o que pode ser verificado e sempre informamos a fonte.\\n- Responsabilidade: tratamos cada pessoa e cada tema com respeito e cuidado.\\n- Qualidade: do roteiro à edição, cada conteúdo é produzido com padrão de televisão.\\n- Transparência: separamos com clareza o que é jornalismo do que é publicidade.\\n\\n## Fale com a gente\\nQuer anunciar, gravar seu programa ou sugerir uma pauta? Nossa equipe está pronta para atender você pelos canais de contato do portal."}, "politica": {"texto": "Esta política reúne os princípios que orientam o trabalho jornalístico do portal da Televisão Studio. Ela vale para todo o conteúdo publicado no portal, na TV e nas redes sociais da empresa.\\n\\n## Compromisso com a verdade\\nPublicamos informações apuradas e verificáveis. Fatos, números, nomes, cargos, datas e citações são conferidos antes da publicação. Quando uma informação ainda não está confirmada, isso é dito de forma clara ao leitor.\\n\\n## Fontes e créditos\\nToda matéria informa de onde veio a informação, com o nome e, sempre que possível, o link da fonte original. Damos preferência a fontes oficiais, documentos públicos, especialistas identificados e veículos de reconhecida credibilidade.\\n\\n## Originalidade\\nNão copiamos textos de outros veículos, jornalistas ou autores. Nossas matérias são escritas com palavras próprias, e trechos de terceiros, quando usados, aparecem entre aspas e com crédito.\\n\\n## Equilíbrio e imparcialidade\\nTratamos temas políticos e polêmicos com equilíbrio, ouvindo os diferentes lados envolvidos sempre que possível. O noticiário do portal não toma partido nem expressa opinião sobre candidatos, partidos ou causas.\\n\\n## Respeito às pessoas\\nPreservamos a imagem e a identidade de vítimas, de crianças e de adolescentes, conforme o Estatuto da Criança e do Adolescente. Não exploramos tragédias de forma sensacionalista e respeitamos a presunção de inocência de pessoas investigadas ou acusadas.\\n\\n## Saúde\\nConteúdos sobre saúde têm caráter informativo e são produzidos com base em fontes científicas e profissionais habilitados. Eles não substituem a consulta com médicos ou outros profissionais de saúde.\\n\\n## Jornalismo e publicidade\\nConteúdo pago é sempre identificado como publicidade ou matéria publicitária. Anunciantes não interferem no noticiário, e a decisão sobre o que é notícia pertence exclusivamente à redação.\\n\\n## Uso de inteligência artificial\\nParte do trabalho de pesquisa e redação conta com o apoio de ferramentas de inteligência artificial. Todo conteúdo é conferido e aprovado por pessoas da nossa equipe antes de ser publicado, e segue as mesmas regras desta política.\\n\\n## Direito de resposta\\nPessoas e instituições citadas em nossas matérias podem pedir espaço para apresentar sua versão dos fatos pelos canais de contato do portal. Cada pedido é analisado pela redação com atenção e no menor tempo possível.", "correcoes": "Erros acontecem, e assumir cada um deles faz parte do nosso compromisso com o leitor. Se você encontrou uma informação errada em alguma matéria, avise a redação pelos canais de contato do portal, informando o link da matéria e o que precisa ser corrigido.\\n\\nCada aviso é verificado pela equipe. Quando o erro é confirmado, a matéria é corrigida o mais rápido possível e recebe, no final do texto, uma nota informando o que foi alterado e a data da correção. Não apagamos matérias para esconder erros."}}');
@@ -735,7 +769,7 @@ function migrInstitucional(): void {
     wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, (string)time());
   });
 }
-if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); } catch (Throwable $e) {} }
+if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); } catch (Throwable $e) {} }
 
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
@@ -767,6 +801,7 @@ switch ($a) {
   case 'yt_dur':
     me();
     $vid = preg_replace('/[^A-Za-z0-9_-]/', '', p('id', 20)); if (strlen($vid) !== 11) fail('Link inválido.');
+    $inf = ytInfo($vid); out(['ok' => $inf['dur'] > 0 || $inf['title'] !== '', 'dur' => $inf['dur'], 'title' => $inf['title']]);
     $ch = curl_init('https://www.youtube.com/watch?v=' . $vid . '&hl=pt-BR');
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 12, CURLOPT_HTTPHEADER => ['Accept-Language: pt-BR,pt;q=0.9', 'Cookie: CONSENT=YES+1'], CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36']);
     $html = (string)curl_exec($ch); curl_close($ch);
