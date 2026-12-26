@@ -725,12 +725,13 @@ function ytInfo(string $vid, bool $dbg = false): array { // duração (segundos)
   $get = function (string $u) { $ch = curl_init($u); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 4, CURLOPT_TIMEOUT => 12, CURLOPT_HTTPHEADER => ['Accept-Language: pt-BR,pt;q=0.9,en;q=0.8', 'Cookie: CONSENT=YES+1; SOCS=CAI'], CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36']);
     $r = (string)curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $fin = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL); curl_close($ch); return [$r, $code, $fin]; };
   [$html, $code, $fin] = $get('https://www.youtube.com/watch?v=' . $vid . '&hl=pt-BR&persist_hl=1'); $sec = 0;
-  if (preg_match('/"lengthSeconds"\s*:\s*"(\d+)"/', $html, $m)) $sec = (int)$m[1];
+  if (preg_match('/\\\\?"lengthSeconds\\\\?"\s*:\s*\\\\?"(\d+)/', $html, $m)) $sec = (int)$m[1];
   elseif (preg_match('/itemprop="duration" content="PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"/', $html, $m)) $sec = (int)($m[1] ?? 0) * 3600 + (int)($m[2] ?? 0) * 60 + (int)($m[3] ?? 0);
+  elseif (preg_match('/<meta itemprop="duration" content="PT(\\d+)M(\\d+)S"/', $html, $m)) $sec = (int)$m[1] * 60 + (int)$m[2];
   elseif (preg_match('/"approxDurationMs"\s*:\s*"(\d+)"/', $html, $m)) $sec = (int)round((int)$m[1] / 1000);
   $tit = preg_match('~<meta property="og:title" content="([^"]*)"~', $html, $m) ? mb_substr(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'), 0, 140) : '';
   if ($tit === '') { [$oj] = $get('https://www.youtube.com/oembed?format=json&url=' . rawurlencode('https://www.youtube.com/watch?v=' . $vid)); $o = json_decode($oj, true); if (is_array($o) && !empty($o['title'])) $tit = mb_substr((string)$o['title'], 0, 140); }
-  $r = ['dur' => $sec, 'title' => $tit]; if ($dbg) $r['dbg'] = ['code' => $code, 'len' => strlen($html), 'fim' => substr($fin, 0, 120)];
+  $r = ['dur' => $sec, 'title' => $tit]; if ($dbg) { $p1 = strpos($html, 'lengthSeconds'); $p2 = strpos($html, 'itemprop="duration"'); $r['dbg'] = ['code' => $code, 'len' => strlen($html), 'ls' => $p1 === false ? '' : substr($html, $p1 - 5, 60), 'it' => $p2 === false ? '' : substr($html, $p2, 60)]; }
   return $r;
 }
 /** pedido do dono (26/12/2026): Código Diabetes da Paulo Reis TV na TV da página inicial (programa longo, fixo) e os 3 blocos alternando 24h na TV do STUDIO + */
