@@ -3666,7 +3666,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         try { ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: ch, channel: 'widget' }), '*'); } catch (e) {}
         if (n === 6) try { ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [], id: ch, channel: 'widget' }), '*'); } catch (e) {}
       }, 300);
-      setTimeout(function () { if (ifr.isConnected && !ifr.hasAttribute('data-err')) ifr.classList.add('on'); }, 3000);
+      // só aparece quando o YouTube confirma que está tocando; se o vídeo não abrir, a capa continua
     });
   }
   function tvPvSync() {
