@@ -1188,7 +1188,7 @@ switch ($a) {
       $relHoje = false; foreach ($A['rel'] as $r) if (($r['data'] ?? '') === $hoje) $relHoje = true;
       out(['ok' => true, 'agora' => $now->format('c'), 'cfg' => $A['cfg'], 'pendentes' => $pend, 'revisar' => $rec,
         'operacao' => ['publicadasHoje' => $pubHoje, 'porEditoria' => $porEd, 'ultimaPublicacao' => $last ? date('c', $last) : null, 'rascunhosNaFila' => count($cx['drafts'] ?? []) + count($st['content']['drafts'] ?? []),
-          'redacaoHoje' => autoToday($AU, 'rd'), 'brasiliaHoje' => autoToday($AU, 'bm'), 'drPauloHoje' => prToday(prdep()), 'sertanejoHoje' => sjToday(sjdep()), 'agendaSertaneja' => count(sjAgenda()),
+          'redacaoHoje' => autoToday($AU, 'rd'), 'brasiliaHoje' => autoToday($AU, 'bm'), 'drPauloHoje' => prToday(prdep()), 'sertanejoHoje' => sjToday(sjdep()), 'dm2Hoje' => dm2Today(dm2dep()), 'agendaSertaneja' => count(sjAgenda()),
           'audiencia' => ['hoje' => ['visitas' => (int)($d0['pv'] ?? 0), 'visitantes' => (int)($d0['uv'] ?? 0)], 'ontem' => ['visitas' => (int)($d1['pv'] ?? 0), 'visitantes' => (int)($d1['uv'] ?? 0)], 'agora' => stLive()]],
         'servidor' => ['indexGravavel' => is_writable(__DIR__ . '/index.html'), 'pastaGravavel' => is_writable(__DIR__), 'sapi' => PHP_SAPI],'relatorioDeHojeFeito' => $relHoje, 'alertasAbertos' => count(array_filter($A['alertas'], fn($x) => empty($x['visto']))), 'log' => array_slice($A['log'], 0, 12)]);
     }
