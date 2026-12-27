@@ -2372,6 +2372,38 @@ switch ($a) {
     if (!empty($GLOBALS['ATV_D'])) { $uu = me(false); if ($uu) foreach (array_slice($GLOBALS['ATV_D'], 0, 30) as $x) atvAdd($uu, $x[0], $x[1], $x[2]); }
     out(['ok' => true, 'rev' => $r, 'media' => (object)$map]);
 
+  /* Resumo do dia: matérias publicadas por departamento, com os títulos (dono e quem tiver a permissão "resumo") */
+  case 'resumo_dia':
+    $u = me();
+    if (($u['role'] ?? '') !== 'owner') {
+      $S0 = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $ok = false;
+      foreach (($S0['team'] ?? []) as $tm) if (strtolower((string)($tm['user'] ?? '')) === strtolower((string)($u['user'] ?? ''))) $ok = in_array('resumo', (array)($tm['perms'] ?? []), true);
+      if (!$ok) fail('Você não tem acesso ao Resumo. Peça ao dono do portal.', 403);
+    }
+    $tz = new DateTimeZone('America/Sao_Paulo'); $hoje = (new DateTime('now', $tz))->format('Y-m-d');
+    $dia = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['d'] ?? '')) ? (string)$_POST['d'] : $hoje; if ($dia > $hoje) $dia = $hoje;
+    $ini = (new DateTime($dia, $tz))->getTimestamp(); $fim = $ini + 86400;
+    $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $news = $st['content']['news'] ?? [];
+    $DEPS = ['rd' => 'Redação', 'bm' => 'Brasília e Mundo', 'sj' => 'Sertanejo & Rodeio', 'pr' => 'Dr. Paulo Reis', 'dm2' => 'DM2 em foco', 'cul' => 'Agenda Cultural', 'pl' => 'Plantão', 'pub' => 'Matérias publicitárias'];
+    $fase = PLANO[0]; foreach (PLANO as $f) if ($dia >= $f[0]) $fase = $f; // meta da fase do plano em vigor naquele dia
+    $meta = ['rd' => $fase[2], 'bm' => $fase[3], 'sj' => $fase[4], 'pr' => $fase[5], 'dm2' => $fase[6]]; if ($dia < '2026-12-26') { $meta['rd'] += $meta['dm2']; $meta['dm2'] = 0; }
+    $G = []; foreach ($DEPS as $k => $nm) $G[$k] = ['nome' => $nm, 'meta' => $meta[$k] ?? null, 'itens' => []]; $primeira = null;
+    foreach ($news as $n) {
+      $c = (int)($n['created'] ?? 0); if ($primeira === null || ($c > 0 && $c < $primeira)) $primeira = $c;
+      if ($c < $ini || $c >= $fim) continue;
+      $dep = !empty($n['sponsored']) ? 'pub' : (!empty($n['plantao']) ? 'pl' : (in_array($n['dep'] ?? '', ['pr', 'sj', 'dm2', 'cul'], true) ? $n['dep'] : ((($n['auto'] ?? '') === 'bm' || ($n['dep'] ?? '') === 'bm' || !empty($n['bm'])) ? 'bm' : (($n['ed'] ?? '') === 'sertanejo' ? 'sj' : 'rd'))));
+      $sl = strtr(mb_strtolower((string)($n['title'] ?? ''), 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','é'=>'e','ê'=>'e','í'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ü'=>'u','ç'=>'c']);
+      $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
+      $G[$dep]['itens'][] = ['t' => (string)($n['title'] ?? ''), 'at' => $c, 'ed' => (string)($n['ed'] ?? ''), 'edicao' => gradeEdicao($c), 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . ($n['id'] ?? '')];
+    }
+    $tot = 0; $totMeta = 0; $feitoGrade = true;
+    foreach ($G as $k => &$g) { usort($g['itens'], fn($a, $b) => $a['at'] <=> $b['at']); $g['n'] = count($g['itens']); $tot += $g['n']; if ($g['meta'] !== null) { $totMeta += $g['meta']; if ($g['n'] < $g['meta']) $feitoGrade = false; } } unset($g);
+    $nGrade = 0; foreach (['rd', 'bm', 'sj', 'pr', 'dm2'] as $k) $nGrade += min($G[$k]['n'], (int)$G[$k]['meta']);
+    $fechado = $dia < $hoje || $feitoGrade || gradeHora() >= 23;
+    $ult = 0; foreach ($G as $g) foreach ($g['itens'] as $x) $ult = max($ult, $x['at']);
+    out(['ok' => true, 'dia' => $dia, 'hoje' => $hoje, 'desde' => $primeira ? (new DateTime('@' . $primeira))->setTimezone($tz)->format('Y-m-d') : $hoje, 'fechado' => $fechado,
+      'total' => $tot, 'grade' => $nGrade, 'metaGrade' => $totMeta, 'ultima' => $ult, 'deps' => $G]);
+
   case 'dash2':
     owner();
     $per = (int)($_POST['p'] ?? 30); if (!in_array($per, [1, 7, 30, 90], true)) $per = 30;

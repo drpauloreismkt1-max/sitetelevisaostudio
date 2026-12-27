@@ -1116,11 +1116,11 @@ window.TVS_PANEL_START = function () {
     ['Redação e ao vivo', ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo']],
     ['Comercial', ['anunciantes', 'pacotes', 'metrics']],
     ['Produção', ['producao']],
-    ['Gestão', ['administracao', 'messages', 'settings', 'assistente']]
+    ['Gestão', ['administracao', 'messages', 'settings', 'assistente', 'resumo']]
   ];
   var TM_ALL = [].concat.apply([], TM_GROUPS.map(function (g) { return g[1]; }));
   var TM_PROF = {
-    admin: { n: 'Administrador', d: 'Acessa todas as áreas, menos a Equipe.', p: TM_ALL.slice(), c: 'a' },
+    admin: { n: 'Administrador', d: 'Acessa todas as áreas, menos a Equipe e o Resumo (o Resumo só com liberação do dono).', p: TM_ALL.filter(function (x) { return x !== 'resumo'; }), c: 'a' },
     editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
     comercial: { n: 'Comercial', d: 'Anunciantes, propostas e pacotes, e Dashboard.', p: ['anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
     producao: { n: 'Produção', d: 'Roteiros, programas, vídeos, stories e studios.', p: ['producao', 'programs', 'videos', 'stories', 'studios', 'assistente'], c: 'p' },
@@ -3340,6 +3340,122 @@ window.TVS_PANEL_START = function () {
       .catch(function () { ATV.busy = false; ATV.err = 'Sem conexão com o servidor.'; if (ST.tab === 'atividade') render(); });
   }
   var ATV_TP = { entrou: 'Entrou', publicou: 'Publicou', editou: 'Editou', apagou: 'Apagou', recusou: 'Recusou', descartou: 'Fila', rascunho: 'Rascunho', alterou: 'Alterou', config: 'Configuração', download: 'Download', guia: 'Guia', agenda: 'Agenda', pauta: 'Pauta', arquivo: 'Arquivo', massa: 'Em massa' };
+  /* ---------- RESUMO: matérias publicadas por departamento, com os títulos; prévia durante o dia e calendário dos dias anteriores ---------- */
+  IC.calendar = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
+  IC.download = '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>';
+  var RSM = { d: null, data: {}, busy: false, err: '' };
+  var RSM_ORD = ['rd', 'bm', 'sj', 'pr', 'dm2', 'pl', 'cul', 'pub'], RSM_GRADE = ['rd', 'bm', 'sj', 'pr', 'dm2'];
+  var RSM_COR = { rd: '#ff7a00', bm: '#4dc3ff', sj: '#ffb300', pr: '#2fdc8f', dm2: '#7c5cff', pl: '#ff3d00', cul: '#ff4d9a', pub: '#c9cbd1' };
+  var MES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], SEM_L = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  function rsmDiaLongo(iso) { var a = iso.split('-').map(Number), dt = new Date(a[0], a[1] - 1, a[2]); return SEM_L[dt.getDay()].replace(/^./, function (c) { return c.toUpperCase(); }) + ', ' + a[2] + ' de ' + MES_L[a[1] - 1] + ' de ' + a[0]; }
+  function rsmHora(t) { return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' }).format(new Date(t * 1000)); }
+  function rsmMove(iso, n) { var a = iso.split('-').map(Number), dt = new Date(a[0], a[1] - 1, a[2] + n); return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); }
+  function rsmLoad(d, force) {
+    var k = d || 'hoje', c = RSM.data[k];
+    if (RSM.busy || !(window.TVS_SRV && window.TVS_SRV.on())) return;
+    if (c && !force && (c.fechado || Date.now() - c._at < 60000)) return;
+    RSM.busy = true;
+    window.TVS_SRV.req('resumo_dia', d ? { d: d } : {}).then(function (j) { RSM.busy = false; if (j.ok) { j._at = Date.now(); RSM.data[k] = j; RSM.err = ''; } else RSM.err = j.error || 'Não foi possível carregar o resumo.'; if (ST.tab === 'resumo') render(); })
+      .catch(function () { RSM.busy = false; RSM.err = 'Sem conexão. Tente de novo.'; if (ST.tab === 'resumo') render(); });
+  }
+  setInterval(function () { if (ST.tab === 'resumo' && !RSM.d && !document.getElementById('adm').hidden) rsmLoad(null, true); }, 60000); // a prévia do dia se atualiza sozinha
+  function renderResumo() {
+    rsmLoad(RSM.d);
+    var j = RSM.data[RSM.d || 'hoje'];
+    if (!(window.TVS_SRV && window.TVS_SRV.on())) return '<div class="empty"><strong>Resumo</strong>O resumo aparece quando o painel está ligado ao servidor.</div>';
+    if (!j) return '<div class="rs"><div class="empty"><strong>' + (RSM.err ? esc(RSM.err) : 'Carregando o resumo…') + '</strong></div></div>';
+    var dia = j.dia, ehHoje = dia === j.hoje;
+    var nav = '<div class="rs-nav"><button type="button" class="icon-btn" data-rs-dia="' + rsmMove(dia, -1) + '"' + (dia <= j.desde ? ' disabled' : '') + ' aria-label="Dia anterior">‹</button>' +
+      '<label class="rs-cal">' + ico('calendar') + '<input type="date" id="rs-date" value="' + dia + '" min="' + j.desde + '" max="' + j.hoje + '" aria-label="Escolher a data do resumo"></label>' +
+      '<button type="button" class="icon-btn" data-rs-dia="' + rsmMove(dia, 1) + '"' + (ehHoje ? ' disabled' : '') + ' aria-label="Próximo dia">›</button>' +
+      (ehHoje ? '' : '<button type="button" class="btn btn-ghost" data-rs-dia="hoje">Hoje</button>') + '</div>';
+    var selo = j.fechado ? '<span class="rs-selo ok">✓ Resumo fechado</span>' : '<span class="rs-selo prev"><i></i>Prévia · em andamento</span>';
+    var kp = function (n, v, e) { return '<div class="rs-kp"><span>' + n + '</span><strong>' + v + '</strong>' + (e ? '<em>' + e + '</em>' : '') + '</div>'; };
+    var cards = RSM_ORD.map(function (k) {
+      var g = j.deps[k]; if (!g) return '';
+      var grade = RSM_GRADE.indexOf(k) > -1; if ((!grade || !g.meta) && !g.n) return '';
+      var pct = grade && g.meta ? Math.min(100, Math.round(g.n / g.meta * 100)) : 100, falta = grade && g.meta ? Math.max(0, g.meta - g.n) : 0;
+      return '<section class="rs-card" style="--c:' + RSM_COR[k] + '"><div class="rs-ch"><h3>' + esc(g.nome) + '</h3><span class="rs-n"><b>' + g.n + '</b>' + (grade && g.meta ? ' de ' + g.meta : g.n === 1 ? ' matéria' : ' matérias') + '</span></div>' +
+        (grade && g.meta ? '<div class="rs-bar"><i style="width:' + pct + '%"></i></div>' : '') +
+        (g.itens.length ? '<ol class="rs-list">' + g.itens.map(function (x) { return '<li><a href="' + esc(x.url) + '" target="_blank" rel="noopener"><b>' + rsmHora(x.at) + '</b><span>' + esc(x.t) + '<small>' + esc(x.edicao || '') + '</small></span></a></li>'; }).join('') + '</ol>' : '<p class="rs-vazio">Nenhuma matéria publicada' + (ehHoje && !j.fechado ? ' ainda' : '') + '.</p>') +
+        (falta && (j.fechado || !ehHoje) ? '<p class="rs-falta">Faltou ' + falta + ' matéria' + (falta > 1 ? 's' : '') + ' para a meta do dia.</p>' : falta && ehHoje ? '<p class="rs-falta prev">Ainda faltam ' + falta + ' na grade de hoje.</p>' : '') + '</section>';
+    }).join('');
+    return RSM_CSS + '<div class="rs">' +
+      '<section class="rs-hero"><span class="kicker">Resumo das publicações</span><h1>' + esc(rsmDiaLongo(dia)) + '</h1>' + selo +
+        '<p>' + (j.fechado ? 'Todas as matérias que foram ao ar neste dia, por departamento.' : 'Prévia do dia: o resumo é fechado quando a última publicação da grade vai ao ar. Atualiza sozinho a cada minuto.') + '</p>' + nav + '</section>' +
+      '<div class="rs-k">' + kp('Matérias publicadas', j.total, 'no dia') + kp('Grade cumprida', j.grade + ' de ' + j.metaGrade, 'meta dos departamentos') + kp('Última publicação', j.ultima ? rsmHora(j.ultima) : '—', '') + '</div>' +
+      '<div class="rs-acts"><button type="button" class="btn btn-primary" data-rs-pdf' + (j.total ? '' : ' disabled') + '>' + ico('download') + 'Baixar resumo (PDF)</button></div>' +
+      '<div class="rs-grid">' + cards + '</div></div>';
+  }
+  var RSM_CSS = '<style>.rs{max-width:980px}.rs-hero{background:linear-gradient(135deg,rgba(255,122,0,.2),rgba(255,61,0,.05) 55%,var(--surface-2));border:1px solid rgba(255,122,0,.4);border-radius:24px;padding:20px;margin-bottom:14px}' +
+    '.rs-hero .kicker{font:800 12px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--o1)}.rs-hero h1{font-size:clamp(22px,5vw,30px);margin:6px 0 10px;line-height:1.15}.rs-hero p{color:var(--muted);font-size:14px;margin:10px 0 0}' +
+    '.rs-selo{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:5px 12px;font:800 12px var(--body);letter-spacing:.04em}.rs-selo.ok{background:rgba(62,207,142,.16);color:#3ecf8e}.rs-selo.prev{background:rgba(255,122,0,.18);color:var(--o1)}' +
+    '.rs-selo i{width:8px;height:8px;border-radius:50%;background:currentColor;animation:rsp 1.4s infinite}@keyframes rsp{50%{opacity:.25}}' +
+    '.rs-nav{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}.rs-nav .icon-btn{font-size:22px;line-height:1}.rs-nav .icon-btn[disabled]{opacity:.3}' +
+    '.rs-cal{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:6px 10px}.rs-cal svg{width:18px;height:18px;color:var(--o1);fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}.rs-cal input{background:none;border:0;color:var(--text);font:700 15px var(--body);color-scheme:dark;min-height:30px}' +
+    '.rs-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}.rs-kp{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;padding:12px}.rs-kp span{display:block;font-size:12px;color:var(--muted)}.rs-kp strong{display:block;font-size:24px;margin-top:2px}.rs-kp em{font-style:normal;font-size:11px;color:var(--dim)}' +
+    '.rs-acts{margin-bottom:14px}.rs-acts svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.rs-grid{display:grid;gap:12px}@media(min-width:900px){.rs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
+    '.rs-card{background:var(--surface-2);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:18px;padding:16px;min-width:0}.rs-ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.rs-ch h3{margin:0;font-size:17px}.rs-n{color:var(--muted);font-size:13px;white-space:nowrap}.rs-n b{color:var(--c);font-size:22px}' +
+    '.rs-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);margin:10px 0 4px;overflow:hidden}.rs-bar i{display:block;height:100%;background:var(--c);border-radius:99px}' +
+    '.rs-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}.rs-list a{display:flex;gap:12px;padding:9px 6px;border-radius:10px;color:var(--text);text-decoration:none}.rs-list a:hover{background:rgba(255,255,255,.04)}' +
+    '.rs-list b{flex:none;color:var(--c);font-size:13px;min-width:42px;padding-top:1px}.rs-list span{font-size:14px;line-height:1.35;font-weight:600}.rs-list small{display:block;font-weight:600;font-size:11px;color:var(--dim);margin-top:2px}' +
+    '.rs-vazio,.rs-falta{font-size:13px;color:var(--muted);margin:10px 0 0}.rs-falta{color:#ff6b5b;font-weight:700}.rs-falta.prev{color:var(--o1)}@media(max-width:520px){.rs-k{grid-template-columns:repeat(3,minmax(0,1fr))}.rs-kp strong{font-size:19px}}</style>';
+  /* PDF do resumo: páginas A4 com o visual do portal */
+  function rsmQuebra(t, max) { var w = String(t).split(/\s+/), L = [], c = ''; w.forEach(function (x) { if ((c + ' ' + x).trim().length > max) { if (c) L.push(c); c = x; } else c = (c + ' ' + x).trim(); }); if (c) L.push(c); return L; }
+  function rsmPages(j) {
+    var X = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    var linhas = []; // [tipo, dados]
+    RSM_ORD.forEach(function (k) {
+      var g = j.deps[k]; if (!g) return; var grade = RSM_GRADE.indexOf(k) > -1; if ((!grade || !g.meta) && !g.n) return;
+      linhas.push(['dep', { nome: g.nome, n: g.n, meta: grade ? g.meta : null, cor: RSM_COR[k] }]);
+      if (!g.itens.length) linhas.push(['vazio', {}]);
+      g.itens.forEach(function (x) { rsmQuebra(x.t, 74).forEach(function (l, i) { linhas.push(['item', { h: i ? '' : rsmHora(x.at), t: l, ed: i ? '' : x.edicao || '', cor: RSM_COR[k], first: !i }]); }); });
+      linhas.push(['gap', {}]);
+    });
+    var pages = [], cur = [], y0 = 250, yMax = 790, y = y0, alt = { dep: 30, item: 15, vazio: 18, gap: 12 };
+    linhas.forEach(function (l) { var h = alt[l[0]]; if (y + h > yMax && cur.length) { pages.push(cur); cur = []; y = 70; } cur.push(l); y += h; });
+    if (cur.length) pages.push(cur);
+    return pages.map(function (ls, pi) {
+      var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 842" width="1240" height="1754"><rect width="595" height="842" fill="#08080a"/>' +
+        '<rect width="595" height="6" fill="#ff7a00"/>', y = 70;
+      if (pi === 0) {
+        y = 250;
+        s += '<text x="40" y="58" font-family="Arial Black, Arial, sans-serif" font-size="11" letter-spacing="4" fill="#c9cbd1">TELEVISÃO</text><text x="40" y="84" font-family="Arial Black, Arial, sans-serif" font-size="26" fill="#ffffff">Studio</text>' +
+          '<text x="555" y="58" text-anchor="end" font-family="Arial, sans-serif" font-size="10" fill="#8b8d94">portaltelevisaostudio.com.br</text>' +
+          '<text x="40" y="128" font-family="Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="2" fill="#ffb300">RESUMO DAS PUBLICAÇÕES</text>' +
+          '<text x="40" y="154" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#ffffff">' + X(rsmDiaLongo(j.dia)) + '</text>' +
+          '<text x="40" y="174" font-family="Arial, sans-serif" font-size="10" fill="' + (j.fechado ? '#3ecf8e' : '#ff9a3d') + '">' + (j.fechado ? '✓ Resumo fechado' : 'Prévia · gerada às ' + rsmHora(Date.now() / 1000) + ', antes do fechamento do dia') + '</text>';
+        [['Matérias publicadas', String(j.total)], ['Grade cumprida', j.grade + ' de ' + j.metaGrade], ['Última publicação', j.ultima ? rsmHora(j.ultima) : '—']].forEach(function (k, i) {
+          var x = 40 + i * 175; s += '<rect x="' + x + '" y="188" width="165" height="44" rx="8" fill="#151518" stroke="#26262b"/><text x="' + (x + 10) + '" y="204" font-family="Arial, sans-serif" font-size="8.5" fill="#8b8d94">' + k[0] + '</text><text x="' + (x + 10) + '" y="224" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#fff">' + X(k[1]) + '</text>';
+        });
+      }
+      ls.forEach(function (l) {
+        var d = l[1];
+        if (l[0] === 'dep') { s += '<rect x="40" y="' + (y + 4) + '" width="4" height="18" fill="' + d.cor + '"/><text x="52" y="' + (y + 18) + '" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#fff">' + X(d.nome) + '</text><text x="555" y="' + (y + 18) + '" text-anchor="end" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="' + d.cor + '">' + d.n + (d.meta ? ' de ' + d.meta : '') + '</text>'; y += 30; }
+        else if (l[0] === 'item') { if (d.first) s += '<text x="52" y="' + (y + 10) + '" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="' + d.cor + '">' + d.h + '</text>'; s += '<text x="88" y="' + (y + 10) + '" font-family="Arial, sans-serif" font-size="9.5" fill="#e8e8ec">' + X(d.t) + '</text>'; if (d.ed) s += '<text x="555" y="' + (y + 10) + '" text-anchor="end" font-family="Arial, sans-serif" font-size="7.5" fill="#6d6f77">' + X(d.ed) + '</text>'; y += 15; }
+        else if (l[0] === 'vazio') { s += '<text x="52" y="' + (y + 11) + '" font-family="Arial, sans-serif" font-size="9" fill="#8b8d94">Nenhuma matéria publicada.</text>'; y += 18; }
+        else y += 12;
+      });
+      s += '<text x="40" y="820" font-family="Arial, sans-serif" font-size="8" fill="#6d6f77">Televisão Studio · resumo gerado pelo painel</text><text x="555" y="820" text-anchor="end" font-family="Arial, sans-serif" font-size="8" fill="#6d6f77">Página ' + (pi + 1) + ' de ' + pages.length + '</text></svg>';
+      return s;
+    });
+  }
+  function rsmPdf(btn) {
+    var j = RSM.data[RSM.d || 'hoje']; if (!j) return;
+    var name = 'resumo-televisao-studio-' + j.dia + (j.fechado ? '' : '-previa') + '.pdf', old = btn.innerHTML; btn.disabled = true; btn.textContent = 'Gerando PDF…';
+    atvDl('resumo das publicações em PDF (' + j.dia + ')');
+    var out = [], done = function () { btn.disabled = false; btn.innerHTML = old; };
+    rsmPages(j).reduce(function (p, svg) { return p.then(function () { return svgJpeg(svg).then(function (b) { out.push(b); }); }); }, Promise.resolve())
+      .then(function () {
+        var blob = pdfFromJpegs(out), salva = function () { var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Resumo baixado: ' + name); };
+        return getDownloads().then(function (dl) { if (dl) return dl.save({ filename: name, data: blob }).then(function () { toast('Resumo baixado: ' + name); }).catch(function (er) { if (er && (er.code === 'declined' || er.code === 'rate_limited')) return; salva(); }); salva(); });
+      }).catch(function () { toast('Não consegui gerar o PDF neste aparelho. Tente pelo computador.', true); }).then(done, done);
+  }
+  work.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-rs-dia]'); if (t) { var v = t.getAttribute('data-rs-dia'); RSM.d = v === 'hoje' ? null : v; render(); window.scrollTo(0, 0); return; }
+    if ((t = e.target.closest('[data-rs-pdf]'))) rsmPdf(t);
+  });
+  work.addEventListener('change', function (e) { if (e.target.id === 'rs-date' && e.target.value) { var j = RSM.data[RSM.d || 'hoje']; RSM.d = j && e.target.value >= j.hoje ? null : e.target.value; render(); } });
   function renderAtividade() {
     var srvOn = window.TVS_SRV && window.TVS_SRV.on(); if (srvOn) atvLoad();
     var d = ATV.d || { itens: [], pessoas: [] }, L = d.itens || [];
@@ -4219,7 +4335,7 @@ window.TVS_PANEL_START = function () {
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['resumo', 'Resumo', 'news'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['institucional', 'Quem somos e Política', 'news'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -4669,7 +4785,7 @@ window.TVS_PANEL_START = function () {
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (GRD_TAB[t]) { var gs = gradeStrip(GRD_TAB[t]), fh = work.querySelector(':scope > [class*="hero"], :scope > .work-head'); if (gs) { if (fh) fh.insertAdjacentHTML('afterend', gs); else work.insertAdjacentHTML('afterbegin', gs); } }
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
