@@ -1353,6 +1353,7 @@ switch ($a) {
     $tipo = (string)($in['tipo'] ?? '');
     if (prToday($P0) >= 2 && !in_array($tipo, ['post', 'video', 'pauta'], true)) out(['ok' => false, 'limite' => true, 'error' => 'A 3ª matéria do dia só sai com post do blog, vídeo longo ou pauta.'], 429);
     $file = prImage((string)($in['img'] ?? ''));
+    if (!$file) $file = autoArte($title, 'Dr. Paulo Reis'); // sem foto do site do médico: capa própria do portal com o título
     $risco = ($in['risco'] ?? '') === 'alto' ? 'alto' : 'baixo';
     $res = locked(function () use ($ext, $title, $desc, $body, $tags, $src, $srcT, $video, $pid, $file, $risco) {
       $P = prdep(); if (in_array($ext, $P['done'], true)) return ['dup' => true];
