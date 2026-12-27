@@ -2485,7 +2485,8 @@ window.TVS_PANEL_START = function () {
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     if (e.target.closest('[data-ds-kit]')) { dsKit(); return; }
-    if (e.target.closest('[data-ds-reload]')) { DSH.d = null; dsLoad(true); render(); return; }
+    if (e.target.closest('[data-ds-reload]')) { DSH.d = null; DS2.d = {}; dsLoad(true); render(); return; }
+    var d2p = e.target.closest('[data-ds2-p]'); if (d2p) { DS2.p = +d2p.getAttribute('data-ds2-p'); render(); return; }
     var dn = e.target.closest('[data-ds-news]'); if (dn) { var n = (ST.content.news || []).filter(function (x) { return x.id === dn.getAttribute('data-ds-news'); })[0]; if (n) window.open('noticia.php?n=' + encodeURIComponent((n.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') + '-' + n.id), '_blank'); }
   });
 

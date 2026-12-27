@@ -1300,3 +1300,8 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .tjb-cinza{border-left-color:#5a5c63}.tjb-azul{border-left-color:#5a96ff}.tjb-amarela{border-left-color:#ffd24a}.tjb-laranja{border-left-color:#ff7a00}.tjb-verde{border-left-color:#3ecf8e}
 .gr-s.revisao small,.gr-s.agendada small{color:#ffd24a;font-weight:700}.gr-s.espera small{color:#8fb6ff;font-weight:700}
 .fq .tj{margin:6px 0 0}
+/* Dashboard 2 */
+.d2-chips{margin:0 0 12px}
+.d2v{display:inline-block;font-style:normal;font-size:12px;font-weight:800;margin-top:2px;color:var(--muted)}
+.d2v.up{color:#3ecf8e}.d2v.dn{color:#ff6b5b}.d2v.n{color:#ffb300}
+.ds-kp .d2v + em{display:block}

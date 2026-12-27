@@ -2672,6 +2672,85 @@ window.TVS_PANEL_START = function () {
     return { pv30: pv30, uv30: uv30, pv7: pv7, uv7: uv7, mob: dt ? Math.round((dev.m || 0) / dt * 100) : 0, pico: pk, mes: mc, ativos: s.filter(function (p) { return p.pv > 0; }).length };
   }
 //<fora>
+  /* ---------- Dashboard 2: desempenho por período, com comparação, conversões, origens (inclui buscas por IA), conteúdo, público e produção ---------- */
+  var DS2 = { p: 30, d: {}, busy: false, err: '' };
+  var DS2_P = [[1, 'Hoje', 'ontem'], [7, '7 dias', 'os 7 dias anteriores'], [30, '30 dias', 'os 30 dias anteriores'], [90, '90 dias', 'os 90 dias anteriores']];
+  var CV_N = { whatsapp: 'WhatsApp (agendar / contato)', canalwa: 'Canal do WhatsApp', instagram: 'Instagram', youtube: 'YouTube', prtv: 'Paulo Reis TV', tiktok: 'TikTok', facebook: 'Facebook', drpaulo: 'Site do Dr. Paulo Reis', metabolicos: 'App Metabólicos', telefone: 'Telefone' };
+  var REF2_N = { google: 'Google', chatgpt: 'ChatGPT', perplexity: 'Perplexity', gemini: 'Gemini', copilot: 'Copilot', claude: 'Claude', bing: 'Bing', instagram: 'Instagram', whatsapp: 'WhatsApp', youtube: 'YouTube', tiktok: 'TikTok', facebook: 'Facebook', x: 'X (Twitter)', drpaulo: 'Site do Dr. Paulo Reis', outro: 'Outros sites', direto: 'Acesso direto' };
+  var REF_IA = ['chatgpt', 'perplexity', 'gemini', 'copilot', 'claude'];
+  var LG_N = { pt: 'Português', en: 'Inglês', es: 'Espanhol', outro: 'Outros idiomas' }, WD_N = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  function ds2Load(p) {
+    if (DS2.busy || !(window.TVS_SRV && window.TVS_SRV.on())) return;
+    DS2.busy = true; window.TVS_SRV.req('dash2', { p: String(p) }).then(function (j) { DS2.busy = false; if (j.ok) { DS2.d[p] = j; DS2.d[p].at = Date.now(); DS2.err = ''; } else DS2.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'metrics') render(); }).catch(function () { DS2.busy = false; DS2.err = 'Sem conexão.'; });
+  }
+  function ds2Var(a, b, inv) {
+    if (b == null || !isFinite(b) || b <= 0) return a > 0 ? '<em class="d2v n">novo</em>' : '<em class="d2v">—</em>';
+    var v = (a - b) / b * 100, up = v >= 0, good = inv ? !up : up;
+    return '<em class="d2v ' + (Math.abs(v) < 0.5 ? '' : good ? 'up' : 'dn') + '">' + (up ? '+' : '−') + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0).replace('.', ',') + '%</em>';
+  }
+  function ds2Tempo(s) { s = Math.round(s || 0); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60 ? (s % 60) + ' s' : ''); }
+  function ds2Prod(p) {
+    var c = ST.content || {}, ini = Date.now() / 1000 - p * 86400, fim = Date.now() / 1000;
+    if (p === 1) { var d0 = new Date(); d0.setHours(0, 0, 0, 0); ini = d0.getTime() / 1000; }
+    var ns = (c.news || []).filter(function (n) { return n.created >= ini && n.created <= fim; });
+    var dep = function (n) { return n.dep === 'pr' ? 'Dr. Paulo Reis' : n.dep === 'sj' ? 'Sertanejo & Rodeio' : n.dep === 'dm2' ? 'DM2 em foco' : n.sponsored ? 'Publicidade' : n.auto === 'bm' || n.bm ? 'Brasília e Mundo' : n.ed === 'cultura' || n.dep === 'cul' ? 'Agenda Cultural' : 'Redação'; };
+    var by = {}; ns.forEach(function (n) { var k = dep(n); by[k] = (by[k] || 0) + 1; });
+    var vids = (c.videos || []).concat(c.programs || []).filter(function (v) { var t = v.created || v.at || 0; return t >= ini; }).length;
+    return { n: ns.length, by: by, vids: vids, plantao: ns.filter(function (n) { return n.plantao; }).length, pub: ns.filter(function (n) { return n.sponsored; }).length };
+  }
+  function ds2VidTitle(id) {
+    var c = ST.content || {}, L = (c.videos || []).concat(c.programs || [], c.shorts || [], c.commercials || []);
+    for (var i = 0; i < L.length; i++) { var v = L[i]; if (v.id === id || (v.url && v.url.indexOf(id) > -1)) return v.title || 'Vídeo'; }
+    return 'Vídeo do YouTube (' + id + ')';
+  }
+  function renderDash2() {
+    var p = DS2.p, j = DS2.d[p];
+    if (!j || Date.now() - j.at > 120000) ds2Load(p);
+    var chips = '<div class="chips d2-chips">' + DS2_P.map(function (x) { return '<button type="button" class="chip" data-ds2-p="' + x[0] + '" aria-pressed="' + (p === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (!j) return '<section class="d2">' + chips + '<div class="ds-c"><div class="ds-empty">' + esc(DS2.err || 'Carregando…') + '</div></div></section>';
+    var C = j.cur, P = j.prev, cmp = DS2_P.filter(function (x) { return x[0] === p; })[0][2];
+    var ppv = function (A) { return A.v2uv ? A.v2pv / A.v2uv : (A.uv ? A.pv / A.uv : 0); }, saida = function (A) { return A.v2uv ? A.single / A.v2uv * 100 : null; }, tmp = function (A) { return A.tmn ? A.tm / A.tmn : null; };
+    var cvT = function (A) { return Object.keys(A.cv || {}).reduce(function (s, k) { return s + A.cv[k]; }, 0); };
+    var kp = function (n, v, varr, e) { return '<div class="ds-kp"><span>' + n + '</span><strong>' + v + '</strong>' + varr + (e ? '<em>' + e + '</em>' : '') + '</div>'; };
+    var coletando = '<em class="d2v">coletando desde 27/12</em>';
+    var k = '<div class="ds-k">' +
+      kp('Visitantes', dsNf(C.uv), ds2Var(C.uv, P.uv), 'vs. ' + cmp) +
+      kp('Páginas vistas', dsNf(C.pv), ds2Var(C.pv, P.pv), 'vs. ' + cmp) +
+      kp('Páginas por visita', ppv(C).toFixed(1).replace('.', ','), ds2Var(ppv(C), ppv(P))) +
+      kp('Tempo médio na página', tmp(C) == null ? '—' : ds2Tempo(tmp(C)), tmp(C) == null ? coletando : ds2Var(tmp(C), tmp(P))) +
+      kp('Saem após 1 página', saida(C) == null ? '—' : Math.round(saida(C)) + '%', saida(C) == null ? coletando : ds2Var(saida(C), saida(P), true), 'quanto menor, melhor') +
+      kp('Conversões', dsNf(cvT(C)), cvT(C) || cvT(P) ? ds2Var(cvT(C), cvT(P)) : coletando, 'cliques para os canais') + '</div>';
+    var serie = p === 1 ? C.h.map(function (v, i) { return { d: i + 'h', a: v, b: 0 }; }) : C.serie.map(function (x, i) { return { d: x.d, a: x.pv, b: (P.serie[i] || {}).pv || 0 }; });
+    var linha = '<div class="ds-c" style="margin-top:12px"><h3>' + (p === 1 ? 'Páginas vistas por hora · hoje' : 'Páginas vistas por dia · período atual x anterior') + '</h3>' +
+      dsLine(serie, p === 1 ? ['a'] : ['a', 'b'], ['#ff7a00', '#7c5cff'], function (x) { return p === 1 ? x.d : x.d.slice(8, 10) + '/' + x.d.slice(5, 7); }) +
+      (p === 1 ? '' : '<div class="ds-lg"><span><i style="background:#ff7a00"></i>Este período</span><span><i style="background:#7c5cff"></i>Período anterior</span></div>') + '</div>';
+    var cvs = Object.keys(CV_N).map(function (k2) { return [CV_N[k2], (C.cv || {})[k2] || 0]; }).filter(function (x) { return x[1] > 0; });
+    var conv = '<div class="ds-c"><h3>Conversões <small>· cliques que levam o leitor aos seus canais</small></h3>' + (cvs.length ? dsHBars(cvs) : '<div class="ds-empty">Coletando desde 27/12/2026. Os cliques em WhatsApp, Instagram, YouTube, Paulo Reis TV, site do Dr. Paulo Reis e app Metabólicos aparecem aqui.</div>') + '</div>';
+    var refs = Object.keys(C.ref || {}), ia = REF_IA.reduce(function (s, x) { return s + ((C.ref || {})[x] || 0); }, 0);
+    var orig = '<div class="ds-c"><h3>Origem detalhada <small>· primeira página da visita</small></h3>' + dsHBars(refs.map(function (r) { return [(REF_IA.indexOf(r) > -1 ? 'IA · ' : '') + (REF2_N[r] || r), C.ref[r]]; })) +
+      '<p class="ds-note">Buscas por IA (ChatGPT, Perplexity, Gemini, Copilot, Claude): <b style="color:#fff">' + dsNf(ia) + '</b> visita(s) no período.</p></div>';
+    var topN = '<div class="ds-c"><h3>Matérias mais lidas <small>· no período</small></h3>' + (C.nw.length ? '<div class="ds-top">' + C.nw.slice(0, 10).map(function (t, i) { return '<button type="button" data-ds-news="' + esc(t.id) + '"><b>' + (i + 1) + '</b><span>' + esc(t.title) + '</span><em>' + dsNf(t.v) + '</em></button>'; }).join('') + '</div>' : '<div class="ds-empty">Ainda sem leituras no período</div>') + '</div>';
+    var vds = Object.keys(C.vd || {});
+    var topV = '<div class="ds-c"><h3>Vídeos mais vistos <small>· abertos no portal</small></h3>' + (vds.length ? '<div class="ds-top">' + vds.slice(0, 10).map(function (id, i) { return '<button type="button" disabled><b>' + (i + 1) + '</b><span>' + esc(ds2VidTitle(id)) + '</span><em>' + dsNf(C.vd[id]) + '</em></button>'; }).join('') + '</div>' : '<div class="ds-empty">Coletando desde 27/12/2026</div>') +
+      '<h3 style="margin-top:18px">Temas que mais atraem <small>· editorias</small></h3>' + dsHBars(Object.keys(C.edv || {}).map(function (e) { return [edLabel(e), C.edv[e]]; })) + '</div>';
+    var lgs = Object.keys(C.lg || {}).map(function (x) { return [LG_N[x] || x, C.lg[x]]; }), cts = Object.keys(C.ct || {}).map(function (x) { return [x, C.ct[x]]; }), rgs = Object.keys(C.rg || {}).map(function (x) { return [x, C.rg[x]]; });
+    var pub = '<div class="ds-g eq" style="margin-top:12px"><div class="ds-c"><h3>Idioma</h3>' + (lgs.length ? dsDonut(lgs) : '<div class="ds-empty">Coletando desde 27/12/2026</div>') +
+      '<h3 style="margin-top:18px">Celular x computador</h3>' + dsDonut([['Celular', (C.dev || {}).m || 0, '#ff7a00'], ['Computador', (C.dev || {}).d || 0, '#c9cbd1']]) + '</div>' +
+      '<div class="ds-c"><h3>País <small>· aproximado, pelo fuso horário do aparelho</small></h3>' + (cts.length ? dsHBars(cts) : '<div class="ds-empty">Coletando desde 27/12/2026</div>') +
+      '<h3 style="margin-top:18px">Estados do Brasil <small>· pelo fuso horário</small></h3>' + (rgs.length ? dsHBars(rgs) : '<div class="ds-empty">Coletando desde 27/12/2026</div>') + '</div></div>' +
+      '<div class="ds-g eq" style="margin-top:12px"><div class="ds-c"><h3>Horários de maior acesso</h3>' + dsBars(C.h.map(function (_, i) { return i + 'h'; }), C.h, '#7c5cff', C.h.indexOf(Math.max.apply(null, C.h))) + '</div>' +
+      '<div class="ds-c"><h3>Dias da semana <small>· páginas vistas</small></h3>' + (p === 1 ? '<div class="ds-empty">Escolha 7, 30 ou 90 dias</div>' : dsBars(WD_N, C.wd, '#ffb300', C.wd.indexOf(Math.max.apply(null, C.wd)))) + '</div></div>';
+    var pr = ds2Prod(p);
+    var prod = '<div class="ds-k">' + kp('Matérias publicadas', dsNf(pr.n), '', 'no período') + kp('Plantões', dsNf(pr.plantao), '') + kp('Matérias publicitárias', dsNf(pr.pub), '') + kp('Vídeos e programas novos', dsNf(pr.vids), '') + '</div>' +
+      '<div class="ds-c" style="margin-top:12px"><h3>Matérias por departamento <small>· no período</small></h3>' + dsHBars(Object.keys(pr.by).sort(function (a, b) { return pr.by[b] - pr.by[a]; }).map(function (x) { return [x, pr.by[x]]; })) + '</div>';
+    var sec = function (t, s2) { return '<div class="ds-sec"><h2>' + t + '</h2>' + (s2 ? '<small>' + s2 + '</small>' : '') + '</div>'; };
+    return '<section class="d2">' + chips + k + linha +
+      sec('Conversões e origem', 'o que traz e para onde vai o leitor') + '<div class="ds-g eq">' + conv + orig + '</div>' +
+      sec('Conteúdo', 'o que mais atrai no período') + '<div class="ds-g eq">' + topN + topV + '</div>' +
+      sec('Público', 'sem guardar IP e sem cookie') + pub +
+      sec('Produção no período', 'o que o portal publicou') + prod +
+      '<p class="ds-note">Comparação com ' + esc(cmp) + '. Tempo na página, saída após 1 página, conversões, vídeos, idioma e local são contados desde 27/12/2026: os números ficam completos com o tempo.</p></section>';
+  }
   function renderDashboard() {
     dsLoad();
     var d = DSH.d, S = dsSum(d), C = dsContent(), srv = window.TVS_SRV && window.TVS_SRV.on();
@@ -2702,7 +2781,8 @@ window.TVS_PANEL_START = function () {
       '<section class="ds-hero"><span class="kicker">Painel de resultados</span><h1>Dashboard</h1><p>Tudo o que o portal publicou e vai publicar, a audiência real por dia, mês e ano, e os números para apresentar a anunciantes e patrocinadores.</p>' +
         '<div class="ds-acts"><button class="btn btn-primary" type="button" data-ds-kit' + (d ? '' : ' disabled') + '>Gerar mídia kit (PDF)</button><button class="btn btn-ghost" type="button" data-ds-reload>Atualizar números</button></div></section>' +
       (srv ? '<div class="ds-live"><span class="ds-dot"></span><div><b id="ds-live-n">' + (DSH.live == null ? '…' : DSH.live) + '</b><span>pessoas no site agora</span></div><span class="ds-live-n" style="margin-left:auto;text-align:right;font-size:12px">atualiza a cada 15 segundos<br>ativos nos últimos 5 minutos</span></div>' : '') +
-      sec('Audiência', 'números reais') + aud +
+      sec('Desempenho', 'escolha o período e compare com o anterior') + renderDash2() +
+      sec('Audiência', 'visão geral: hoje, 30 dias, meses e anos') + aud +
       sec('Conteúdo publicado', 'tudo o que já está no ar') + cont +
       sec('O que vem por aí', 'fila e agenda') + next +
       sec('Comercial', 'anúncios e patrocínios') + adReport(dsNf) +
@@ -2805,7 +2885,8 @@ window.TVS_PANEL_START = function () {
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     if (e.target.closest('[data-ds-kit]')) { dsKit(); return; }
-    if (e.target.closest('[data-ds-reload]')) { DSH.d = null; dsLoad(true); render(); return; }
+    if (e.target.closest('[data-ds-reload]')) { DSH.d = null; DS2.d = {}; dsLoad(true); render(); return; }
+    var d2p = e.target.closest('[data-ds2-p]'); if (d2p) { DS2.p = +d2p.getAttribute('data-ds2-p'); render(); return; }
     var dn = e.target.closest('[data-ds-news]'); if (dn) { var n = (ST.content.news || []).filter(function (x) { return x.id === dn.getAttribute('data-ds-news'); })[0]; if (n) window.open('noticia.php?n=' + encodeURIComponent((n.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') + '-' + n.id), '_blank'); }
   });
 

@@ -2770,7 +2770,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = 'd4a16dbc2f', PAINEL_CSS_V = 'd143d90422', painelSt = 0, painelCb = [];
+  var PAINEL_V = '1d8023b0f8', PAINEL_CSS_V = '9bd72bb472', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {
@@ -2984,6 +2984,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function openPlayer(list, idx) {
     playList = list; playIdx = idx;
     var it = list[idx]; if (!it) return;
+    try { var vk = ytId(it.url) || it.id; if (vk) trackX('vd', { v: vk }); } catch (e) {}
     var k = kindOf(it), stage = '', cls = 'stage', ytFora = '';
     if (k !== 'video' && k !== 'photo' && embedBlocked()) return openOutside(it, list);
     if (k === 'youtube') {
@@ -4191,16 +4192,47 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function trackOn() { if (!/^https?:$/.test(location.protocol) || /claude|localhost|127\.0\.0\.1/i.test(location.hostname)) return false; try { if (localStorage.getItem('tvs_tok')) return false; } catch (e) {} return !document.body.classList.contains('admin'); }
   function trackRef() {
     var r = document.referrer || '', h = ''; try { h = r ? new URL(r).hostname.toLowerCase() : ''; } catch (e) {}
+    var us = ''; try { us = (new URLSearchParams(location.search).get('utm_source') || '').toLowerCase(); } catch (e) {}
+    if (/chatgpt|openai/.test(us)) return 'chatgpt'; if (/perplexity/.test(us)) return 'perplexity'; if (/gemini/.test(us)) return 'gemini'; if (/copilot/.test(us)) return 'copilot'; if (/claude/.test(us)) return 'claude';
     if (!h || h === location.hostname) return 'direto';
+    if (/chatgpt\.com|openai\.com/.test(h)) return 'chatgpt'; if (/perplexity\.ai/.test(h)) return 'perplexity'; if (/gemini\.google|bard\.google/.test(h)) return 'gemini';
+    if (/copilot\.microsoft/.test(h)) return 'copilot'; if (/claude\.ai/.test(h)) return 'claude'; if (/(^|\.)bing\.com$/.test(h)) return 'bing'; if (/drpauloreismetabolica\.com\.br$/.test(h)) return 'drpaulo';
     if (/google\./.test(h)) return 'google'; if (/whatsapp|wa\.me|l\.wl\.co/.test(h)) return 'whatsapp'; if (/instagram/.test(h)) return 'instagram';
     if (/facebook|fb\.com|fb\.me/.test(h)) return 'facebook'; if (/youtube|youtu\.be/.test(h)) return 'youtube'; if (/tiktok/.test(h)) return 'tiktok'; if (/(^|\.)x\.com|twitter|t\.co$/.test(h)) return 'x';
     return 'outro';
   }
+  /* tempo na página: conta só enquanto a página está visível; manda ao trocar de página ou sair */
+  var pgT0 = 0, pgAcc = 0, pgOn = false;
+  function tmFlush(fim) {
+    if (!pgOn) return; if (pgT0) { pgAcc += (Date.now() - pgT0) / 1000; pgT0 = 0; }
+    var s = Math.round(Math.min(1800, pgAcc)); pgAcc = 0;
+    if (s >= 1 || fim) { var o = { s: String(s) }; if (fim) o.np = '1'; trackX('tm', o); }
+    if (fim) pgOn = false;
+  }
+  function trackX(t, o) { if (!trackOn()) return; var fd = new FormData(); fd.append('a', 'hit'); fd.append('t', t); Object.keys(o || {}).forEach(function (k) { fd.append(k, o[k]); }); try { if (!(navigator.sendBeacon && navigator.sendBeacon('api.php', fd))) fetch('api.php', { method: 'POST', body: fd, keepalive: true }).catch(function () {}); } catch (e) {} }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { if (pgOn && pgT0) { pgAcc += (Date.now() - pgT0) / 1000; pgT0 = 0; } } else if (pgOn && !pgT0) pgT0 = Date.now(); });
+  window.addEventListener('pagehide', function () { tmFlush(true); });
+  /* conversões: cliques que levam o leitor para os canais do Dr. Paulo Reis e da Televisão Studio */
+  function cvKind(u) {
+    u = String(u || '').toLowerCase();
+    if (/whatsapp\.com\/channel/.test(u)) return 'canalwa'; if (/wa\.me|api\.whatsapp|whatsapp\.com\/send/.test(u)) return 'whatsapp';
+    if (/instagram\.com/.test(u)) return 'instagram'; if (/tiktok\.com/.test(u)) return 'tiktok'; if (/facebook\.com|fb\.com/.test(u)) return 'facebook';
+    if (/metabolicos|metabólicos/.test(u)) return 'metabolicos'; if (/drpauloreismetabolica\.com\.br/.test(u)) return 'drpaulo';
+    if (/youtube\.com|youtu\.be/.test(u)) return /drpauloreistv/.test(u) ? 'prtv' : 'youtube'; if (/^tel:/.test(u)) return 'telefone';
+    return '';
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('a[href], [data-cv], [data-prtv-play]'); if (!el || document.body.classList.contains('admin')) return;
+    var k = el.hasAttribute('data-prtv-play') ? 'prtv' : el.getAttribute('data-cv') || cvKind(el.getAttribute('href')); if (k) trackX('cv', { k: k });
+  }, true);
   function track(t, page, nid) {
     if (!trackOn()) return;
+    if (t === 'pv') { tmFlush(true); pgOn = true; pgT0 = document.visibilityState === 'visible' ? Date.now() : 0; pgAcc = 0; }
     var fd = new FormData(); fd.append('a', 'hit'); fd.append('t', t);
     if (t === 'pv') {
       fd.append('p', page || 'inicio'); if (nid) fd.append('n', nid);
+      try { fd.append('z', Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch (e) {}
+      fd.append('l', (navigator.language || '').slice(0, 2));
       fd.append('m', /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? '1' : '0');
       var first = false; try { first = !sessionStorage.getItem('tvs_ses'); sessionStorage.setItem('tvs_ses', '1'); } catch (e) {}
       if (first) fd.append('r', trackRef());

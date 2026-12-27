@@ -209,6 +209,35 @@ function stEdit(string $name, callable $fn): void {
   }
   fclose($h);
 }
+/* ---------- Dashboard 2 (27/12/2026): conversões, idioma, país/região pelo fuso, tempo na página, taxa de saída, comparação de períodos ---------- */
+const DASH_CV = ['whatsapp', 'canalwa', 'instagram', 'youtube', 'tiktok', 'facebook', 'prtv', 'drpaulo', 'metabolicos', 'telefone'];
+function dashLocal(string $z): array {
+  $z = preg_replace('~[^A-Za-z_/+-]~', '', $z); if ($z === '') return ['Desconhecido', ''];
+  $br = ['America/Sao_Paulo' => 'GO, DF, SP, RJ, MG, ES, PR, SC e RS', 'America/Manaus' => 'AM', 'America/Recife' => 'PE e PB', 'America/Fortaleza' => 'CE, RN, PI e MA', 'America/Belem' => 'PA e AP', 'America/Bahia' => 'BA',
+    'America/Cuiaba' => 'MT', 'America/Campo_Grande' => 'MS', 'America/Porto_Velho' => 'RO', 'America/Boa_Vista' => 'RR', 'America/Rio_Branco' => 'AC', 'America/Araguaina' => 'TO', 'America/Maceio' => 'AL e SE', 'America/Noronha' => 'Fernando de Noronha', 'America/Santarem' => 'PA (oeste)', 'America/Eirunepe' => 'AM (oeste)'];
+  if (isset($br[$z])) return ['Brasil', $br[$z]];
+  $m = ['Europe/Lisbon' => 'Portugal', 'Europe/Madrid' => 'Espanha', 'Europe/London' => 'Reino Unido', 'Europe/Paris' => 'França', 'Europe/Rome' => 'Itália', 'Europe/Berlin' => 'Alemanha', 'America/Argentina/Buenos_Aires' => 'Argentina', 'America/Buenos_Aires' => 'Argentina', 'America/Asuncion' => 'Paraguai', 'America/Montevideo' => 'Uruguai', 'America/Santiago' => 'Chile', 'America/Bogota' => 'Colômbia', 'America/Lima' => 'Peru', 'America/Mexico_City' => 'México', 'Asia/Tokyo' => 'Japão', 'America/Toronto' => 'Canadá'];
+  if (isset($m[$z])) return [$m[$z], ''];
+  if (preg_match('~^America/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Indiana|Kentucky|Boise|Adak)~', $z) || $z === 'Pacific/Honolulu') return ['Estados Unidos', ''];
+  return ['Outros países', ''];
+}
+function dashAgg(array $days): array {
+  $A = ['pv' => 0, 'uv' => 0, 'v2uv' => 0, 'v2pv' => 0, 'single' => 0, 'tm' => 0, 'tmn' => 0, 'cv' => [], 'ref' => [], 'lg' => [], 'ct' => [], 'rg' => [], 'dev' => [], 'h' => array_fill(0, 24, 0), 'wd' => array_fill(0, 7, 0), 'nw' => [], 'vd' => [], 'pg' => [], 'serie' => []];
+  foreach ($days as $k) {
+    $d = stRead('d-' . $k); $pv = (int)($d['pv'] ?? 0); $uv = count($d['uv'] ?? []);
+    $A['pv'] += $pv; $A['uv'] += $uv; $A['serie'][] = ['d' => $k, 'pv' => $pv, 'uv' => $uv];
+    $A['wd'][(int)(new DateTime($k))->format('w')] += $pv;
+    if (!empty($d['v2'])) { // dias com o contador novo: páginas por visitante e saída depois de uma página
+      $nv = $d['uvn'] ?? []; foreach (($d['uv'] ?? []) as $vk => $c) if (isset($nv[$vk])) { $A['v2uv']++; $A['v2pv'] += (int)$c; if ((int)$c <= 1) $A['single']++; }
+    }
+    $A['tm'] += (int)($d['tm'] ?? 0); $A['tmn'] += (int)($d['tmn'] ?? 0);
+    foreach (['cv', 'ref', 'lg', 'ct', 'rg', 'dev', 'nw', 'vd', 'pg'] as $f) foreach (($d[$f] ?? []) as $x => $v) $A[$f][$x] = ($A[$f][$x] ?? 0) + (int)$v;
+    foreach (($d['h'] ?? []) as $i => $v) $A['h'][$i] += (int)$v;
+  }
+  foreach (['cv', 'ref', 'lg', 'ct', 'rg', 'nw', 'vd', 'pg'] as $f) arsort($A[$f]);
+  $A['nw'] = array_slice($A['nw'], 0, 15, true); $A['vd'] = array_slice($A['vd'], 0, 15, true);
+  return $A;
+}
 function stRead(string $name): array {
   $f = stDir() . "/$name.php"; if (!is_file($f)) return [];
   $raw = (string)@file_get_contents($f); $p = strpos($raw, "\n");
@@ -1140,15 +1169,29 @@ switch ($a) {
     if ($ua === '' || preg_match('/bot|crawl|spider|slurp|lighthouse|headless|pagespeed|preview|facebookexternalhit|whatsapp|python|curl|wget|monitor/i', $ua)) out(['ok' => true]);
     $tz = new DateTimeZone('America/Sao_Paulo'); $now = new DateTime('now', $tz); $day = $now->format('Y-m-d'); $hr = (int)$now->format('G');
     $vis = substr(hash('sha256', $day . '|' . ip() . '|' . $ua . '|' . AGENT_KEY_HASH), 0, 16);
-    $t = ($_POST['t'] ?? '') === 'hb' ? 'hb' : 'pv';
+    $t = in_array($_POST['t'] ?? '', ['hb', 'tm', 'cv', 'vd'], true) ? $_POST['t'] : 'pv';
+    if ($t === 'tm' || $t === 'cv' || $t === 'vd') { // tempo na página, cliques de conversão e vídeos abertos (desde 27/12/2026)
+      $k = $t === 'cv' ? (in_array($_POST['k'] ?? '', DASH_CV, true) ? $_POST['k'] : '') : ($t === 'vd' ? substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_POST['v'] ?? '')), 0, 40) : '');
+      $s = max(0, min(1800, (int)($_POST['s'] ?? 0))); $np = ($_POST['np'] ?? '') === '1';
+      if (($t === 'tm' && $s > 0) || $k !== '') stEdit('d-' . $day, function ($d) use ($t, $k, $s, $np) {
+        if ($t === 'tm') { $d['tm'] = ($d['tm'] ?? 0) + $s; if ($np) $d['tmn'] = ($d['tmn'] ?? 0) + 1; }
+        elseif ($t === 'cv') $d['cv'][$k] = ($d['cv'][$k] ?? 0) + 1;
+        else $d['vd'][$k] = ($d['vd'][$k] ?? 0) + 1;
+        return $d;
+      });
+      out(['ok' => true]);
+    }
     stEdit('live', function ($L) use ($vis) { $L[$vis] = time(); $lim = time() - 600; foreach ($L as $k => $v) if ($v < $lim) unset($L[$k]); return $L; });
     if ($t === 'pv') {
       $pg = preg_replace('/[^a-z]/', '', (string)($_POST['p'] ?? '')) ?: 'inicio'; $nid = preg_replace('/[^a-zA-Z0-9]/', '', (string)($_POST['n'] ?? ''));
-      $ref = in_array($_POST['r'] ?? '', ['google', 'whatsapp', 'instagram', 'facebook', 'youtube', 'tiktok', 'x', 'outro', 'direto'], true) ? $_POST['r'] : '';
+      $ref = in_array($_POST['r'] ?? '', ['google', 'whatsapp', 'instagram', 'facebook', 'youtube', 'tiktok', 'x', 'outro', 'direto', 'chatgpt', 'perplexity', 'gemini', 'copilot', 'claude', 'bing', 'drpaulo'], true) ? $_POST['r'] : '';
       $mob = ($_POST['m'] ?? '') === '1' ? 'm' : 'd';
-      stEdit('d-' . $day, function ($d) use ($vis, $hr, $pg, $nid, $ref, $mob) {
-        $d['pv'] = ($d['pv'] ?? 0) + 1;
-        if (!isset($d['uv'][$vis])) { $d['uv'][$vis] = 1; $d['dev'][$mob] = ($d['dev'][$mob] ?? 0) + 1; }
+      $lgv = strtolower(substr((string)($_POST['l'] ?? ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')), 0, 2)); $lgv = in_array($lgv, ['pt', 'en', 'es'], true) ? $lgv : 'outro';
+      [$pais, $reg] = dashLocal((string)($_POST['z'] ?? '')); // país e região aproximados pelo fuso horário do aparelho (nada de IP)
+      stEdit('d-' . $day, function ($d) use ($vis, $hr, $pg, $nid, $ref, $mob, $lgv, $pais, $reg) {
+        $d['pv'] = ($d['pv'] ?? 0) + 1; $d['v2'] = 1;
+        if (!isset($d['uv'][$vis])) { $d['uv'][$vis] = 1; $d['dev'][$mob] = ($d['dev'][$mob] ?? 0) + 1; $d['lg'][$lgv] = ($d['lg'][$lgv] ?? 0) + 1; $d['ct'][$pais] = ($d['ct'][$pais] ?? 0) + 1; if ($reg !== '') $d['rg'][$reg] = ($d['rg'][$reg] ?? 0) + 1; $d['uvn'][$vis] = 1; }
+        else $d['uv'][$vis]++; // páginas por visitante no dia (para páginas por visita e taxa de saída)
         $d['h'] = $d['h'] ?? array_fill(0, 24, 0); $d['h'][$hr]++;
         $d['pg'][$pg] = ($d['pg'][$pg] ?? 0) + 1;
         if ($nid !== '') $d['nw'][$nid] = ($d['nw'][$nid] ?? 0) + 1;
@@ -2328,6 +2371,20 @@ switch ($a) {
     if ($r === null) out(['ok' => false, 'conflict' => true, 'error' => 'Outra pessoa alterou o painel ao mesmo tempo. Recarregando os dados mais recentes.'], 409);
     if (!empty($GLOBALS['ATV_D'])) { $uu = me(false); if ($uu) foreach (array_slice($GLOBALS['ATV_D'], 0, 30) as $x) atvAdd($uu, $x[0], $x[1], $x[2]); }
     out(['ok' => true, 'rev' => $r, 'media' => (object)$map]);
+
+  case 'dash2':
+    owner();
+    $per = (int)($_POST['p'] ?? 30); if (!in_array($per, [1, 7, 30, 90], true)) $per = 30;
+    $tz = new DateTimeZone('America/Sao_Paulo'); $today = new DateTime('today', $tz); $cur = []; $prev = [];
+    for ($i = $per - 1; $i >= 0; $i--) $cur[] = (clone $today)->modify("-$i days")->format('Y-m-d');
+    for ($i = 2 * $per - 1; $i >= $per; $i--) $prev[] = (clone $today)->modify("-$i days")->format('Y-m-d');
+    $C = dashAgg($cur); $P = dashAgg($prev); $PB = rd('publico') ?: []; $tit = [];
+    foreach (($PB['news'] ?? []) as $n) if (isset($C['nw'][$n['id'] ?? ''])) $tit[$n['id']] = ['t' => $n['title'] ?? '', 'ed' => $n['ed'] ?? ''];
+    $edv = []; foreach ($C['nw'] as $id => $v) if (isset($tit[$id])) { $e = $tit[$id]['ed'] ?: 'outros'; $edv[$e] = ($edv[$e] ?? 0) + $v; } arsort($edv);
+    $nw = []; foreach ($C['nw'] as $id => $v) if (isset($tit[$id])) $nw[] = ['id' => $id, 'title' => $tit[$id]['t'], 'ed' => $tit[$id]['ed'], 'v' => $v];
+    unset($P['serie_full']);
+    $prevLite = array_intersect_key($P, array_flip(['pv', 'uv', 'v2uv', 'v2pv', 'single', 'tm', 'tmn', 'cv', 'serie']));
+    out(['ok' => true, 'p' => $per, 'ini' => $cur[0], 'cur' => array_merge($C, ['nw' => $nw, 'edv' => $edv]), 'prev' => $prevLite, 'cvDesde' => '2026-12-27']);
 
   /* grade de publicação de hoje, por departamento (faixa "Meta de hoje" no painel) */
   case 'grade_info':
