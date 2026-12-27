@@ -581,14 +581,36 @@ function culAgenda(bool $all = false): array {
   usort($A, fn($a, $b) => strcmp(($a['data'] ?? '') . ($a['hora'] ?? ''), ($b['data'] ?? '') . ($b['hora'] ?? '')));
   return $A;
 }
+/* ---------- Cinema & Teatro (dentro do departamento Agenda Cultural) ---------- */
+const CINE_CLASS = ['L', '10', '12', '14', '16', '18'];
+function cineDb(): array { $C = rd('cinema') ?: []; $C['filmes'] = $C['filmes'] ?? []; return $C; }
+function cineLimpa(array $f): array {
+  $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n); $u = fn($v) => preg_match('~^https://[^\s"<>]{4,400}$~', (string)$v) ? (string)$v : '';
+  $tr = ''; if (preg_match('~(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})~', (string)($f['trailer'] ?? ''), $m)) $tr = $m[1]; elseif (preg_match('/^[A-Za-z0-9_-]{11}$/', (string)($f['trailer'] ?? ''))) $tr = (string)$f['trailer'];
+  $cins = []; foreach (array_slice((array)($f['cinemas'] ?? []), 0, 15) as $c) { if (!is_array($c)) continue; $n = $tx($c['nome'] ?? '', 90); if ($n === '') continue; $cins[] = ['nome' => $n, 'cidade' => $tx($c['cidade'] ?? '', 60) ?: 'Goiânia', 'link' => $u($c['link'] ?? '')]; }
+  $est = (string)($f['estreia'] ?? '');
+  return [
+    'titulo' => $tx($f['titulo'] ?? '', 120), 'original' => $tx($f['original'] ?? '', 120), 'estreia' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $est) ? $est : '',
+    'genero' => $tx($f['genero'] ?? '', 60), 'duracao' => max(0, min(400, (int)($f['duracao'] ?? 0))), 'classificacao' => in_array((string)($f['classificacao'] ?? ''), CINE_CLASS, true) ? (string)$f['classificacao'] : '',
+    'sinopse' => $tx($f['sinopse'] ?? '', 420), 'direcao' => $tx($f['direcao'] ?? '', 100), 'elenco' => $tx($f['elenco'] ?? '', 180), 'trailer' => $tr, 'fonte' => $u($f['fonte'] ?? ''),
+    'cinemas' => $cins, 'status' => in_array($f['status'] ?? '', ['cartaz', 'saiu'], true) ? $f['status'] : 'cartaz',
+  ];
+}
+/** filmes que aparecem no site: confirmados nas últimas 3 semanas e ainda em cartaz (ou estreando em até 30 dias) */
+function cinePublico(): array {
+  $tz = new DateTimeZone('America/Sao_Paulo'); $lim = time() - 21 * 86400; $max = (new DateTime('+30 days', $tz))->format('Y-m-d');
+  $L = array_values(array_filter(cineDb()['filmes'], fn($x) => ($x['status'] ?? '') !== 'saiu' && (int)($x['upd'] ?? 0) >= $lim && ($x['estreia'] ?? '') !== '' && $x['estreia'] <= $max));
+  usort($L, fn($a, $b) => strcmp($b['estreia'], $a['estreia']));
+  return array_map(fn($x) => array_intersect_key($x, array_flip(['id', 'titulo', 'original', 'estreia', 'genero', 'duracao', 'classificacao', 'sinopse', 'direcao', 'elenco', 'trailer', 'fonte', 'cinemas'])), $L);
+}
 /** publica no portal uma matéria da Cultura (agora) */
 function culPublicaAgora(array $m): ?array {
   $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
   if (!is_array($st) || !isset($st['content'])) return null;
-  $nid = bin2hex(random_bytes(6)); $file = autoArte((string)$m['title'], 'Agenda Cultural');
+  $nid = bin2hex(random_bytes(6)); $file = autoArte((string)$m['title'], ($m['tipo'] ?? '') === 'cinema' ? 'Cinema & Teatro' : 'Agenda Cultural');
   $full = semAvisoIA($m['body']) . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $m['fontes'])) . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . CUL_AVISO;
   $n = ['id' => $nid, 'created' => time(), 'ed' => 'entretenimento', 'title' => $m['title'], 'description' => $m['description'], 'body' => $full, 'plantao' => false, 'head' => false, 'author' => CUL_SIGN, 'editor' => '', 'sponsored' => false,
-    'video' => '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'cul', 'tags' => ['Agenda Cultural'], 'ext' => $m['ext']] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+    'video' => '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'cul', 'tags' => [($m['tipo'] ?? '') === 'cinema' ? 'Cinema & Teatro' : 'Agenda Cultural'], 'ext' => $m['ext']] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
   $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
   wr('estado', $st); wr('publico', $pb); bump();
   $P = culdep(); array_unshift($P['pub'], ['id' => $nid, 'title' => $m['title'], 'ext' => $m['ext'], 'at' => time(), 'tipo' => $m['tipo'], 'semana' => $m['semana']]); $P['pub'] = array_slice($P['pub'], 0, 200);
@@ -927,7 +949,7 @@ if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndere
 
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && $a !== 'guia_pub' && $a !== 'cul_agenda' && $a !== 'studio_pub' && !$post) fail('Método não permitido.', 405);
+if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && $a !== 'guia_pub' && $a !== 'cul_agenda' && $a !== 'cine_pub' && $a !== 'studio_pub' && !$post) fail('Método não permitido.', 405);
 
 /* atividade da equipe: ações do painel que entram no registro (só quando dão certo) */
 $ATV_ACT = [
@@ -937,6 +959,7 @@ $ATV_ACT = [
   'guia_acao' => fn() => ['guia', ['excluir' => 'Excluiu restaurante do Guia', 'ocultar' => 'Ocultou/mostrou restaurante no Guia', 'subir' => 'Mudou a ordem do TOP 10 do Guia', 'descer' => 'Mudou a ordem do TOP 10 do Guia', 'visto' => 'Marcou aviso do Guia como visto'][(string)($_POST['acao'] ?? '')] ?? ('Renovou/alterou contrato no Guia (' . mb_substr((string)($_POST['acao'] ?? ''), 0, 20) . ')')],
   'cul_evento_save' => fn() => ['agenda', 'Salvou evento na Agenda Cultural: ' . mb_substr((string)((json_decode((string)($_POST['data'] ?? ''), true) ?: [])['titulo'] ?? ''), 0, 100)],
   'cul_evento_del' => fn() => ['agenda', 'Apagou evento da Agenda Cultural'],
+  'cine_del' => fn() => ['agenda', 'Tirou filme da página Cinema & Teatro'],
   'sj_evento_del' => fn() => ['agenda', 'Apagou evento da Agenda Sertaneja'],
   'pr_pauta_add' => fn() => ['pauta', 'Criou pauta para o Dr. Paulo Reis: ' . mb_substr((string)($_POST['titulo'] ?? ''), 0, 120)],
   'pr_pauta_del' => fn() => ['pauta', 'Apagou pauta do Dr. Paulo Reis'],
@@ -1771,6 +1794,12 @@ switch ($a) {
   case 'guia_pub':
     header('Cache-Control: public, max-age=300');
     out(['ok' => true] + guiaPublico());
+  case 'cine_pub': // página Cinema & Teatro (filmes + espetáculos de teatro e dança da Agenda Cultural)
+    header('Cache-Control: public, max-age=300');
+    $tea = array_values(array_filter(culAgenda(), fn($e) => in_array($e['tipo'] ?? '', ['teatro', 'danca'], true) && ($e['status'] ?? '') !== 'cancelado'));
+    out(['ok' => true, 'aviso' => 'Os horários das sessões mudam toda semana: confira sempre no site oficial de cada cinema e teatro. A Televisão Studio não vende ingressos.', 'filmes' => cinePublico(),
+      'teatro' => array_map(fn($e) => array_intersect_key($e, array_flip(['id', 'titulo', 'tipo', 'cidade', 'local', 'data', 'fim', 'hora', 'gratuito', 'preco', 'ingressos', 'fonte', 'status', 'obs', 'news'])), array_slice($tea, 0, 60))]);
+
   case 'cul_agenda':
     try { culPendentes(); } catch (Throwable $e) {}
     header('Cache-Control: public, max-age=300');
@@ -1784,6 +1813,8 @@ switch ($a) {
   case 'cul_agenda_upsert':
   case 'cul_publish':
   case 'cul_note':
+  case 'cine_state':
+  case 'cine_upsert':
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
     $tz = new DateTimeZone('America/Sao_Paulo'); $now = new DateTime('now', $tz);
@@ -1797,15 +1828,43 @@ switch ($a) {
       try { culPendentes(); } catch (Throwable $e) {}
       $P = culdep(); $sem = $now->format('o-\WW'); $pubSem = array_values(array_filter($P['pub'], fn($x) => ($x['semana'] ?? '') === $sem));
       out(['ok' => true, 'cfg' => $P['cfg'], 'agora' => $now->format('Y-m-d H:i'), 'diaSemana' => (int)$now->format('N'), 'semana' => $sem,
-        'materiaDaSemana' => ['feita' => (bool)array_filter($pubSem, fn($x) => $x['tipo'] === 'semana') || (bool)array_filter($P['agendadas'], fn($x) => ($x['m']['semana'] ?? '') === $sem && $x['m']['tipo'] === 'semana'), 'extraFeita' => (bool)array_filter($pubSem, fn($x) => $x['tipo'] === 'grande')],
+        'materiaDaSemana' => ['feita' => (bool)array_filter($pubSem, fn($x) => $x['tipo'] === 'semana') || (bool)array_filter($P['agendadas'], fn($x) => ($x['m']['semana'] ?? '') === $sem && $x['m']['tipo'] === 'semana'), 'extraFeita' => (bool)array_filter($pubSem, fn($x) => $x['tipo'] === 'grande'), 'cinemaFeita' => in_array('cinema:' . $sem, $P['done'], true)],
         'agendadas' => array_map(fn($x) => ['title' => $x['m']['title'], 'quando' => date('c', (int)$x['quando'])], $P['agendadas']), 'feitos' => array_slice($P['done'], -400), 'recentes' => array_slice($P['pub'], 0, 30), 'tipos' => CUL_TIPOS, 'agenda' => culAgenda()]);
+    }
+    if ($a === 'cine_state') {
+      $C = cineDb();
+      out(['ok' => true, 'agora' => $now->format('Y-m-d H:i'), 'diaSemana' => (int)$now->format('N'), 'classificacoes' => CINE_CLASS,
+        'filmes' => array_map(fn($x) => ['id' => $x['id'], 'titulo' => $x['titulo'], 'estreia' => $x['estreia'], 'status' => $x['status'], 'cinemas' => count($x['cinemas'] ?? []), 'upd' => date('Y-m-d', (int)($x['upd'] ?? 0)), 'trailer' => $x['trailer'] !== ''], $C['filmes']),
+        'teatro' => array_map(fn($e) => ['id' => $e['id'], 'titulo' => $e['titulo'], 'data' => $e['data'], 'tipo' => $e['tipo']], array_values(array_filter(culAgenda(), fn($e) => in_array($e['tipo'] ?? '', ['teatro', 'danca'], true)))),
+        'regra' => 'Teatro e dança entram pela cul_agenda_upsert (tipo teatro ou danca) e aparecem sozinhos na página Cinema & Teatro. Filmes entram pela cine_upsert.']);
     }
     $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
     $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n);
     $url = fn($v) => preg_match('~^https://[^\s"<>]{4,400}$~', (string)$v) ? (string)$v : '';
+    if ($a === 'cine_upsert') {
+      $L = array_slice((array)($in['filmes'] ?? []), 0, 25); $ok = 0; $err = [];
+      locked(function () use ($L, &$ok, &$err) {
+        $C = cineDb();
+        foreach ($L as $i => $f) {
+          if (!is_array($f)) { $err[] = $i; continue; }
+          $x = cineLimpa($f); $id = preg_replace('/[^a-z0-9]/', '', (string)($f['id'] ?? '')); $pos = -1;
+          foreach ($C['filmes'] as $j => $o) if (($id !== '' && $o['id'] === $id) || mb_strtolower($o['titulo']) === mb_strtolower($x['titulo'])) { $pos = $j; break; }
+          if ($pos >= 0 && ($C['filmes'][$pos]['por'] ?? '') === 'painel') { $err[] = $i; continue; }
+          if ($pos >= 0 && !array_key_exists('cinemas', $f)) $x['cinemas'] = $C['filmes'][$pos]['cinemas'];
+          if ($x['titulo'] === '' || $x['estreia'] === '' || $x['fonte'] === '') { $err[] = $i; continue; }
+          if ($pos >= 0) $C['filmes'][$pos] = array_merge($C['filmes'][$pos], $x, ['upd' => time()]);
+          else $C['filmes'][] = ['id' => bin2hex(random_bytes(5)), 'at' => time(), 'upd' => time(), 'por' => 'agente'] + $x;
+          $ok++;
+        }
+        $velho = time() - 90 * 86400; $C['filmes'] = array_values(array_filter($C['filmes'], fn($o) => (int)($o['upd'] ?? 0) >= $velho)); $C['filmes'] = array_slice($C['filmes'], -400);
+        wr('cinema', $C);
+        if ($ok) { $P = culdep(); array_unshift($P['log'], ['t' => time(), 'ag' => 7, 'm' => 'Atualizou Cinema & Teatro: ' . $ok . ' filme(s)']); $P['log'] = array_slice($P['log'], 0, 80); wr('culdep', $P); }
+      });
+      out(['ok' => true, 'gravados' => $ok, 'recusados' => $err, 'regra' => 'Cada filme precisa de titulo, estreia (AAAA-MM-DD, data oficial de estreia no Brasil) e fonte oficial (https). status "saiu" tira o filme da página. Filme sem atualização há 21 dias some da página.']);
+    }
     if ($a === 'guia_note' || $a === 'cul_note') {
       $m = $tx($in['msg'] ?? '', 200); if ($m === '') fail('Mensagem vazia.'); $key = $a === 'guia_note' ? 'guia' : 'culdep';
-      locked(function () use ($m, $in, $key) { $P = $key === 'guia' ? guiaDb() : culdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(6, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 80); wr($key, $P); });
+      locked(function () use ($m, $in, $key) { $P = $key === 'guia' ? guiaDb() : culdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min($key === 'guia' ? 6 : 8, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 80); wr($key, $P); });
       out(['ok' => true]);
     }
     if ($a === 'guia_upsert') {
@@ -1854,8 +1913,8 @@ switch ($a) {
       out(['ok' => true, 'gravados' => $ok, 'recusados' => $err, 'regra' => 'Cada evento precisa de titulo, data (AAAA-MM-DD) e fonte oficial (https). Só eventos em Goiás.']);
     }
     // cul_publish
-    $tipo = ($in['tipo'] ?? '') === 'grande' ? 'grande' : 'semana'; $sem = $now->format('o-\WW');
-    $ext = $tipo === 'semana' ? 'semana:' . $sem : preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? ''));
+    $tipo = in_array($in['tipo'] ?? '', ['grande', 'cinema'], true) ? $in['tipo'] : 'semana'; $sem = $now->format('o-\WW');
+    $ext = $tipo === 'semana' ? 'semana:' . $sem : ($tipo === 'cinema' ? 'cinema:' . $sem : preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')));
     $m = ['ext' => $ext, 'tipo' => $tipo, 'semana' => $sem, 'title' => $tx($in['title'] ?? '', 140), 'description' => $tx($in['description'] ?? '', 300), 'body' => mb_substr(trim(strip_tags(str_replace("\r", '', (string)($in['body'] ?? '')))), 0, 15000), 'fontes' => [],
       'eventos' => array_values(array_filter(array_map(fn($x) => preg_replace('/[^a-z0-9]/', '', (string)$x), (array)($in['eventos'] ?? []))))];
     foreach (array_slice((array)($in['fontes'] ?? []), 0, 10) as $f) { if (is_array($f) && ($u = $url($f['url'] ?? '')) !== '') $m['fontes'][] = ['nome' => $tx($f['nome'] ?? '', 160) ?: (string)parse_url($u, PHP_URL_HOST), 'url' => $u]; }
@@ -1869,8 +1928,8 @@ switch ($a) {
         $h = (int)$now->format('G'); if ($h < 7 || $h >= 22) return ['lim' => 'Fora do horário de publicação (7h às 22h).'];
         $P['done'][] = $m['ext']; wr('culdep', $P); $n = culPublicaAgora($m); return $n ? ['id' => $n['id']] : ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
       }
-      // matéria da semana: sai na sexta às 7h (se já passou desse horário na semana, sai agora)
-      $sexta = (clone $now)->setISODate((int)$now->format('o'), (int)$now->format('W'), 5)->setTime(7, 0);
+      // matéria da semana: sai na sexta às 7h; a de Cinema & Teatro, na sexta às 8h (se já passou desse horário na semana, sai agora)
+      $sexta = (clone $now)->setISODate((int)$now->format('o'), (int)$now->format('W'), 5)->setTime($tipo === 'cinema' ? 8 : 7, 0);
       $P['done'][] = $m['ext']; $P['done'] = array_slice($P['done'], -800);
       if ($now < $sexta) { $P['agendadas'][] = ['quando' => $sexta->getTimestamp(), 'm' => $m]; array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Matéria da semana pronta, agendada para sexta às 7h: “' . mb_substr($m['title'], 0, 80) . '”']); $P['log'] = array_slice($P['log'], 0, 80); wr('culdep', $P); return ['agendada' => $sexta->format('d/m H:i')]; }
       wr('culdep', $P); $n = culPublicaAgora($m); return $n ? ['id' => $n['id']] : ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
@@ -1934,9 +1993,12 @@ switch ($a) {
     out(['ok' => true]);
   case 'cul_get':
     me(); try { culPendentes(); } catch (Throwable $e) {} $P = culdep();
-    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => CUL_SIGN, 'aviso' => CUL_AVISO, 'pub' => array_slice($P['pub'], 0, 40), 'agendadas' => array_map(fn($x) => ['title' => $x['m']['title'], 'quando' => (int)$x['quando']], $P['agendadas']), 'log' => $P['log'], 'agenda' => culAgenda()]);
+    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => CUL_SIGN, 'aviso' => CUL_AVISO, 'pub' => array_slice($P['pub'], 0, 40), 'agendadas' => array_map(fn($x) => ['title' => $x['m']['title'], 'quando' => (int)$x['quando']], $P['agendadas']), 'log' => $P['log'], 'filmes' => array_map(fn($x) => ['id' => $x['id'], 'titulo' => $x['titulo'], 'estreia' => $x['estreia'], 'status' => $x['status'], 'cinemas' => count($x['cinemas'] ?? []), 'trailer' => ($x['trailer'] ?? '') !== ''], array_reverse(cineDb()['filmes'])), 'agenda' => culAgenda()]);
   case 'cul_cfg':
     owner(); locked(function () { $P = culdep(); $P['cfg']['on'] = p('on', 1) === '1'; wr('culdep', $P); }); out(['ok' => true]);
+  case 'cine_del':
+    me(); $id = preg_replace('/[^a-z0-9]/', '', p('id', 20));
+    locked(function () use ($id) { $C = cineDb(); foreach ($C['filmes'] as &$o) if ($o['id'] === $id) { $o['status'] = 'saiu'; $o['por'] = 'painel'; } unset($o); wr('cinema', $C); }); out(['ok' => true]);
   case 'cul_evento_del':
     me(); $id = preg_replace('/[^a-z0-9]/', '', p('id', 20));
     locked(function () use ($id) { $A = rd('culagenda') ?: []; wr('culagenda', array_values(array_filter($A, fn($o) => ($o['id'] ?? '') !== $id))); }); out(['ok' => true]);

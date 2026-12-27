@@ -106,6 +106,14 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .gu-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.gu-acts a{font-size:13px;font-weight:700;padding:7px 11px;border-radius:999px;background:var(--surface-2,#17171a);color:var(--text);text-decoration:none;border:1px solid var(--line)}
 .gu-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .gu-aviso{font-size:12.5px;color:var(--muted);margin:14px 0 0}
+.ci-f{display:grid;grid-template-columns:132px 1fr;gap:14px;padding:12px;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line);align-items:start}
+.ci-th{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:linear-gradient(135deg,#1a1a1f,#2a1608);display:grid;place-items:center;border:0;padding:0;cursor:pointer;color:#fff}
+.ci-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ci-th span{position:relative;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}.ci-th span svg{width:16px;height:16px;fill:#fff}
+.ci-th.no{cursor:default;font-size:12px;color:var(--muted);text-align:center;padding:8px}
+.ci-f h3{margin:2px 0 4px;font-size:16px;line-height:1.25}.ci-f p{margin:0 0 4px;font-size:13px;color:var(--muted);line-height:1.45}.ci-f .ci-sin{color:var(--text)}
+.ci-cl{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 5px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;background:#555}.ci-cl.L{background:#0a8f3c}.ci-cl.c10{background:#0d6fd1}.ci-cl.c12{background:#e0b000;color:#111}.ci-cl.c14{background:#e87400}.ci-cl.c16{background:#d01c1c}.ci-cl.c18{background:#111;border:1px solid #444}
+.ci-cin{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ci-cin a,.ci-cin span{font-size:12px;padding:5px 9px;border-radius:999px;border:1px solid var(--line);color:var(--text);text-decoration:none}
+@media(max-width:560px){.ci-f{grid-template-columns:112px 1fr;gap:12px}}.ci-f.nt{grid-template-columns:1fr}
 .ag-list{display:grid;gap:12px}.ag-mes{margin:22px 0 10px;font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--o2)}
 .ag-ev{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:start;padding:14px;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line)}
 .ag-dt{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:14px;padding:8px 4px;background:linear-gradient(160deg,#ff8a00,#ff5a00);color:#160700;text-align:center}
@@ -2723,7 +2731,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = '49b9174191', PAINEL_CSS_V = '6606cf9c91', painelSt = 0, painelCb = [];
+  var PAINEL_V = '31ed21aaae', PAINEL_CSS_V = '6606cf9c91', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {
@@ -3405,6 +3413,28 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       '<div class="ag-acts">' + (safeUrl(e.ingressos) ? '<a class="btn btn-primary" href="' + esc(safeUrl(e.ingressos)) + '" target="_blank" rel="nofollow noopener">Ingressos no site oficial</a>' : '') +
       (safeUrl(e.fonte) ? '<a class="btn btn-ghost" href="' + esc(safeUrl(e.fonte)) + '" target="_blank" rel="nofollow noopener">Fonte oficial</a>' : '') + (e.news && newsById(e.news) ? '<button class="btn btn-ghost" data-news="' + esc(e.news) + '">Ler a matéria</button>' : '') + '</div></div></article>';
   }
+
+  /* ---------- Cinema & Teatro ---------- */
+  var CINE = { d: null, busy: false, err: '', f: 'tudo' };
+  function cineLoad(force) {
+    if (CINE.busy || (CINE.d && !force)) return; CINE.busy = true;
+    fetch('api.php?a=cine_pub', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { CINE.busy = false; if (j && j.ok) { CINE.d = j; CINE.err = ''; } else CINE.err = 'Não foi possível carregar a programação.'; if (route() === 'cinema') render(); })
+      .catch(function () { CINE.busy = false; CINE.err = 'Sem conexão. Tente de novo em instantes.'; if (route() === 'cinema') render(); });
+  }
+  /* semana do cinema: as estreias chegam às quintas-feiras */
+  function cineQuinta() { var d = new Date(); d.setHours(0, 0, 0, 0); var back = (d.getDay() + 3) % 7; d.setDate(d.getDate() - back); return d; }
+  function cineFilme(f) {
+    var est = agDate(f.estreia), q = cineQuinta(), fut = est > new Date(), cl = f.classificacao ? '<span class="ci-cl ' + (f.classificacao === 'L' ? 'L' : 'c' + esc(f.classificacao)) + '" title="Classificação indicativa">' + esc(f.classificacao) + '</span> ' : '';
+    var th = f.trailer ? '<button type="button" class="ci-th" data-cine-tr="' + esc(f.trailer) + '" data-cine-t="' + esc(f.titulo) + '" aria-label="Ver o trailer de ' + esc(f.titulo) + '"><img src="https://i.ytimg.com/vi/' + esc(f.trailer) + '/hqdefault.jpg" alt="" loading="lazy"><span>' + I.play + '</span></button>'
+      : '';
+    var info = [f.genero, f.duracao ? f.duracao + ' min' : '', fut ? 'Estreia ' + est.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : (est >= q ? 'Estreou ' + est.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '')].filter(Boolean).join(' · ');
+    var cins = (f.cinemas || []).map(function (c) { var u = safeUrl(c.link); return u ? '<a href="' + esc(u) + '" target="_blank" rel="nofollow noopener">' + esc(c.nome) + (c.cidade && !/goi[aâ]nia/i.test(c.cidade) ? ' (' + esc(c.cidade) + ')' : '') + ' ↗</a>' : '<span>' + esc(c.nome) + '</span>'; }).join('');
+    return '<article class="ci-f' + (th ? '' : ' nt') + '">' + th + '<div style="min-width:0"><div class="ag-tags">' + (fut ? '<span class="ag-tag">Em breve</span>' : est >= q ? '<span class="ag-tag">Estreia da semana</span>' : '<span class="ag-tag">Em cartaz</span>') + '</div>' +
+      '<h3>' + cl + esc(f.titulo) + '</h3>' + (f.original && f.original !== f.titulo ? '<p>' + esc(f.original) + '</p>' : '') + (info ? '<p>' + esc(info) + '</p>' : '') +
+      (f.sinopse ? '<p class="ci-sin">' + esc(f.sinopse) + '</p>' : '') + (f.direcao ? '<p>Direção: ' + esc(f.direcao) + '</p>' : '') + (f.elenco ? '<p>Elenco: ' + esc(f.elenco) + '</p>' : '') +
+      (cins ? '<p style="margin-top:8px"><b style="color:var(--text)">' + (fut ? 'Onde deve passar' : 'Onde está passando') + '</b> · horários no site de cada cinema</p><div class="ci-cin">' + cins + '</div>' : '') +
+      (safeUrl(f.fonte) ? '<div class="ag-acts"><a class="btn btn-ghost" href="' + esc(safeUrl(f.fonte)) + '" target="_blank" rel="nofollow noopener">Fonte oficial</a></div>' : '') + '</div></article>';
+  }
   function agendaEv(e) {
     var d = agDate(e.data), tipo = { show: 'Show', rodeio: 'Rodeio', festa: 'Festa', festival: 'Festival' }[e.tipo] || 'Evento';
     var st = e.status && e.status !== 'confirmado' ? '<span class="ag-tag st-' + esc(e.status) + '">' + esc({ adiado: 'Adiado', cancelado: 'Cancelado', esgotado: 'Esgotado' }[e.status] || e.status) + '</span>' : '';
@@ -3781,6 +3811,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (agf) { AGENDA.f = agf.getAttribute('data-agf'); render(); return true; }
     var cuf = e.target.closest('[data-cuf]');
     if (cuf) { CULT.f = cuf.getAttribute('data-cuf'); render(); return true; }
+    var cif = e.target.closest('[data-cif]');
+    if (cif) { CINE.f = cif.getAttribute('data-cif'); render(); return true; }
+    var ctr = e.target.closest('[data-cine-tr]');
+    if (ctr) { openPlayer([{ url: 'https://www.youtube.com/watch?v=' + ctr.getAttribute('data-cine-tr'), title: 'Trailer · ' + ctr.getAttribute('data-cine-t'), source: 'link' }], 0); return true; }
     var gug = e.target.closest('[data-gug]');
     if (gug) { GUIA.g = gug.getAttribute('data-gug'); GUIA.cat = ''; render(); return true; }
     var edg = e.target.closest('[data-ed-go]');
@@ -3863,6 +3897,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           shortcut('#agenda', I.tv, 'Agenda Sertaneja', 'Shows, rodeios e festas em Goiás e no Brasil.', '') +
           shortcut('#guia', I.pin, 'Guia Gastronômico', 'Onde comer bem em Goiânia e no interior.', '') +
           shortcut('#cultura', I.film, 'Agenda Cultural', 'Teatro, música, exposições e festivais em Goiás.', '') +
+          shortcut('#cinema', I.film, 'Cinema & Teatro', 'Estreias da semana, filmes em cartaz e peças em Goiânia.', '') +
           shortcut('#localizacao', I.pin, 'Localização', S.address ? S.address : 'Veja como chegar.', '') +
           shortcut('#contato', I.chat, 'Contato', 'Fale com a gente e agende.', '') +
         '</div></section>' +
@@ -3902,6 +3937,21 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         '<div class="gu-tools"><select id="gu-cat" aria-label="Categoria"><option value="">Todas as categorias</option>' + catOpts + '</select><input id="gu-q" type="search" placeholder="Buscar por nome, bairro ou cidade" aria-label="Buscar restaurante" value="' + esc(GUIA.q) + '"></div>' +
         (GUIA.err && !d ? emptyBox('Guia indisponível', GUIA.err) : !d ? '<div class="empty">Carregando o guia…</div>' : L.length ? '<div class="gu-list">' + L.map(function (r) { return guiaCard(r, cats); }).join('') + '</div>' : emptyBox('Nenhum restaurante nesta lista ainda', 'A equipe do Guia está cadastrando novos restaurantes todos os dias, começando por Goiânia.')) +
         '<p class="gu-aviso">Informações conferidas nos canais oficiais de cada restaurante. Horários e preços podem mudar: confirme antes de ir. Quer seu restaurante em destaque? <a href="#contato">Fale com a gente</a>.</p></div>' + footer();
+    },
+    cinema: function () {
+      cineLoad();
+      var d = CINE.d || { filmes: [], teatro: [] }, q = cineQuinta(), hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+      var est = d.filmes.filter(function (f) { var x = agDate(f.estreia); return x >= q && x <= hoje; }), car = d.filmes.filter(function (f) { return agDate(f.estreia) < q; }), breve = d.filmes.filter(function (f) { return agDate(f.estreia) > hoje; }).reverse();
+      var chip = function (k, l) { return '<button class="chip" data-cif="' + k + '" aria-pressed="' + (CINE.f === k) + '">' + l + '</button>'; };
+      var sec = function (k, t, sub, html, vazio) { if (CINE.f !== 'tudo' && CINE.f !== k) return ''; return '<div class="section"><h2 class="sec-title">' + t + '</h2>' + (sub ? '<p class="page-lead" style="margin-top:-4px">' + sub + '</p>' : '') + (html ? '<div class="ag-list">' + html + '</div>' : emptyBox(vazio[0], vazio[1])) + '</div>'; };
+      var body = !CINE.d ? (CINE.err ? emptyBox('Programação indisponível', CINE.err) : '<div class="empty">Carregando a programação…</div>') :
+        sec('estreias', 'Estreias da semana', 'Os filmes que chegaram aos cinemas nesta quinta-feira.', est.map(cineFilme).join(''), ['Nenhuma estreia confirmada ainda', 'A equipe atualiza as estreias toda quinta-feira.']) +
+        sec('cartaz', 'Em cartaz em Goiânia', 'Filmes que continuam nos cinemas. Os horários mudam toda semana: toque no cinema para ver as sessões no site oficial.', car.map(cineFilme).join(''), ['Lista em atualização', 'A equipe confere os filmes em cartaz toda semana.']) +
+        sec('teatro', 'Teatro e espetáculos', 'Peças, dança e espetáculos em Goiânia e no interior de Goiás.', (d.teatro || []).map(cultEv).join(''), ['Nenhum espetáculo confirmado agora', 'A equipe da Agenda Cultural atualiza a programação todos os dias.']) +
+        (breve.length ? sec('breve', 'Em breve nos cinemas', '', breve.map(cineFilme).join(''), ['', '']) : '');
+      return '<h1 class="page-title">Cinema &amp; Teatro</h1><p class="page-lead">Estreias da semana, filmes em cartaz em Goiânia, peças e espetáculos em Goiás, com sinopse, classificação indicativa, trailer oficial e link para os horários no site de cada cinema.</p>' +
+        '<div class="chips">' + chip('tudo', 'Tudo') + chip('estreias', 'Estreias da semana') + chip('cartaz', 'Em cartaz') + chip('teatro', 'Teatro e dança') + (breve.length ? chip('breve', 'Em breve') : '') + '</div>' +
+        body + '<p class="ag-aviso">' + esc((CINE.d && CINE.d.aviso) || '') + '</p>' + footer();
     },
     cultura: function () {
       cultLoad();
@@ -4042,7 +4092,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (r === 'noticias') newsMoreBind(); else if (newsMoreObs) { newsMoreObs.disconnect(); newsMoreObs = null; }
     if (r === 'aovivo') tvBindVid(); else { clearTimeout(tvTimer); tvSound = false; }
     bindPortal(); adSeen(main);
-    document.title = (r === 'inicio' ? '' : ({ noticias: 'Notícias', agenda: 'Agenda Sertaneja', aovivo: 'Ao vivo', programas: 'Cortes da TV', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato' })[r] + ' | ') + (S.siteName || 'Televisão Studio');
+    document.title = (r === 'inicio' ? '' : ({ noticias: 'Notícias', agenda: 'Agenda Sertaneja', aovivo: 'Ao vivo', programas: 'Cortes da TV', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato', cinema: 'Cinema & Teatro', cultura: 'Agenda Cultural', guia: 'Guia Gastronômico' })[r] + ' | ') + (S.siteName || 'Televisão Studio');
   }
   /* audiência: contagem anônima (sem cookie). Quem está logado no painel não entra na conta. */
   function trackOn() { if (!/^https?:$/.test(location.protocol) || /claude|localhost|127\.0\.0\.1/i.test(location.hostname)) return false; try { if (localStorage.getItem('tvs_tok')) return false; } catch (e) {} return !document.body.classList.contains('admin'); }
