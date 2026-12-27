@@ -3853,7 +3853,7 @@ window.TVS_PANEL_START = function () {
       '<span class="fq-th">' + arteSVG(d, 'capa', 'fq' + d.id + ((d.arte && d.arte.v) || 0) + (d.imgChoice || '')) + '</span>' +
       '<span style="min-width:0;display:block"><span class="fq-tags">' + (d.plantao ? '<span class="tag pl">PLANTÃO</span>' : '') + (d.head ? '<span class="tag mh">MANCHETE</span>' : '') + '<span class="tag">' + esc(EDN[d.ed] || 'Notícia') + '</span><small>' + fmtDate(d.created) + '</small></span>' +
       '<h3>' + esc(d.title) + '</h3><span class="fq-steps">' + pill('texto') + pill('imagem') + pill('arte') + '</span>' +
-      filaPrazo(d) + '<span class="fq-foot"><span class="fq-bar"><i style="width:' + Math.round(n / 3 * 100) + '%"></i></span><small>' + n + ' de 3</small><span class="fq-go' + (nx === 'publicar' ? ' pub' : '') + '">' + STEP_GO[nx] + ' ›</span></span></span></button>';
+      fqTarja(d) + filaPrazo(d) + '<span class="fq-foot"><span class="fq-bar"><i style="width:' + Math.round(n / 3 * 100) + '%"></i></span><small>' + n + ' de 3</small><span class="fq-go' + (nx === 'publicar' ? ' pub' : '') + '">' + STEP_GO[nx] + ' ›</span></span></span></button>';
   }
   function filaSection(c, dep) {
     var inDep = function (d) { return d.dep !== 'pr' && (dep === 'bm') === bmOf(d); };
@@ -4537,14 +4537,48 @@ window.TVS_PANEL_START = function () {
     GRD.busy = true; window.TVS_SRV.req('grade_info').then(function (j) { GRD.busy = false; GRD.at = Date.now(); if (j.ok) { GRD.d = j; if (GRD_TAB[ST.tab]) render(); } }).catch(function () { GRD.busy = false; });
   }
   function gradeEd(h) { return h < 10 ? 'Manhã' : h < 14 ? 'Meio-dia' : h < 18 ? 'Tarde' : 'Noite'; }
+  function spMin() { var f = new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', minute: 'numeric', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' }).formatToParts(new Date()), g = function (k) { return +((f.filter(function (x) { return x.type === k; })[0] || {}).value || 0); }; return g('hour') * 60 + g('minute'); }
+  function hhmmSP(t) { return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' }).format(new Date(t * 1000)).replace(':', 'h'); }
+  function slotHora(ts) { return +new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' }).format(new Date(ts * 1000)); }
+  var GST = { revisao: 'em revisão', espera: 'esperando o senhor', agendada: 'agendada' };
+  /* tarja que evolui com a proximidade do horário: cinza (sem horário hoje), azul (mais de 3 h), amarela (1 a 3 h), laranja (menos de 1 h), verde (no ar) */
+  function tarja(h, st, at) {
+    if (st === 'noar') return { c: 'verde', t: 'No ar às ' + hhmmSP(at) };
+    if (h == null) return { c: 'cinza', t: st === 'espera' ? 'Esperando o senhor · sem horário' : 'Sem horário hoje' };
+    var falta = h * 60 - spMin(), quando = 'Sai às ' + h + 'h' + (GST[st] ? ' · ' + GST[st] : st === 'prev' ? ' (previsão)' : '');
+    if (st === 'espera') return { c: 'cinza', t: quando };
+    return { c: falta <= 60 ? 'laranja' : falta <= 180 ? 'amarela' : 'azul', t: falta <= 0 ? quando.replace('Sai às', 'Na vez:') : quando };
+  }
+  function tarjaHTML(tj) { return '<span class="tj tj-' + tj.c + '"><i></i>' + esc(tj.t) + '</span>'; }
   function gradeStrip(dep) {
     gradeLoad(); var g = GRD.d && GRD.d.grade && GRD.d.grade[dep]; if (!g) return '';
-    var hr = GRD.d.hora, feitas = g.feitas, slots = g.horas.map(function (h, i) {
-      var st = i < feitas ? 'ok' : h <= hr ? (i === feitas ? 'agora' : 'pend') : 'prox';
-      return '<span class="gr-s ' + st + '"><b>' + h + 'h</b><small>' + (st === 'ok' ? '✓ no ar' : st === 'agora' ? 'na vez' : st === 'pend' ? 'a recuperar' : gradeEd(h)) + '</small></span>';
+    var hr = GRD.d.hora, it = g.itens || [], ok = it.filter(function (x) { return x.st === 'noar'; }).length;
+    var slots = g.horas.map(function (h, i) {
+      var x = it[i], st, lb;
+      if (x) { st = x.st === 'noar' ? 'ok' : x.st; lb = x.st === 'noar' ? '✓ no ar ' + hhmmSP(x.at) : GST[x.st] || ''; }
+      else if (h <= hr) { st = i === it.length ? 'agora' : 'pend'; lb = st === 'agora' ? 'na vez' : 'a recuperar'; }
+      else { st = 'prox'; lb = gradeEd(h); }
+      return '<span class="gr-s ' + st + '"><b>' + h + 'h</b><small>' + lb + '</small></span>';
     }).join('');
-    return '<section class="gr-strip" aria-label="Meta de hoje"><div class="gr-top"><span class="gr-k">Meta de hoje · ' + esc(GRD_NOME[dep]) + '</span><span class="gr-n"><b>' + Math.min(feitas, g.meta) + '</b> de ' + g.meta + ' matérias</span></div>' +
-      '<div class="gr-slots">' + slots + '</div><p class="gr-note">Publicação nos horários da grade, como na TV. Plantão sai na hora. Horário perdido é recuperado no mesmo dia.</p></section>';
+    var lista = g.horas.map(function (h, i) {
+      var x = it[i], tj, tt;
+      if (x) { tj = tarja(x.st === 'noar' ? h : (x.slot ? slotHora(x.slot) : h), x.st, x.at); tt = x.t; }
+      else {
+        var pv = (g.prev || []).filter(function (q) { return q.h === h; })[0], d = pv && (ST.content.drafts || []).filter(function (q) { return q.id === pv.id; })[0];
+        if (d) { tj = tarja(h, 'prev'); tt = d.title; }
+        else { tj = h <= hr ? (i === it.length ? { c: 'laranja', t: 'Na vez: ' + h + 'h' } : { c: 'cinza', t: 'A recuperar' }) : { c: 'cinza', t: h + 'h · ainda sem matéria' }; tt = dep === 'rd' || dep === 'bm' ? (g.auto ? 'Nenhuma matéria pronta na fila para este horário' : 'Publicação automática desligada: depende da aprovação na fila') : 'A equipe escreve até 2h30 antes do horário'; }
+      }
+      return '<li class="gp tjb-' + tj.c + '"><b>' + h + 'h</b><span>' + esc(tt) + tarjaHTML(tj) + '</span></li>';
+    }).join('') + (dep === 'dm2' ? (g.pautas || []).map(function (q) { return '<li class="gp tjb-cinza"><b>' + (q.dia === GRD.d.amanha ? 'Amanhã' : esc(q.dia.split('-').reverse().slice(0, 2).join('/'))) + '</b><span>' + esc(q.t) + tarjaHTML({ c: 'cinza', t: 'Pauta pronta, com roteiro' }) + '</span></li>'; }).join('') : '');
+    return '<section class="gr-strip" aria-label="Meta de hoje"><div class="gr-top"><span class="gr-k">Meta de hoje · ' + esc(GRD_NOME[dep]) + '</span><span class="gr-n"><b>' + Math.min(ok, g.meta) + '</b> de ' + g.meta + ' no ar</span></div>' +
+      '<div class="gr-slots">' + slots + '</div>' +
+      '<details class="gr-fila" open><summary>Fila de publicação de hoje</summary><ul>' + lista + '</ul></details>' +
+      '<p class="gr-note">Horários fixos, como na TV. A tarja muda de cor conforme o horário se aproxima: cinza, azul, amarela, laranja e verde (no ar). Plantão sai na hora.</p></section>';
+  }
+  function fqTarja(d) {
+    var g = GRD.d && GRD.d.grade && GRD.d.grade[bmOf(d) ? 'bm' : 'rd']; if (!g) return '';
+    var pv = (g.prev || []).filter(function (q) { return q.id === d.id; })[0];
+    return tarjaHTML(pv ? tarja(pv.h, 'prev') : { c: 'cinza', t: d.plantao ? 'Plantão: sai na hora, depois de aprovado' : 'Sem horário hoje' });
   }
   function render() {
     try { seloMigrate(); } catch (e) {}

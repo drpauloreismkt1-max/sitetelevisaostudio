@@ -270,11 +270,41 @@ function gradeHoras(string $dep, ?int $n = null): array {
   return array_values(array_unique($h));
 }
 function gradeHora(): int { return (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G'); }
-/** true quando já chegou um horário da grade que ainda não teve matéria ($feitas = matérias comuns já publicadas hoje) */
-function gradeLivre(string $dep, int $feitas): bool {
-  $h = gradeHora(); if ($h >= 23) return false;
-  $due = count(array_filter(gradeHoras($dep), fn($x) => $x <= $h));
-  return $feitas < $due;
+/** horário da grade da próxima matéria ($feitas = matérias já feitas ou agendadas hoje): devolve o horário (timestamp) se já chegou
+    ou se faltam até 2h30 (a matéria é escrita antes e entra no ar no horário exato); null quando ainda não é a vez */
+const GRADE_ANTES = 150 * 60;
+function gradeJanela(string $dep, int $feitas): ?int {
+  $hs = gradeHoras($dep); if ($feitas >= count($hs) || gradeHora() >= 23) return null;
+  $d = new DateTime('today', new DateTimeZone('America/Sao_Paulo')); $d->setTime($hs[$feitas], 0); $slot = $d->getTimestamp();
+  return $slot - time() <= GRADE_ANTES ? $slot : null;
+}
+function gradeLivre(string $dep, int $feitas): bool { return gradeJanela($dep, $feitas) !== null; }
+/** matéria pronta antes do horário: fica guardada e entra no ar sozinha no horário da grade */
+function gradeAgendar(string $dep, array $n, int $slot, array $extra = []): void {
+  $G = rd('gradeagenda') ?: []; $G[] = ['dep' => $dep, 'slot' => $slot, 'n' => $n, 'at' => time()] + $extra; wr('gradeagenda', $G);
+}
+function gradeHHMM(int $t): string { return (new DateTime('@' . $t))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('H\hi'); }
+/** publica o que chegou ao horário (roda a cada poucos minutos, junto com a publicação automática) */
+function gradeTick(): void {
+  $G0 = rd('gradeagenda') ?: []; $tem = false; foreach ($G0 as $x) if ((int)$x['slot'] <= time()) $tem = true; if (!$tem) return;
+  locked(function () {
+    $G = rd('gradeagenda') ?: []; $fica = []; $vai = [];
+    foreach ($G as $x) { if ((int)$x['slot'] <= time()) $vai[] = $x; else $fica[] = $x; }
+    if (!$vai) return;
+    $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: []; if (!is_array($st) || !isset($st['content'])) return;
+    $ids = []; foreach (($st['content']['news'] ?? []) as $o) $ids[(string)($o['id'] ?? '')] = 1;
+    foreach ($vai as $x) {
+      $n = $x['n']; if (isset($ids[(string)$n['id']])) continue; $n['created'] = time();
+      $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
+      $dep = $x['dep']; $store = ['sj' => 'sjdep', 'dm2' => 'dm2dep', 'pr' => 'prdep'][$dep] ?? null;
+      if ($store) { $P = rd($store) ?: []; if (isset($P['log'])) { array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Entrou no ar no horário da grade (' . gradeHHMM((int)$x['slot']) . '): “' . mb_substr((string)$n['title'], 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80); }
+        foreach (($P['pub'] ?? []) as $k => $q) if (($q['id'] ?? '') === $n['id']) { unset($P['pub'][$k]['agendada']); $P['pub'][$k]['noAr'] = time(); }
+        if ($dep === 'pr') foreach (($P['pautas'] ?? []) as $k => $q) if (($q['news'] ?? '') === $n['id']) $P['pautas'][$k]['st'] = 'publicada';
+        wr($store, $P); }
+      if ($dep === 'sj' && !empty($x['evs'])) { $A = rd('sjagenda') ?: []; foreach ($A as &$o) if (in_array($o['id'] ?? '', $x['evs'], true)) $o['news'] = $n['id']; unset($o); wr('sjagenda', $A); }
+    }
+    wr('estado', $st); wr('publico', $pb); wr('gradeagenda', $fica); bump();
+  });
 }
 function gradeMotivo(string $dep, int $feitas): string {
   $hs = gradeHoras($dep); $prox = null; foreach ($hs as $x) if ($x > gradeHora()) { $prox = $x; break; }
@@ -313,6 +343,7 @@ function filaDescarte(): void {
 function autoRun(): void {
   global $D;
   $f = "$D/autopub-ultimo.txt"; $last = (int)@file_get_contents($f);
+  try { gradeTick(); } catch (Throwable $e) {} // matérias agendadas que chegaram ao horário
   if (time() - $last < 240) return;
   @file_put_contents($f, (string)time());
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G');
@@ -326,7 +357,7 @@ function autoRun(): void {
       if (!$pl) {
         if (!$horario) continue;
         $lim = max(1, (int)$cf['perDay']); if (autoToday($A, $dep) >= $lim) continue;
-        if (!gradeLivre($dep, autoToday($A, $dep))) continue; // grade de horários (como na TV)
+        $gj = gradeJanela($dep, autoToday($A, $dep)); if ($gj === null || $gj > time()) continue; // grade de horários (como na TV)
         $lastAt = 0; foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep && empty($x['pl'])) $lastAt = max($lastAt, (int)$x['at']);
         if (time() - $lastAt < 40 * 60) continue; // horário perdido é recuperado aos poucos, nunca várias de uma vez
       }
@@ -1450,7 +1481,8 @@ switch ($a) {
         $AD = admdep(); $AD['fila'][] = ['id' => $nid, 'tipo' => 'pr', 'at' => time(), 'pauta' => $pid, 'n' => $n, 'risco' => $risco]; $AD['fila'] = array_slice($AD['fila'], -40);
         admLog($AD, 0, 'Recebeu do Dr. Paulo Reis para revisar antes de publicar: “' . mb_substr($title, 0, 90) . '”'); wr('admdep', $AD);
         $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
-        array_unshift($P['pub'], ['id' => '', 'title' => $title, 'ext' => $ext, 'at' => time(), 'tags' => $tags, 'src' => $src, 'pauta' => $pid, 'adm' => $nid]); $P['pub'] = array_slice($P['pub'], 0, 300);
+        $slot0 = gradeJanela('pr', prToday($P));
+        array_unshift($P['pub'], ['id' => '', 'title' => $title, 'ext' => $ext, 'at' => time(), 'tags' => $tags, 'src' => $src, 'pauta' => $pid, 'adm' => $nid] + ($slot0 ? ['slot' => $slot0] : [])); $P['pub'] = array_slice($P['pub'], 0, 300);
         if ($pid !== '') foreach ($P['pautas'] as &$x) if ($x['id'] === $pid) { $x['st'] = 'revisao'; } unset($x);
         array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Enviou para revisão da Administração: “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 60);
         wr('prdep', $P); return ['adm' => true];
@@ -1480,7 +1512,7 @@ switch ($a) {
     if (!empty($res['adm'])) out(['ok' => true, 'revisao' => true, 'msg' => 'Matéria enviada para a revisão da Administração. Ela vai ao ar assim que for aprovada (conta no limite do dia).']);
     $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
-    out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id'], 'imagem' => $file ? true : false]);
+    out(['ok' => true, 'id' => $res['id'], 'agendada' => !empty($res['agendada']) ? gradeHHMM((int)$res['agendada']) : null, 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id'], 'imagem' => $file ? true : false]);
 
   case 'sj_agenda':
     header('Cache-Control: public, max-age=300');
@@ -1562,7 +1594,7 @@ switch ($a) {
     }
     // adm_approve: decide sobre o que espera revisão antes de publicar
     $okv = !empty($in['ok']); $tipo = ($in['tipo'] ?? '') === 'pr' ? 'pr' : 'rascunho';
-    $res = locked(function () use ($id, $okv, $tipo, $fix, $nota, $ag) {
+    $res = locked(function () use ($id, $okv, $tipo, $fix, $nota, $ag, $in) {
       $A = admdep();
       if ($tipo === 'pr') {
         $i = null; foreach ($A['fila'] as $k => $f) if ($f['id'] === $id) $i = $k; if ($i === null) return ['err' => 'Não está na fila.'];
@@ -1579,7 +1611,15 @@ switch ($a) {
         if ($okv) {
           $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: []; if (!is_array($st) || !isset($st['content'])) return ['err' => 'Estado do portal indisponível.'];
           if (empty($n['file'])) { $n['file'] = autoArte((string)$n['title'], 'Saúde'); $n['fileKind'] = 'image'; }
-          $n['created'] = time();
+          $n['created'] = time(); $slotA = 0; foreach ($P['pub'] as $x) if (($x['adm'] ?? '') === $id) $slotA = (int)($x['slot'] ?? 0);
+          if ($slotA > time() && empty($in['agora'])) { // aprovada antes do horário: entra no ar sozinha no horário da grade
+            gradeAgendar('pr', $n, $slotA);
+            foreach ($P['pub'] as &$x) if (($x['adm'] ?? '') === $id) { $x['id'] = $id; $x['auto'] = true; $x['agendada'] = $slotA; unset($x['adm']); } unset($x);
+            if (!empty($f['pauta'])) foreach ($P['pautas'] as &$x) if ($x['id'] === $f['pauta']) { $x['st'] = 'agendada'; $x['news'] = $id; } unset($x);
+            array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Administração aprovou; entra no ar às ' . gradeHHMM($slotA) . ': “' . mb_substr($n['title'], 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 60); wr('prdep', $P);
+            $A['rev'][$id] = ['st' => 'ok', 'nota' => $nota, 'at' => time(), 'ag' => $ag]; admLog($A, $ag, 'Aprovou (Dr. Paulo Reis); entra no ar às ' . gradeHHMM($slotA) . ': “' . mb_substr($n['title'], 0, 90) . '”');
+            wr('admdep', $A); return ['url' => admUrl($id, $n['title']), 'agendada' => gradeHHMM($slotA)];
+          }
           $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []); wr('estado', $st); wr('publico', $pb); bump();
           foreach ($P['pub'] as &$x) if (($x['adm'] ?? '') === $id) { $x['id'] = $id; $x['auto'] = true; unset($x['adm']); } unset($x);
           if (!empty($f['pauta'])) foreach ($P['pautas'] as &$x) if ($x['id'] === $f['pauta']) { $x['st'] = 'publicada'; $x['news'] = $id; $x['at'] = time(); } unset($x);
@@ -1607,7 +1647,7 @@ switch ($a) {
       wr('admdep', $A); return ['ok' => true];
     });
     if (!empty($res['err'])) fail($res['err'], 404);
-    out(['ok' => true] + (isset($res['url']) ? ['url' => $res['url']] : []));
+    out(['ok' => true] + (isset($res['url']) ? ['url' => $res['url']] : []) + (isset($res['agendada']) ? ['agendada' => $res['agendada'], 'msg' => 'Aprovada. Entra no ar sozinha às ' . $res['agendada'] . ' (horário da grade).'] : []));
 
   /* ---------- Administração: painel ---------- */
   case 'adm_get':
@@ -1715,6 +1755,14 @@ switch ($a) {
       $full = semAvisoIA($body) . "\nFonte: canal oficial do evento — " . ($fonteT !== '' ? $fonteT : 'página oficial') . ' — ' . $fonte . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . SJ_AVISO;
       $n = ['id' => $nid, 'created' => time(), 'ed' => 'sertanejo', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => SJ_SIGN, 'editor' => '', 'sponsored' => false,
         'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'sj', 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+      $slot = gradeJanela('sj', sjToday($P));
+      if ($slot !== null && $slot > time()) { // pronta antes do horário: entra no ar sozinha no horário da grade
+        gradeAgendar('sj', $n, $slot, ['evs' => $evs]);
+        $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
+        array_unshift($P['pub'], ['id' => $nid, 'title' => $title, 'ext' => $ext, 'at' => time(), 'fonte' => $fonte, 'agendada' => $slot]); $P['pub'] = array_slice($P['pub'], 0, 300);
+        array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Matéria pronta; entra no ar às ' . gradeHHMM($slot) . ': “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80);
+        wr('sjdep', $P); return ['id' => $nid, 'agendada' => $slot];
+      }
       $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
       wr('estado', $st); wr('publico', $pb); $rv = bump();
       if ($evs) { $A = rd('sjagenda') ?: []; foreach ($A as &$o) if (in_array($o['id'] ?? '', $evs, true)) $o['news'] = $nid; unset($o); wr('sjagenda', $A); }
@@ -1729,7 +1777,7 @@ switch ($a) {
     if (!empty($res['fila'])) { if ($file) @unlink(__DIR__ . '/' . $file); out(['ok' => true, 'fila' => true, 'msg' => 'Publicação automática desligada: a matéria foi para a fila de aprovação da Redação.']); }
     $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
-    out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id']]);
+    out(['ok' => true, 'id' => $res['id'], 'agendada' => !empty($res['agendada']) ? gradeHHMM((int)$res['agendada']) : null, 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id']]);
 
   case 'kit_dl': // download ou compartilhamento de kit/arte/PDF feito no painel (o registro sai no gancho da atividade)
     me(); out(['ok' => true]);
@@ -1812,6 +1860,14 @@ switch ($a) {
       $full = semAvisoIA($body) . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $fontes)) . "\nTexto produzido com apoio de inteligência artificial, checado e revisado pela equipe do DM2 em foco da Televisão Studio.\n" . DM2_AVISO;
       $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => DM2_SIGN, 'editor' => '', 'sponsored' => false,
         'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'dm2', 'tags' => ['DM2 em foco', $tema], 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+      $slot = gradeJanela('dm2', dm2Today($P));
+      if ($slot !== null && $slot > time()) { // pronta antes do horário: entra no ar sozinha no horário da grade
+        gradeAgendar('dm2', $n, $slot);
+        $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
+        array_unshift($P['pub'], ['id' => $nid, 'title' => $title, 'ext' => $ext, 'at' => time(), 'tema' => $tema, 'fontes' => $fontes, 'agendada' => $slot]); $P['pub'] = array_slice($P['pub'], 0, 300);
+        array_unshift($P['log'], ['t' => time(), 'ag' => 8, 'm' => 'Revisou; a matéria entra no ar às ' . gradeHHMM($slot) . ': “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80);
+        wr('dm2dep', $P); return ['id' => $nid, 'agendada' => $slot];
+      }
       $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
       wr('estado', $st); wr('publico', $pb); $rv = bump();
       $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
@@ -1832,7 +1888,7 @@ switch ($a) {
       elseif ($px && dm2PautaOk($px) === '') { $id = bin2hex(random_bytes(5)); $L[$id] = ['id' => $id, 'ext' => $ext, 'dia' => $hoje, 'st' => 'publicada', 'nid' => $res['id'], 'at' => time(), 'upd' => time()] + $px; }
       wr('dm2pautas', $L);
     });
-    out(['ok' => true, 'id' => $res['id'], 'url' => admUrl($res['id'], $title)]);
+    out(['ok' => true, 'id' => $res['id'], 'agendada' => !empty($res['agendada']) ? gradeHHMM((int)$res['agendada']) : null, 'url' => admUrl($res['id'], $title)]);
 
   case 'yt_info': // agentes: duração e título de um vídeo do YouTube (mesma consulta do botão de duração do painel)
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? '');
@@ -2011,7 +2067,7 @@ switch ($a) {
     if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
     if (!empty($res['err'])) fail($res['err'], 409);
     if (!empty($res['agendada'])) out(['ok' => true, 'agendada' => $res['agendada'], 'msg' => 'Matéria guardada; vai ao ar sozinha na sexta às 7h.']);
-    out(['ok' => true, 'id' => $res['id'], 'url' => admUrl($res['id'], $m['title'])]);
+    out(['ok' => true, 'id' => $res['id'], 'agendada' => !empty($res['agendada']) ? gradeHHMM((int)$res['agendada']) : null, 'url' => admUrl($res['id'], $m['title'])]);
 
   /* ---------- Guia Gastronômico e Agenda Cultural: painel ---------- */
   case 'guia_get':
@@ -2278,8 +2334,31 @@ switch ($a) {
     me();
     $tz = new DateTimeZone('America/Sao_Paulo'); $AU = autoCfg();
     $feitas = ['rd' => autoToday($AU, 'rd'), 'bm' => autoToday($AU, 'bm'), 'sj' => sjToday(sjdep()), 'pr' => prToday(prdep()), 'dm2' => dm2Today(dm2dep())];
-    $G = []; foreach (GRADE_BASE as $dep => $_) $G[$dep] = ['meta' => gradeQuota($dep), 'horas' => gradeHoras($dep), 'feitas' => $feitas[$dep]];
-    out(['ok' => true, 'agora' => (new DateTime('now', $tz))->format('c'), 'hora' => gradeHora(), 'grade' => $G, 'edicoes' => GRADE_EDICOES]);
+    $hoje = (new DateTime('now', $tz))->format('Y-m-d'); $eHoje = fn($t) => (new DateTime('@' . (int)$t))->setTimezone($tz)->format('Y-m-d') === $hoje;
+    $itens = []; // o que já ocupa os horários de hoje, em ordem: no ar, agendada, em revisão ou esperando o dono
+    foreach (['rd', 'bm'] as $dep) { $L = []; foreach (array_reverse($AU['pub']) as $x) if (($x['dep'] ?? '') === $dep && empty($x['pl']) && $eHoje($x['at'])) $L[] = ['t' => $x['title'] ?? '', 'st' => 'noar', 'at' => (int)$x['at']]; $itens[$dep] = $L; }
+    foreach (['sj' => sjdep(), 'dm2' => dm2dep(), 'pr' => prdep()] as $dep => $P) { $L = [];
+      foreach (array_reverse($P['pub'] ?? []) as $x) { if (!$eHoje($x['at'] ?? 0)) continue;
+        $s = !empty($x['adm']) ? 'revisao' : (!empty($x['espera']) || !empty($x['fila']) ? 'espera' : (!empty($x['agendada']) ? 'agendada' : 'noar'));
+        $L[] = ['t' => $x['title'] ?? '', 'st' => $s, 'at' => (int)($x['noAr'] ?? $x['at']), 'slot' => (int)($x['agendada'] ?? $x['slot'] ?? 0)]; }
+      $itens[$dep] = $L; }
+    // previsão da Redação e de Brasília: quais rascunhos da fila saem nos próximos horários (a mais recente primeiro, como a publicação automática)
+    $prev = ['rd' => [], 'bm' => []];
+    $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $cx = rd('caixa') ?: []; $gate = admGate();
+    $pool = array_merge($cx['drafts'] ?? [], $st['content']['drafts'] ?? []); usort($pool, fn($a, $b) => ((int)($b['created'] ?? 0)) <=> ((int)($a['created'] ?? 0)));
+    foreach (['rd', 'bm'] as $dep) {
+      $cf = $AU['cfg'][$dep] ?? []; if (empty($cf['on'])) continue;
+      $hs = gradeHoras($dep); $livres = array_slice($hs, $feitas[$dep]); $k = 0;
+      foreach ($pool as $d) { if ($k >= count($livres)) break;
+        if ((($d['dep'] ?? '') === 'bm') !== ($dep === 'bm') || in_array($d['dep'] ?? '', ['pr', 'sj'], true) || !empty($d['plantao'])) continue;
+        if (((int)($d['created'] ?? 0) < time() - 24 * 3600) && empty($d['lib'])) continue;
+        if (!isset(AUTO_EDS[$d['ed'] ?? '']) || !empty($d['admNo']) || ($gate && admPrecisa($d) && empty($d['admOk']))) continue;
+        if (in_array($d['ext'] ?? $d['id'] ?? '', $AU['done'], true) || (autoSens($d) && empty($d['libSens']))) continue;
+        $prev[$dep][] = ['id' => (string)($d['id'] ?? ''), 'h' => $livres[$k]]; $k++; }
+    }
+    $G = []; foreach (GRADE_BASE as $dep => $_) $G[$dep] = ['meta' => gradeQuota($dep), 'horas' => gradeHoras($dep), 'feitas' => $feitas[$dep], 'itens' => $itens[$dep] ?? [], 'prev' => $prev[$dep] ?? [], 'auto' => in_array($dep, ['rd', 'bm'], true) ? !empty($AU['cfg'][$dep]['on']) : true];
+    $amanha = (new DateTime('tomorrow', $tz))->format('Y-m-d'); $G['dm2']['pautas'] = array_values(array_map(fn($x) => ['t' => $x['titulo'] ?? '', 'dia' => $x['dia'] ?? ''], array_filter(rd('dm2pautas') ?: [], fn($x) => ($x['st'] ?? '') === 'fila' && ($x['dia'] ?? '') >= $hoje)));
+    out(['ok' => true, 'agora' => (new DateTime('now', $tz))->format('c'), 'ts' => time(), 'hora' => gradeHora(), 'amanha' => $amanha, 'grade' => $G, 'edicoes' => GRADE_EDICOES]);
   case 'fila_descartadas':
     me();
     $ar = json_decode((string)(rdRaw('rascunhos-arquivo') ?? '[]'), true); if (!is_array($ar)) $ar = []; $lim = time() - 7 * 86400; $L = [];
