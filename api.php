@@ -1031,6 +1031,22 @@ switch ($a) {
     $tit = preg_match('~<meta property="og:title" content="([^"]*)"~', $html, $m) ? mb_substr(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'), 0, 140) : '';
     out(['ok' => $sec > 0 || $tit !== '', 'dur' => $sec, 'title' => $tit]);
 
+  case 'mig_casa': /* uso único: a Vinheta Televisão Studio passa a ser conteúdo da casa (pedido do dono em 27/12/2026) */
+    if (!$post) fail('Método não permitido.', 405);
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    $res = locked(function () {
+      $n = 0; $fix = function ($list, $advIds) use (&$n) { foreach ($list as $it) if (is_object($it) && ($it->title ?? '') === 'Vinheta Televisão Studio' && in_array($it->advId ?? '', $advIds, true)) { $it->advId = ''; $n++; } };
+      $S = json_decode((string)(rdRaw('estado') ?? '{}')); if (!is_object($S) || !isset($S->content)) return ['n' => 0];
+      $ids = []; foreach ((array)($S->content->advertisers ?? []) as $ad) if (trim((string)($ad->name ?? '')) === 'Televisão Studio') $ids[] = (string)$ad->id;
+      if (!$ids) return ['n' => 0, 'msg' => 'anunciante Televisão Studio não encontrado'];
+      $fix((array)($S->content->commercials ?? []), $ids); wr('estado', $S);
+      $P = json_decode((string)(rdRaw('publico') ?? '{}'));
+      if (is_object($P)) { $fix((array)($P->commercials ?? ($P->content->commercials ?? [])), $ids); wr('publico', $P); }
+      return ['n' => $n, 'rev' => bump()];
+    });
+    out(['ok' => true] + $res);
+
   case 'pub':
     try { autoRun(); } catch (Throwable $e) {}
     $ci = __DIR__ . '/conteudo-inicial.js';

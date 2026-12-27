@@ -280,7 +280,7 @@ window.TVS_PANEL_START = function () {
     if (FORM.advManage) h += '<div class="adv-q"><b>Anunciantes cadastrados</b>' + (advs.length ? '<ul class="adv-ml">' + advs.map(function (a) {
       var u = advUse(a.id), tx = [u.com ? u.com + ' comercia' + (u.com === 1 ? 'l' : 'is') : '', u.mat ? u.mat + ' matéria' + (u.mat === 1 ? '' : 's') + ' publicitária' + (u.mat === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nenhuma peça';
       return '<li><span><b>' + esc(a.name) + '</b><small>' + tx + '</small></span><button type="button" class="icon-btn danger" data-advq-del="' + esc(a.id) + '" aria-label="Remover ' + esc(a.name) + '">' + ico('trash') + '</button></li>';
-    }).join('') + '</ul><small>Ao remover, os comerciais e matérias do anunciante não são apagados: ficam em “Sem anunciante”.</small>' : '<small>Nenhum anunciante cadastrado.</small>') +
+    }).join('') + '</ul><small>Ao remover, os comerciais e matérias do anunciante não são apagados: passam para “Conteúdo da casa”, na aba Anunciantes.</small>' : '<small>Nenhum anunciante cadastrado.</small>') +
       '<button type="button" class="btn btn-ghost" data-advq="new">+ Adicionar novo anunciante</button></div>';
     return h + '</div>';
   }
@@ -315,7 +315,7 @@ window.TVS_PANEL_START = function () {
       api({ action: 'delete', col: 'advertisers', id: id }).then(function () {
         if (FORM.values.advId === id) FORM.values.advId = '';
         if (FORM.item && FORM.item.advId === id) FORM.item.advId = '';
-        drawForm(); toast('Anunciante removido. As peças dele ficaram em “Sem anunciante”.');
+        drawForm(); toast('Anunciante removido. As peças dele passaram para “Conteúdo da casa”.');
       }).catch(function (er) { toast(er.message, true); });
     }
   }, true);
@@ -2072,7 +2072,7 @@ window.TVS_PANEL_START = function () {
     var c = ST.content;
     if (t.hasAttribute('data-adv-del')) {
       if (!armed(t)) return;
-      api({ action: 'delete', col: 'advertisers', id: t.getAttribute('data-adv-del') }).then(function () { toast('Anunciante excluído. Os comerciais e matérias dele ficaram em “Sem anunciante”.'); render(); }).catch(function (er) { toast(er.message, true); });
+      api({ action: 'delete', col: 'advertisers', id: t.getAttribute('data-adv-del') }).then(function () { toast('Anunciante excluído. Os comerciais e matérias dele passaram para “Conteúdo da casa”.'); render(); }).catch(function (er) { toast(er.message, true); });
       return;
     }
     var p = (t.getAttribute('data-adv-new') || t.getAttribute('data-adv-edit')).split(':'), kind = p[0], id = p[1];
