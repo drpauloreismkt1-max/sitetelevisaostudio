@@ -20,7 +20,7 @@ $ld = [
   'datePublished' => tvs_iso($created), 'dateModified' => tvs_iso(max($mod, $created)),
   'articleSection' => $ed, 'inLanguage' => 'pt-BR',
   'author' => !empty($n['author']) ? ['@type' => 'Person', 'name' => (string)$n['author']] : ['@type' => 'Organization', 'name' => 'Redação ' . $name, 'url' => tvs_site() . '/'],
-  'publisher' => ['@type' => 'NewsMediaOrganization', 'name' => $name, 'url' => tvs_site() . '/', 'logo' => ['@type' => 'ImageObject', 'url' => tvs_site() . '/logo.png', 'width' => 620, 'height' => 620]],
+  'publisher' => ['@type' => 'NewsMediaOrganization', 'name' => $name, 'alternateName' => ['TV Studio', 'Portal Televisão Studio'], 'url' => tvs_site() . '/', 'logo' => ['@type' => 'ImageObject', 'url' => tvs_site() . '/logo.png', 'width' => 620, 'height' => 620]],
 ];
 if (!empty($n['sponsored'])) $ld['@type'] = 'Article';
 // matérias do departamento Dr. Paulo Reis: assunto, palavras-chave e o médico citado, para o Google e as IAs
