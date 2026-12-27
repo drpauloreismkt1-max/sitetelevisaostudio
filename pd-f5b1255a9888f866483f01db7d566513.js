@@ -364,6 +364,7 @@ window.TVS_PANEL_START = function () {
       var c = ST.content;
       ST.pkD = { pacotes: pkClone(c.propPacotes || PK_DEF), podcast: pkClone(c.propPodcast || PC_DEF) };
       ST.pkD.podcast.contact = ST.pkD.pacotes.contact;
+      pcProds(ST.pkD.podcast);
       ST.pkD.studio = Object.assign(pkClone(LP_DEF), pkClone(c.studioLp || {})); ST.pkD.studio.hero = Object.assign(pkClone(LP_DEF.hero), ST.pkD.studio.hero || {});
       if (!ST.pkD.pacotes.places) ST.pkD.pacotes.places = pkClone(PK_DEF.places);
       spPk(ST.pkD.pacotes);
@@ -376,7 +377,35 @@ window.TVS_PANEL_START = function () {
     return ST.pkD;
   }
   function brl(n) { return 'R$ ' + Math.round(Number(n) || 0).toLocaleString('pt-BR'); }
-  function pcCalc(d) { var n = Math.max(4, Math.min(20, parseInt(d.cuts, 10) || 4)), g = Number(d.hours) === 4 ? Number(d.p4) || 0 : Number(d.p2) || 0, ct = n * (Number(d.cut) || 0); return { n: n, g: g, ct: ct, tot: g + ct }; }
+  /* Produtos do estúdio na proposta do CRIATIVO STUDIO: o cliente recebe um ou vários na mesma proposta */
+  var PC_INCL_TV = 'Estúdio montado com cenário e iluminação profissional\n3 câmeras e microfones profissionais\nOperador técnico durante toda a gravação\nEdição simples: corte do início e do final e correções feitas durante a gravação\nArquivo final em vídeo, em alta qualidade';
+  var PCP_DEF = [
+    { id: 'podcast', on: true, name: 'Grave seu Podcast', k: 'PODCAST', sub: 'Grave os episódios no estúdio da Televisão Studio' },
+    { id: 'programa', on: false, name: 'Grave seu Programa', k: 'PROGRAMA', sub: 'Seu programa gravado com estrutura e qualidade de televisão', p2: 800, p4: 1400,
+      incl: 'Cenário de TV montado com iluminação profissional\n3 câmeras e microfones profissionais\nOperador técnico durante toda a gravação\nEdição simples: corte do início e do final e correções feitas durante a gravação\nPrograma entregue em vídeo, em alta qualidade' },
+    { id: 'midias', on: false, name: 'Mídias Sociais', k: 'MÍDIAS SOCIAIS', sub: 'Conteúdos para Reels, TikTok e Shorts com qualidade de televisão', p2: 500, p4: 900,
+      incl: 'Espaço com chroma-key\nFundo infinito branco\nVideomaker da Televisão Studio durante a gravação\nIluminação e microfones profissionais\nVídeos na vertical (9:16), prontos para as redes sociais' },
+    { id: 'plus', on: false, name: 'Mídias Sociais Plus', k: 'MÍDIAS SOCIAIS PLUS', sub: 'Conteúdos para as redes sociais + gravação de cortes de podcast', p2: 750, p4: 1300,
+      incl: 'Tudo do Mídias Sociais: chroma-key, fundo infinito branco e videomaker\nGravação de cortes de podcast\nTécnico de gravação durante toda a gravação, como no podcast e no programa\nIluminação e microfones profissionais\nVídeos na vertical (9:16), prontos para as redes sociais' }
+  ];
+  function pcProds(d) { if (!Array.isArray(d.prods) || !d.prods.length) d.prods = pkClone(PCP_DEF); return d.prods; }
+  function pcPv(d, p, h) { return p.id === 'podcast' ? (+(h === 4 ? d.p4 : d.p2) || 0) : (+(h === 4 ? p.p4 : p.p2) || 0); }
+  function pcIncl(d, p) { return p.id === 'podcast' ? (d.incl || '') : (p.incl || ''); }
+  function pcOn(d) { var all = pcProds(d), a = all.filter(function (p) { return p.on; }); return a.length ? a : [all[0]]; }
+  function pcTit(p) { var w = String(p.name || '').trim().split(/\s+/); return w.length > 1 ? [w.slice(0, -1).join(' '), w[w.length - 1]] : ['', w[0] || '']; }
+  function pcProdBox(D) {
+    var d = D.podcast;
+    return '<div class="pk-box pc-pr"><h3>Produtos do Studio</h3><p class="pk-sub">Ligue os produtos que vão nesta proposta. Pode ser um só ou vários: cada produto ligado entra na proposta com o que está incluso e os valores, e o total soma todos.</p>' +
+      pcProds(d).map(function (p, i) {
+        var on = !!p.on, pod = p.id === 'podcast';
+        return '<div class="pc-it' + (on ? ' on' : '') + '"><label class="pc-hd"><span class="pk-sw2"><input type="checkbox" role="switch" data-pc-on="' + i + '"' + (on ? ' checked' : '') + '><i></i></span><b>' + esc(p.name) + '</b><em>' + (on ? 'Na proposta' : 'Fora') + '</em></label>' +
+          (on ? '<div class="pc-bd">' + pkIn('prods.' + i + '.name', 'Nome do produto (título da capa)') + pkIn('prods.' + i + '.sub', 'Frase da capa') +
+            '<div class="pk-row">' + pkIn(pod ? 'p2' : 'prods.' + i + '.p2', 'Gravação de 2 horas', { money: 1 }) + pkIn(pod ? 'p4' : 'prods.' + i + '.p4', 'Gravação de 4 horas', { money: 1 }) + '</div>' +
+            pkIn(pod ? 'incl' : 'prods.' + i + '.incl', 'O que está incluso (um item por linha)', { ta: 1, rows: 5 }) + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
+  var PC_CSS = '<style>.pc-it{border:1px solid var(--line-2);border-radius:16px;margin-top:10px;background:var(--surface)}.pc-it.on{border-color:rgba(255,122,0,.55);background:linear-gradient(135deg,rgba(255,122,0,.10),rgba(255,61,0,.02))}.pc-hd{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}.pc-hd b{flex:1;font-size:16px}.pc-hd em{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}.pc-it.on .pc-hd em{color:var(--o1)}.pc-bd{padding:0 14px 14px}</style>';
+  function pcCalc(d) { var n = Math.max(4, Math.min(20, parseInt(d.cuts, 10) || 4)), h = Number(d.hours) === 4 ? 4 : 2, on = pcOn(d), g = on.reduce(function (s, x) { return s + pcPv(d, x, h); }, 0), ct = n * (Number(d.cut) || 0); return { n: n, g: g, ct: ct, tot: g + ct, h: h, on: on }; }
   function xe(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function wrapT(t, max) {
     var out = []; String(t || '').split('\n').forEach(function (para) {
@@ -539,39 +568,60 @@ window.TVS_PANEL_START = function () {
     return pages.map(function (p, i, a) { return pFrame(i + 1, a.length, p[0], p[1]); });
   }
   function podcastSVG(d) {
-    var k = pcCalc(d), pages = [], tot = 2;
-    var mic = '<g transform="translate(' + (PW / 2) + ',' + 520 + ')"><rect x="-54" y="-130" width="108" height="190" rx="54" fill="url(#sg)"/><g stroke="#5c5e64" stroke-width="4" opacity=".55"><line x1="-40" y1="-80" x2="40" y2="-80"/><line x1="-46" y1="-50" x2="46" y2="-50"/><line x1="-48" y1="-20" x2="48" y2="-20"/><line x1="-46" y1="10" x2="46" y2="10"/></g>' +
-      '<path d="M-90 -10v20a90 90 0 0 0 180 0v-20" fill="none" stroke="url(#og)" stroke-width="12" stroke-linecap="round"/><line x1="0" y1="100" x2="0" y2="140" stroke="#ff7a00" stroke-width="12"/><line x1="-56" y1="146" x2="56" y2="146" stroke="#ff7a00" stroke-width="12" stroke-linecap="round"/></g>';
-    pages.push(pFrame(1, tot, '', pTV(PW / 2, 210, 860, mic) +
-      T(PW / 2, 1010, 'PROPOSTA · PODCAST', 28, { c: '#ff7a00', w: 700, a: 'middle', ls: 10 }) +
-      T(PW / 2, 1110, 'Crie seu', 82, { f: FT, w: 900, a: 'middle' }) + T(PW / 2, 1210, 'Podcast', 96, { f: FT, w: 900, a: 'middle', c: 'url(#og)' }) +
-      T(PW / 2, 1290, 'Grave os episódios no estúdio da Televisão Studio', 30, { c: '#c9cbd1', a: 'middle' }) +
-      T(PW / 2, 1370, 'Preparada para', 26, { c: '#8f9198', a: 'middle' }) + T(PW / 2, 1420, d.client || 'sua empresa', 40, { w: 700, a: 'middle', c: '#f4f4f6' }) +
-      '<image href="' + window.TVS_IMG.symbol + '" x="' + (PW / 2 - 150) + '" y="1510" width="70" height="70"/>' + T(PW / 2 - 66, 1540, 'Televisão', 22, { c: '#c9cbd1', ls: 7 }) + T(PW / 2 - 66, 1574, 'Studio', 34, { f: FT, w: 900 })));
-    var b = T(90, 250, 'O QUE ESTÁ INCLUSO', 22, { c: '#ff7a00', w: 700, ls: 6 }), y = 310;
-    String(d.incl || '').split('\n').filter(Boolean).slice(0, 7).forEach(function (it) {
-      b += '<circle cx="106" cy="' + (y - 9) + '" r="15" fill="url(#og)"/><path d="M99 ' + (y - 9) + 'l6 6 10-11" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' + T(140, y, it, 27, { c: '#e6e6ea' }); y += 52;
-    });
-    y += 30; b += T(90, y, 'TEMPO DE GRAVAÇÃO', 22, { c: '#ff7a00', w: 700, ls: 6 }); y += 30;
-    [[2, d.p2], [4, d.p4]].forEach(function (o, i) {
-      var x = 90 + i * 540, sel = Number(d.hours) === o[0];
-      b += '<rect x="' + x + '" y="' + y + '" width="520" height="190" rx="28" fill="' + (sel ? '#1a0f06' : '#0f0f12') + '" stroke="' + (sel ? 'url(#og)' : '#2a2a30') + '" stroke-width="' + (sel ? 4 : 2) + '"/>' +
-        T(x + 40, y + 80, o[0] + ' horas', 48, { f: FT, w: 900 }) + T(x + 40, y + 140, brl(o[1]), 40, { f: FT, w: 900, c: sel ? 'url(#og)' : '#c9cbd1' }) +
-        (sel ? '<rect x="' + (x + 330) + '" y="' + (y + 30) + '" width="160" height="44" rx="22" fill="url(#og)"/>' + T(x + 410, y + 60, 'ESCOLHIDO', 18, { a: 'middle', w: 900, c: '#111', ls: 2 }) : '');
-    });
-    y += 250; b += T(90, y, 'CORTES PARA REDES SOCIAIS', 22, { c: '#ff7a00', w: 700, ls: 6 });
-    b += T(90, y + 70, k.n + ' cortes × ' + brl(d.cut) + ' = ' + brl(k.ct), 40, { f: FT, w: 900 });
-    var bx = 90, bw = PW - 180, by = y + 120, fx = bx + bw * (k.n - 4) / 16;
-    b += '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="14" rx="7" fill="#1d1d22"/><rect x="' + bx + '" y="' + by + '" width="' + (fx - bx) + '" height="14" rx="7" fill="url(#og)"/><circle cx="' + fx + '" cy="' + (by + 7) + '" r="20" fill="#fff" stroke="#ff7a00" stroke-width="6"/>' +
-      T(bx, by + 60, '4 cortes', 22, { c: '#8f9198' }) + T(bx + bw, by + 60, '20 cortes', 22, { c: '#8f9198', a: 'end' });
-    b += TL(90, by + 110, wrapT(d.obs, 72), 22, 32, { c: '#8f9198' });
-    y = by + 190;
-    b += '<rect x="90" y="' + y + '" width="' + (PW - 180) + '" height="200" rx="32" fill="url(#og)"/>' +
-      T(140, y + 70, 'INVESTIMENTO TOTAL', 22, { c: '#111', w: 900, ls: 5 }) + T(140, y + 120, 'Gravação de ' + d.hours + 'h (' + brl(k.g) + ') + ' + k.n + ' cortes (' + brl(k.ct) + ')', 24, { c: '#2a1200' }) +
-      T(PW - 140, y + 140, brl(k.tot), 84, { f: FT, w: 900, c: '#111', a: 'end' });
-    b += pContact(d, y + 240);
-    pages.push(pFrame(2, tot, 'PROPOSTA · PODCAST', b));
-    return pages;
+    var k = pcCalc(d), on = k.on, one = on.length === 1, P0 = on[0], pages = [], LIM = PH - 120;
+    var icon = function (id) {
+      var g = '<g transform="translate(' + (PW / 2) + ',520)">';
+      if (id === 'programa') return g + '<rect x="-150" y="-80" width="210" height="160" rx="28" fill="url(#sg)"/><path d="M70 -40l90 -46v172l-90 -46z" fill="url(#og)"/><circle cx="-45" cy="0" r="42" fill="#1d1d22" stroke="url(#og)" stroke-width="10"/><circle cx="-45" cy="0" r="14" fill="#ff7a00"/><circle cx="20" cy="-48" r="9" fill="#ff3d00"/><line x1="-40" y1="80" x2="-40" y2="140" stroke="#ff7a00" stroke-width="12"/><line x1="-100" y1="146" x2="20" y2="146" stroke="#ff7a00" stroke-width="12" stroke-linecap="round"/></g>';
+      if (id === 'midias' || id === 'plus') return g + '<rect x="-80" y="-150" width="160" height="290" rx="30" fill="url(#sg)"/><rect x="-66" y="-130" width="132" height="246" rx="18" fill="#111"/><path d="M-18 -34v68l58 -34z" fill="url(#og)"/><rect x="-26" y="122" width="52" height="8" rx="4" fill="#5c5e64"/><circle cx="-130" cy="-60" r="16" fill="none" stroke="#ff7a00" stroke-width="8"/><circle cx="130" cy="40" r="12" fill="#ff3d00"/><path d="M118 -110l14 -30 14 30" fill="none" stroke="#ffb300" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>';
+      return g + '<rect x="-54" y="-130" width="108" height="190" rx="54" fill="url(#sg)"/><g stroke="#5c5e64" stroke-width="4" opacity=".55"><line x1="-40" y1="-80" x2="40" y2="-80"/><line x1="-46" y1="-50" x2="46" y2="-50"/><line x1="-48" y1="-20" x2="48" y2="-20"/><line x1="-46" y1="10" x2="46" y2="10"/></g>' +
+        '<path d="M-90 -10v20a90 90 0 0 0 180 0v-20" fill="none" stroke="url(#og)" stroke-width="12" stroke-linecap="round"/><line x1="0" y1="100" x2="0" y2="140" stroke="#ff7a00" stroke-width="12"/><line x1="-56" y1="146" x2="56" y2="146" stroke="#ff7a00" stroke-width="12" stroke-linecap="round"/></g>';
+    };
+    var tt = one ? pcTit(P0) : ['Grave com a', 'Televisão Studio'], kick = one ? 'PROPOSTA · ' + (P0.k || 'PODCAST') : 'PROPOSTA COMERCIAL', LB = kick;
+    var sub = one ? (P0.sub || '') : on.map(function (p) { return p.name; }).join(' · ');
+    pages.push(['', pTV(PW / 2, 210, 860, one ? icon(P0.id) : null) +
+      T(PW / 2, 1010, kick, 28, { c: '#ff7a00', w: 700, a: 'middle', ls: 10 }) +
+      T(PW / 2, 1110, tt[0], 82, { f: FT, w: 900, a: 'middle' }) + T(PW / 2, 1210, tt[1], tt[1].length > 12 ? 78 : 96, { f: FT, w: 900, a: 'middle', c: 'url(#og)' }) +
+      TL(PW / 2, 1290, wrapT(sub, 62).slice(0, 2), 30, 40, { c: '#c9cbd1', a: 'middle' }) +
+      T(PW / 2, 1390, 'Preparada para', 26, { c: '#8f9198', a: 'middle' }) + T(PW / 2, 1440, d.client || 'sua empresa', 40, { w: 700, a: 'middle', c: '#f4f4f6' }) +
+      '<image href="' + window.TVS_IMG.symbol + '" x="' + (PW / 2 - 150) + '" y="1520" width="70" height="70"/>' + T(PW / 2 - 66, 1550, 'Televisão', 22, { c: '#c9cbd1', ls: 7 }) + T(PW / 2 - 66, 1584, 'Studio', 34, { f: FT, w: 900 })]);
+    var b = '', y = 250;
+    var flush = function () { pages.push([LB, b]); b = ''; y = 250; };
+    var block = function (p) {
+      var o = '', yy = 0, its = String(pcIncl(d, p) || '').split('\n').filter(Boolean).slice(0, 7);
+      if (!one) { o += T(90, yy + 40, p.name, 48, { f: FT, w: 900, c: 'url(#og)' }); yy += 90; }
+      var IS = one ? 52 : 44, CH = one ? 190 : 150;
+      o += T(90, yy, 'O QUE ESTÁ INCLUSO', 22, { c: '#ff7a00', w: 700, ls: 6 }); yy += 60;
+      its.forEach(function (it) {
+        wrapT(it, 62).forEach(function (l, i) { if (!i) o += '<circle cx="106" cy="' + (yy - 9) + '" r="15" fill="url(#og)"/><path d="M99 ' + (yy - 9) + 'l6 6 10-11" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'; else yy += 36; o += T(140, yy, l, 27, { c: '#e6e6ea' }); });
+        yy += IS;
+      });
+      yy += one ? 30 : 16; o += T(90, yy, 'TEMPO DE GRAVAÇÃO', 22, { c: '#ff7a00', w: 700, ls: 6 }); yy += 30;
+      [2, 4].forEach(function (h, i) {
+        var x = 90 + i * 540, sel = k.h === h;
+        o += '<rect x="' + x + '" y="' + yy + '" width="520" height="' + CH + '" rx="28" fill="' + (sel ? '#1a0f06' : '#0f0f12') + '" stroke="' + (sel ? 'url(#og)' : '#2a2a30') + '" stroke-width="' + (sel ? 4 : 2) + '"/>' +
+          T(x + 40, yy + (one ? 80 : 64), h + ' horas', one ? 48 : 40, { f: FT, w: 900 }) + T(x + 40, yy + (one ? 140 : 118), brl(pcPv(d, p, h)), one ? 40 : 34, { f: FT, w: 900, c: sel ? 'url(#og)' : '#c9cbd1' }) +
+          (sel ? '<rect x="' + (x + 330) + '" y="' + (yy + 30) + '" width="160" height="44" rx="22" fill="url(#og)"/>' + T(x + 410, yy + 60, 'ESCOLHIDO', 18, { a: 'middle', w: 900, c: '#111', ls: 2 }) : '');
+      });
+      yy += one ? 250 : 200;
+      return [o, yy];
+    };
+    var put = function (o, h) { if (y + h > LIM && y > 250) flush(); b += '<g transform="translate(0,' + y + ')">' + o + '</g>'; y += h; };
+    on.forEach(function (p) { var r = block(p); put(r[0], r[1] + (one ? 0 : 20)); });
+    // cortes
+    var c = T(90, 0, 'CORTES PARA REDES SOCIAIS', 22, { c: '#ff7a00', w: 700, ls: 6 }) + T(90, 70, k.n + ' cortes × ' + brl(d.cut) + ' = ' + brl(k.ct), 40, { f: FT, w: 900 });
+    var bx = 90, bw = PW - 180, by = 120, fx = bx + bw * (k.n - 4) / 16, ob = wrapT(d.obs, 72);
+    c += '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="14" rx="7" fill="#1d1d22"/><rect x="' + bx + '" y="' + by + '" width="' + (fx - bx) + '" height="14" rx="7" fill="url(#og)"/><circle cx="' + fx + '" cy="' + (by + 7) + '" r="20" fill="#fff" stroke="#ff7a00" stroke-width="6"/>' +
+      T(bx, by + 60, '4 cortes', 22, { c: '#8f9198' }) + T(bx + bw, by + 60, '20 cortes', 22, { c: '#8f9198', a: 'end' }) + TL(90, by + 110, ob, 22, 32, { c: '#8f9198' });
+    put(c, Math.max(by + 190, by + 110 + ob.length * 32 + 16));
+    // investimento
+    var sl = wrapT(on.map(function (p) { return (one ? 'Gravação de ' + k.h + 'h' : p.name.replace(/^Grave seu /, '') + ' ' + k.h + 'h') + ' (' + brl(pcPv(d, p, k.h)) + ')'; }).concat([k.n + ' cortes (' + brl(k.ct) + ')']).join(' + '), 44).slice(0, 3), ih = 140 + sl.length * 32;
+    put('<rect x="90" y="0" width="' + (PW - 180) + '" height="' + ih + '" rx="32" fill="url(#og)"/>' + T(140, 70, 'INVESTIMENTO TOTAL', 22, { c: '#111', w: 900, ls: 5 }) + TL(140, 116, sl, 24, 32, { c: '#2a1200' }) +
+      T(PW - 140, ih / 2 + 40, brl(k.tot), 84, { f: FT, w: 900, c: '#111', a: 'end' }), ih + 40);
+    var ct = d.contact || {}, ch = 130 + [ct.name, ct.phone, ct.email].filter(Boolean).length * 40;
+    if (y + ch > PH - 110) flush();
+    b += pContact(d, y);
+    flush();
+    return pages.map(function (p, i, a) { return pFrame(i + 1, a.length, p[0], p[1]); });
   }
   function pkPages(which) { var D = pkDraft(); if (which === 'studio') return []; return which === 'contrato' ? ctrPages(ctrD()) : which === 'podcast' ? podcastSVG(D.podcast) : pacotesSVG(D.pacotes); }
   function pkGet(o, path) { return path.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
@@ -651,15 +701,16 @@ window.TVS_PANEL_START = function () {
       }).join('') + '</div><button type="button" class="btn btn-ghost" data-pk-exadd>+ Adicionar serviço</button>' + pkIn('obs', 'Observação no fim da proposta', { ta: 1, rows: 2 }) + '</div>';
     } else {
       var k = pcCalc(D.podcast);
-      f += '<div class="pk-box"><h3>Valores da gravação</h3><div class="pk-row">' + pkIn('p2', 'Gravação de 2 horas', { money: 1 }) + pkIn('p4', 'Gravação de 4 horas', { money: 1 }) + '</div>' +
+      f += PC_CSS + pcProdBox(D);
+      f += '<div class="pk-box"><h3>Tempo de gravação</h3><p class="pk-sub">Vale para todos os produtos ligados. Os valores de cada produto ficam na caixa “Produtos do Studio”.</p>' +
         '<div class="pk-seg"><span>Opção da proposta</span><label><input type="radio" name="pk-hours" data-pk-hours="2"' + (Number(D.podcast.hours) !== 4 ? ' checked' : '') + '> 2 horas</label><label><input type="radio" name="pk-hours" data-pk-hours="4"' + (Number(D.podcast.hours) === 4 ? ' checked' : '') + '> 4 horas</label></div></div>';
       f += '<div class="pk-box"><h3>Cortes para redes sociais</h3><div class="pk-row">' + pkIn('cut', 'Valor de cada corte', { money: 1, step: 5 }) +
         '<label class="pk-f sm" for="pk-cuts"><span>Nº de cortes</span><input id="pk-cuts" data-pk-k="cuts" data-num type="number" min="4" max="20" step="1" value="' + k.n + '"></label></div>' +
         '<input type="range" min="4" max="20" step="1" value="' + k.n + '" data-pk-range aria-label="Número de cortes" class="pk-range"><div class="pk-rl"><span>4</span><span>20</span></div>' +
         '<div class="pk-tot"><span>' + k.n + ' cortes × ' + brl(D.podcast.cut) + ' = <b>' + brl(k.ct) + '</b></span><span>Total da proposta: <b>' + brl(k.tot) + '</b></span></div>' +
         '<details class="pk-est"><summary>Estimativa: de 4 a 20 cortes</summary><table><tr><th>Cortes</th><th>Cortes</th><th>Total 2h</th><th>Total 4h</th></tr>' +
-        [4, 6, 8, 10, 12, 16, 20].map(function (n) { var ct = n * (Number(D.podcast.cut) || 0); return '<tr><td>' + n + '</td><td>' + brl(ct) + '</td><td>' + brl(ct + (Number(D.podcast.p2) || 0)) + '</td><td>' + brl(ct + (Number(D.podcast.p4) || 0)) + '</td></tr>'; }).join('') + '</table></details></div>';
-      f += '<div class="pk-box"><h3>Textos</h3>' + pkIn('incl', 'O que está incluso (um item por linha)', { ta: 1, rows: 5 }) + pkIn('obs', 'Observação sobre os cortes', { ta: 1, rows: 2 }) + '</div>';
+        [4, 6, 8, 10, 12, 16, 20].map(function (n) { var ct = n * (Number(D.podcast.cut) || 0); var on0 = pcOn(D.podcast), s2 = on0.reduce(function (s, x) { return s + pcPv(D.podcast, x, 2); }, 0), s4 = on0.reduce(function (s, x) { return s + pcPv(D.podcast, x, 4); }, 0); return '<tr><td>' + n + '</td><td>' + brl(ct) + '</td><td>' + brl(ct + s2) + '</td><td>' + brl(ct + s4) + '</td></tr>'; }).join('') + '</table></details></div>';
+      f += '<div class="pk-box"><h3>Textos</h3>' + pkIn('obs', 'Observação sobre os cortes', { ta: 1, rows: 2 }) + '</div>';
     }
     f += '<div class="pk-box"><h3>Contato comercial <small>(vale para as duas propostas)</small></h3><div class="pk-row">' + pkIn('contact.name', 'Nome') + '</div><div class="pk-row">' + pkIn('contact.phone', 'Telefone / WhatsApp') + pkIn('contact.email', 'E-mail') + '</div></div>';
     }
@@ -804,6 +855,7 @@ window.TVS_PANEL_START = function () {
       };
       rd.readAsDataURL(f);
     }
+    if (t.hasAttribute('data-pc-on')) { var pp = pcProds(pkDraft().podcast); pp[+t.getAttribute('data-pc-on')].on = t.checked; if (!pp.some(function (x) { return x.on; })) { pp[+t.getAttribute('data-pc-on')].on = true; toast('Deixe pelo menos um produto na proposta.', true); } ST.pkDirty = true; var y0 = window.scrollY; render(); window.scrollTo(0, y0); return; }
     if (t.hasAttribute('data-pk-hours')) { pkDraft().podcast.hours = Number(t.getAttribute('data-pk-hours')); pkPreview(); }
     if (t.getAttribute('data-pk-k') === 'cuts') { var D = pkDraft().podcast; D.cuts = Math.max(4, Math.min(20, parseInt(D.cuts, 10) || 4)); t.value = D.cuts; pkPreview(); }
   });
