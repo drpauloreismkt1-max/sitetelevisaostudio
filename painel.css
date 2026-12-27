@@ -1258,3 +1258,6 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .an-mv{cursor:default;align-items:flex-start}
 .an-mv select{width:100%;margin-top:8px;background:var(--surface);color:var(--text);border:1px solid var(--line-2);border-radius:10px;padding:10px;font:inherit}
 .an-opt.armed{background:rgba(255,107,91,.15);border-color:#ff6b5b}
+.an-ck{display:flex;gap:12px;align-items:flex-start;background:var(--surface-2);border:1px dashed var(--line-2);border-radius:14px;padding:12px;margin:-2px 0 10px;cursor:pointer}
+.an-ck input{flex:none;width:20px;height:20px;margin-top:2px;accent-color:#ff7a00}
+.an-ck b{display:block;font-size:14px}.an-ck small{display:block;color:var(--muted);font-size:12px}

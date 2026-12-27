@@ -2020,20 +2020,22 @@ window.TVS_PANEL_START = function () {
     var pecas = [nc ? nc + ' comercia' + (nc === 1 ? 'l' : 'is') : '', nm ? nm + ' matéria' + (nm === 1 ? '' : 's') + ' publicitária' + (nm === 1 ? '' : 's') : ''].filter(Boolean).join(' e ');
     sheet.innerHTML = '<div class="sheet-box an-wiz"><div class="sheet-head"><h2>Remover ' + esc(a.name) + '</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div>' +
       '<p class="an-sub">Este cliente tem ' + pecas + '. O que fazer com eles?</p>' +
-      '<button type="button" class="an-opt" data-an-rm="pausar">' + ico('close') + '<span><b>Pausar tudo (recomendado)</b><small>Os comerciais saem do site na hora e ficam guardados em “Anúncios de ex-clientes”. Se o cliente voltar, é só retomar.' + (nm ? ' As matérias publicitárias já publicadas continuam no ar, com a etiqueta “Publicidade”.' : '') + '</small></span></button>' +
+      '<button type="button" class="an-opt" data-an-rm="pausar">' + ico('close') + '<span><b>Pausar tudo (recomendado)</b><small>Os comerciais saem do site na hora e ficam guardados em “Anúncios de ex-clientes”. Se o cliente voltar, é só retomar.' + (nm ? ' As matérias publicitárias seguem a caixinha abaixo.' : '') + '</small></span></button>' +
+      (nm ? '<label class="an-ck"><input type="checkbox" id="an-rm-mat"><span><b>Apagar também ' + (nm === 1 ? 'a matéria publicitária' : 'as ' + nm + ' matérias publicitárias') + '</b><small>Desmarcado: ' + (nm === 1 ? 'a matéria continua' : 'as matérias continuam') + ' no ar, com a etiqueta “Publicidade”.</small></span></label>' : '') +
       '<button type="button" class="an-opt" data-an-rm="apagar">' + ico('trash') + '<span><b>Apagar tudo</b><small>Remove o cliente e apaga de vez ' + pecas + '. Não dá para desfazer.</small></span></button>' +
       (outros.length ? '<div class="an-opt an-mv">' + ico('ads') + '<span><b>Passar para outro cliente</b><small>Para troca de nome ou de empresa. Os anúncios continuam no ar com o novo cliente.</small><select id="an-rm-para">' + outros.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select><button type="button" class="btn btn-ghost an-full" data-an-rm="mover">Passar e remover</button></span></div>' : '') +
       '</div>';
     sheet.hidden = false; document.body.style.overflow = 'hidden'; AN.rm = id;
   }
-  function anDelRun(id, modo, para) {
-    api({ action: 'adv_remove', id: id, modo: modo, para: para || '' }).then(function (j) { closeSheet(); AN.rm = null; toast(j.msg || 'Cliente removido.'); render(); }).catch(function (er) { toast(er.message, true); });
+  function anDelRun(id, modo, para, mat) {
+    api({ action: 'adv_remove', id: id, modo: modo, para: para || '', mat: mat ? '1' : '' }).then(function (j) { closeSheet(); AN.rm = null; toast(j.msg || 'Cliente removido.'); render(); }).catch(function (er) { toast(er.message, true); });
   }
   sheet.addEventListener('click', function (e) {
     if (!AN.rm) return; var t = e.target.closest('[data-an-rm]'); if (!t) { if (e.target.closest('[data-sheetclose]') || e.target === sheet) AN.rm = null; return; }
     var m = t.getAttribute('data-an-rm');
-    if (m === 'apagar' && !armed(t)) return;
-    anDelRun(AN.rm, m, m === 'mover' ? (document.getElementById('an-rm-para') || {}).value : '');
+    var mat = m === 'pausar' && (document.getElementById('an-rm-mat') || {}).checked;
+    if ((m === 'apagar' || mat) && !armed(t)) return;
+    anDelRun(AN.rm, m, m === 'mover' ? (document.getElementById('an-rm-para') || {}).value : '', mat);
   });
   function anWizard() {
     var W = AN.w, c = ST.content, advs = c.advertisers || [];
@@ -5069,7 +5071,7 @@ window.TVS_PANEL_START = function () {
     }
   });
   sheet.addEventListener('change', function (e) {
-    var t = e.target;
+    var t = e.target; if (!FORM || !sheet.querySelector('#itemForm')) return; // folhas sem formulário (ex.: remover cliente) têm caixas próprias
     if (t.matches('[data-file]')) {
       var f = t.files && t.files[0]; if (!f) return;
       if (ST.limits.upload && f.size > ST.limits.upload) { toast('Arquivo de ' + fmtSize(f.size) + '. O limite do servidor é ' + ST.limits.uploadText + '. Comprima o vídeo ou aumente o limite na hospedagem.', true); t.value = ''; return; }
