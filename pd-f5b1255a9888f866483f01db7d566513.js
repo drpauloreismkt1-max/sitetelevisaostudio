@@ -4777,6 +4777,24 @@ window.TVS_PANEL_START = function () {
     var pv = (g.prev || []).filter(function (q) { return q.id === d.id; })[0];
     return tarjaHTML(pv ? tarja(pv.h, 'prev') : { c: 'cinza', t: d.plantao ? 'Plantão: sai na hora, depois de aprovado' : 'Sem horário hoje' });
   }
+  /* Atalhos entre departamentos: fileira de botões na linha do título; o departamento aberto fica laranja */
+  var DPT = [['redacao', 'Redação'], ['brasilia', 'Brasília'], ['sertanejo', 'Sertanejo'], ['drpaulo', 'Dr. Paulo'], ['dm2', 'DM2'], ['cultura', 'Agenda Cultural'], ['gastro', 'Guia']];
+  function dptBar(t) {
+    if (!DPT.some(function (d) { return d[0] === t; })) return;
+    var h1 = work.querySelector('h1'); if (!h1) return;
+    var bs = DPT.filter(function (d) { return d[0] === t || tabAllowed(d[0]); });
+    if (bs.length < 2) return;
+    var line = document.createElement('div'); line.className = 'dpt-line';
+    h1.parentNode.insertBefore(line, h1); line.appendChild(h1);
+    line.insertAdjacentHTML('beforeend', '<nav class="dpt-bar" aria-label="Departamentos">' + bs.map(function (d) { return '<button type="button" class="dpt-b' + (d[0] === t ? ' on' : '') + '" data-dpt="' + d[0] + '"' + (d[0] === t ? ' aria-current="page"' : '') + '>' + d[1] + '</button>'; }).join('') + '</nav>');
+    var on = line.querySelector('.dpt-b.on'), bar = line.querySelector('.dpt-bar');
+    if (on && bar) bar.scrollLeft = Math.max(0, on.offsetLeft - bar.offsetLeft - 12);
+  }
+  work.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-dpt]'); if (!b || b.classList.contains('on')) return;
+    var nav = document.querySelector('#sideNav [data-tab="' + b.getAttribute('data-dpt') + '"]');
+    if (nav) { nav.click(); window.scrollTo(0, 0); }
+  });
   function render() {
     try { seloMigrate(); } catch (e) {}
     renderNav();
@@ -4787,6 +4805,7 @@ window.TVS_PANEL_START = function () {
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
     work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (GRD_TAB[t]) { var gs = gradeStrip(GRD_TAB[t]), fh = work.querySelector(':scope > [class*="hero"], :scope > .work-head'); if (gs) { if (fh) fh.insertAdjacentHTML('afterend', gs); else work.insertAdjacentHTML('afterbegin', gs); } }
+    dptBar(t);
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }

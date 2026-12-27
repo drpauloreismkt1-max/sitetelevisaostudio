@@ -1305,3 +1305,11 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .d2v{display:inline-block;font-style:normal;font-size:12px;font-weight:800;margin-top:2px;color:var(--muted)}
 .d2v.up{color:#3ecf8e}.d2v.dn{color:#ff6b5b}.d2v.n{color:#ffb300}
 .ds-kp .d2v + em{display:block}
+/* atalhos entre departamentos */
+.dpt-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;min-width:0;flex:1 1 auto;max-width:100%}
+.dpt-line h1{flex:none;margin:0}
+.dpt-bar{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1 1 200px;padding:4px 2px;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(90deg,#000 90%,transparent)}
+.dpt-bar::-webkit-scrollbar{display:none}
+.dpt-b{flex:none;border:1px solid var(--line-2);background:var(--surface-2);color:var(--muted);font:700 13px var(--body);padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;min-height:36px}
+.dpt-b:hover{color:var(--text);border-color:rgba(255,122,0,.5)}
+.dpt-b.on{background:linear-gradient(135deg,#ffb300,#ff7a00 55%,#ff3d00);color:#111;border-color:transparent;box-shadow:0 4px 14px rgba(255,122,0,.35)}
