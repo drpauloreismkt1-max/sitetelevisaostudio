@@ -612,7 +612,7 @@ window.TVS_PANEL_START = function () {
     var D = pkDraft(), w = ST.pk, h = ''; if (D.pacotes && D.pacotes.sp && D.pacotes.sp.on) spLogo();
     h += '<div class="work-head"><h1>Pacotes</h1></div><p class="work-lead">Monte e baixe as propostas comerciais da Televisão Studio. Todos os valores e textos são editáveis, e a prévia da proposta muda na hora. Toque em “Salvar alterações” para guardar.</p>' +
       '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Proposta de pacotes</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
-      '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>Criar seu Podcast</b><small>Gravação de 2h ou 4h + cortes para redes sociais</small></button>' +
+      '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>CRIATIVO STUDIO</b><small>Gravação de 2h ou 4h + cortes para redes sociais</small></button>' +
       '<button data-pk-w="contrato" aria-pressed="' + (w === 'contrato') + '"><b>Contrato</b><small>Contrato de veiculação com os dados do anunciante</small></button>' +
       '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button></div>';
     if (w === 'studio') return h + lpPanel();
@@ -741,7 +741,7 @@ window.TVS_PANEL_START = function () {
   }
   function pkView() {
     var pv = pkPages(ST.pk).map(function (svg, i) { return '<img src="' + svgUrl(svg) + '" alt="Página ' + (i + 1) + '">'; }).join('');
-    sheet.innerHTML = '<div class="sheet-box wide pk-sheet"><div class="sheet-head"><h2>' + (ST.pk === 'contrato' ? (ctrD().tipo === 'podcast' ? 'Contrato de gravação de podcast' : 'Contrato de veiculação') : ST.pk === 'podcast' ? 'Proposta · Criar seu Podcast' : 'Proposta comercial · Pacotes') + '</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div><div class="pk-full">' + pv + '</div>' +
+    sheet.innerHTML = '<div class="sheet-box wide pk-sheet"><div class="sheet-head"><h2>' + (ST.pk === 'contrato' ? (ctrD().tipo === 'podcast' ? 'Contrato de gravação de podcast' : 'Contrato de veiculação') : ST.pk === 'podcast' ? 'Proposta · Criativo Studio' : 'Proposta comercial · Pacotes') + '</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div><div class="pk-full">' + pv + '</div>' +
       '<div class="rv-acts"><button class="btn btn-primary" data-pk-dl>Baixar proposta (PDF)</button></div></div>';
     sheet.hidden = false; document.body.style.overflow = 'hidden';
   }
@@ -3956,7 +3956,7 @@ window.TVS_PANEL_START = function () {
       tile('stories', live + ' no ar', 'Postar story', 'Foto ou vídeo que some sozinho.') +
       tile('videos', c.videos.length, 'Adicionar vídeo', 'Envie, grave na hora ou cole um link.') +
       tile('anunciantes', (c.advertisers || []).length, 'Anunciantes', 'Comerciais e matérias publicitárias.') +
-      tile('pacotes', 'PDF', 'Pacotes', 'Propostas comerciais: pacotes e Criar seu Podcast.') +
+      tile('pacotes', 'PDF', 'Pacotes', 'Propostas comerciais: pacotes e Criativo Studio.') +
       tile('assistente', 'IA', 'Assistente IA', 'Resumo do dia, perguntas, comercial, produção e Você no Studio.') +
       (isOwner() && !ST.viewAs ? tile('team', (ST.team || []).length, 'Equipe', 'Pessoas que ajudam a gerenciar o portal e o que cada uma acessa.') : '') +
       tile('prtv', window.TVS_PRTV.cfg(c.settings).on === false ? 'Desligada' : (window.TVS_PRTV.cfg(c.settings).modo === 'lista' ? (window.TVS_PRTV.cfg(c.settings).videos || []).length + ' vídeo(s)' : 'Canal todo'), 'Paulo Reis TV', 'A TV da parceria na página inicial: vídeos, textos e canal.') +
