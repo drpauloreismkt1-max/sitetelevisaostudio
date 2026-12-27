@@ -135,11 +135,11 @@ window.TVS_PANEL_START = function () {
       title: 'Comerciais', one: 'comercial', icon: 'ads',
       lead: '<button class="lnk" data-tab-go="anunciantes">‹ Voltar para Anunciantes</button><br>Aqui você muda a ordem em que os comerciais passam na TV do Início. Escolha em cada comercial onde ele aparece: na TV da página Início, na página Notícias, dentro das matérias e na página Ao vivo. Quando há mais de um comercial no mesmo espaço, eles se revezam. Visualizações e cliques aparecem em Métricas.',
       fields: [
-        { type: 'heading', name: '_h_pl', label: 'Onde este comercial aparece' },
-        { type: 'check', name: 'pl_tv', label: 'TV da página Início (em sequência com os outros)', def: '1' },
-        { type: 'check', name: 'pl_news', label: 'Página Notícias (entre a manchete e “Mais notícias”)' },
-        { type: 'check', name: 'pl_art', label: 'Dentro das matérias (no fim do texto)' },
-        { type: 'check', name: 'pl_live', label: 'Página Ao vivo (abaixo dos programas)' },
+        { type: 'heading', name: '_h_pl', label: 'Espaços comerciais onde aparece' },
+        { type: 'check', name: 'pl_tv', label: 'TV Principal · página Início (um depois do outro)', def: '1' },
+        { type: 'check', name: 'pl_news', label: 'Vitrine Notícias · entre a manchete e “Mais notícias”' },
+        { type: 'check', name: 'pl_art', label: 'Rodapé da Matéria · no fim de todas as matérias' },
+        { type: 'check', name: 'pl_live', label: 'Vitrine Ao vivo · abaixo da grade do STUDIO+' },
         { type: 'select', name: 'advId', label: 'Anunciante', optsFn: advOpts },
         { type: 'heading', name: '_h_ct', label: 'Agendamento do contrato' },
         { type: 'date', name: 'ctStart', label: 'Início da veiculação', defFn: ctToday },
@@ -237,7 +237,7 @@ window.TVS_PANEL_START = function () {
   IC.news = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>';
   IC.chart = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
   ST.mper = '30d';
-  var AD_PL = [['tv', 'TV do Início'], ['news', 'Notícias'], ['art', 'Matérias'], ['live', 'Ao vivo']];
+  var AD_PL = [['tv', 'TV Principal'], ['news', 'Vitrine Notícias'], ['art', 'Rodapé da Matéria'], ['live', 'Vitrine Ao vivo']];
   function adOn(it, p) { return it.pl_tv === undefined ? p === 'tv' : it['pl_' + p] === '1'; }
   function adPlacesTxt(it) { var l = AD_PL.filter(function (p) { return adOn(it, p[0]); }).map(function (p) { return p[1]; }); return l.length ? l.join(', ') : 'Não aparece em nenhum lugar'; }
   function adStats() { try { return JSON.parse(localStorage.getItem('tvs_adstats') || '{}') || {}; } catch (e) { return {}; } }
@@ -1879,36 +1879,169 @@ window.TVS_PANEL_START = function () {
       api({ action: 'news_head', id: n.id, on: on ? '1' : '0', img: img }).catch(function () {});
     });
   }
+  /* ---------- Anunciantes: espaços comerciais, clientes, patrocínios e conteúdo da casa ---------- */
+  var AN_SP = [
+    { k: 'tv', n: 'TV Principal', ic: 'tv', onde: 'Página Início · a TV no topo', modo: 'Fila: um depois do outro', fmt: 'vídeo ou YouTube, de 15 a 60 s' },
+    { k: 'news', n: 'Vitrine Notícias', ic: 'news', onde: 'Notícias · entre a manchete e “Mais notícias”', modo: 'Revezamento: um por visita', fmt: 'arte 16:9 ou vídeo curto sem som' },
+    { k: 'art', n: 'Rodapé da Matéria', ic: 'pen', onde: 'Fim de todas as matérias', modo: 'Revezamento: um por visita', fmt: 'arte 16:9 ou vídeo curto sem som' },
+    { k: 'live', n: 'Vitrine Ao vivo', ic: 'live', onde: 'Ao vivo · abaixo da grade do STUDIO+', modo: 'Revezamento: um por visita', fmt: 'arte 16:9 ou vídeo curto sem som' }
+  ];
+  var AN = { f: 'todos', sp: null, w: null };
+  function anSpName(k) { for (var i = 0; i < AN_SP.length; i++) if (AN_SP[i].k === k) return AN_SP[i].n; return k; }
+  function anEnd(it) { return it.ctStart ? ctEnd(it.ctStart, it.ctMonths) : ''; }
+  function anSt(it) { var e = anEnd(it), l = e ? ctLeft(e) : null; return { e: e, l: l, st: !e ? 'none' : l < 0 ? 'exp' : l <= 5 ? 'soon' : 'ok' }; }
+  function anOnAir(it) { return !it.paused; }
+  function anMatch(it) {
+    var s = anSt(it).st;
+    return AN.f === 'todos' || (AN.f === 'ar' && anOnAir(it)) || (AN.f === 'pausado' && !anOnAir(it)) || (AN.f === 'vencendo' && (s === 'soon' || s === 'exp'));
+  }
+  function anInSp(k) { return (ST.content.commercials || []).filter(function (it) { return anOnAir(it) && adOn(it, k); }); }
+  function anWhen(it) {
+    var s = anSt(it);
+    if (s.st === 'none') return 'sem prazo';
+    if (s.st === 'exp') return 'venceu em ' + ctBR(s.e);
+    if (s.st === 'soon') return s.l === 0 ? 'vence hoje' : s.l === 1 ? 'vence amanhã' : 'vence em ' + s.l + ' dias';
+    return 'até ' + ctBR(s.e);
+  }
+  function anPiece(it, kind) {
+    var s = anSt(it), off = kind === 'com' && !anOnAir(it), warn = s.st === 'soon' || s.st === 'exp';
+    var src = kind === 'com' ? ({ upload: (it.fileKind === 'image' ? 'Imagem' : 'Vídeo'), youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' }[it.source] || 'Peça') + (it.link ? ' · com link' : '') : 'Em Notícias';
+    var h = '<div class="an-pc' + (off ? ' off' : '') + '"><div class="an-pr"><span class="adv-k ' + kind + '">' + (kind === 'com' ? 'Comercial' : 'Publicidade') + '</span><div class="an-tx"><b>' + esc(it.title || 'Sem título') + '</b>' +
+      '<small class="' + (warn ? 'w' : '') + '">' + (kind === 'com' ? (off ? 'Pausado' : 'No ar') + ' · ' : '') + esc(src) + ' · ' + esc(anWhen(it)) + '</small></div></div>';
+    if (kind === 'com') h += '<div class="an-pl">' + AN_SP.map(function (s2) { var on = adOn(it, s2.k); return '<button type="button" class="an-chip' + (on ? ' on' : '') + '" data-an-pl="' + s2.k + '" data-id="' + esc(it.id) + '" aria-pressed="' + on + '">' + s2.n + '</button>'; }).join('') + '</div>';
+    h += '<div class="an-acts"><button type="button" data-adv-edit="' + kind + ':' + esc(it.id) + '">' + ico('edit') + 'Editar</button>' +
+      (kind === 'com' ? '<button type="button" data-an-pause="' + esc(it.id) + '">' + (off ? '▶ Retomar' : '❚❚ Pausar') + '</button>' : '') +
+      '<button type="button" class="d" data-an-del="' + kind + ':' + esc(it.id) + '">' + ico('trash') + 'Apagar</button></div></div>';
+    return h;
+  }
+  function anRows(list) {
+    var st = adStats(), rows = '', tv = 0, tc = 0, nf = function (x) { return Math.round(x).toLocaleString('pt-BR'); };
+    list.forEach(function (it) {
+      AN_SP.forEach(function (s) { if (!adOn(it, s.k)) return; var x = (st[it.id] || {})[s.k] || { v: 0, c: 0 }; tv += x.v || 0; tc += x.c || 0; rows += '<tr><td>' + esc(it.title || 'Comercial') + '<br><small>' + s.n + '</small></td><td class="r">' + nf(x.v || 0) + '</td><td class="r">' + nf(x.c || 0) + '</td></tr>'; });
+    });
+    return { rows: rows, v: tv, c: tc, nf: nf };
+  }
   function renderAnunciantes() {
     var c = ST.content, advs = c.advertisers || [];
-    var coms = function (id) { return (c.commercials || []).filter(function (it) { return (it.advId || '') === id; }); };
-    var spons = function (id) { return (c.news || []).filter(function (n) { return n.sponsored && (n.advId || '') === id; }); };
-    var piece = function (kind, it) {
-      var sub = (kind === 'com' ? adPlacesTxt(it) : 'Em Notícias · ' + fmtDate(it.created)) + (it.ctStart ? ' · até ' + ctBR(ctEnd(it.ctStart, it.ctMonths)) : '');
-      return '<div class="adv-it"><span class="adv-k ' + kind + '">' + (kind === 'com' ? 'Comercial' : 'Matéria publicitária') + '</span><div class="adv-tx"><b>' + esc(it.title || 'Sem título') + '</b><small>' + esc(sub) + '</small></div>' +
-        '<button class="icon-btn" data-adv-edit="' + kind + ':' + esc(it.id) + '" aria-label="Editar">' + ico('edit') + '</button></div>';
-    };
+    var advOk = function (id) { return !!id && advs.some(function (x) { return x.id === id; }); }; /* peça com anunciante que não existe mais conta como da casa */
+    var coms = function (id) { return (c.commercials || []).filter(function (it) { return id ? it.advId === id : !advOk(it.advId); }); };
+    var spons = function (id) { return (c.news || []).filter(function (n) { return n.sponsored && (id ? n.advId === id : !advOk(n.advId)); }); };
+    var canPk = tabAllowed(['pacotes']);
+    /* espaços comerciais */
+    var spaces = '<div class="an-spaces">' + AN_SP.map(function (s) {
+      var l = anInSp(s.k), pagos = l.filter(function (x) { return advOk(x.advId); }).length, casa = l.length - pagos;
+      return '<button type="button" class="an-sp' + (AN.sp === s.k ? ' on' : '') + '" data-an-sp="' + s.k + '" aria-expanded="' + (AN.sp === s.k) + '"><span class="an-ic">' + ico(s.ic) + '</span><b>' + s.n + '</b><small>' + esc(s.onde) + '</small>' +
+        (pagos ? '<span class="an-st sold">' + pagos + ' cliente' + (pagos > 1 ? 's' : '') + (casa ? ' + ' + casa + ' da casa' : '') + '</span>' : '<span class="an-st free">Livre para venda' + (casa ? ' · ' + casa + ' da casa' : '') + '</span>') + '</button>';
+    }).join('') + '</div>';
+    if (AN.sp) {
+      var s0 = AN_SP.filter(function (x) { return x.k === AN.sp; })[0], l0 = anInSp(AN.sp);
+      spaces += '<div class="an-panel"><h3>' + s0.n + '</h3><p>' + esc(s0.onde) + '<br><b>' + s0.modo + '</b> · formato ideal: ' + s0.fmt + '</p>' +
+        (l0.length ? l0.map(function (it, i) { var a = advs.find(function (x) { return x.id === it.advId; }); return '<div class="an-q"><span class="n">' + (i + 1) + '</span><div class="an-tx"><b>' + esc(it.title || 'Comercial') + '</b><small>' + (a ? esc(a.name) + ' · ' + esc(anWhen(it)) : 'Conteúdo da casa') + '</small></div><button type="button" class="icon-btn" data-adv-edit="com:' + esc(it.id) + '" aria-label="Editar">' + ico('edit') + '</button></div>'; }).join('') : '<p class="an-empty">Nenhum anúncio aqui. Espaço livre para venda.</p>') +
+        (AN.sp === 'tv' && l0.length > 1 ? '<button type="button" class="lnk" data-tab-go="commercials">Mudar a ordem de exibição na TV Principal ›</button>' : '') +
+        '<button type="button" class="btn btn-primary an-full" data-an-new="' + s0.k + '">+ Anúncio neste espaço</button></div>';
+    }
+    /* clientes */
     var card = function (a) {
-      var cl = coms(a.id), sl = spons(a.id);
-      return '<div class="adv-card' + (ctAdvAlert(a.id) ? ' ct-alert' : '') + '"><div class="adv-hd"><div>' + ctAdvTag(a.id) + '<h3>' + esc(a.name) + '</h3>' + (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>' +
-        '<div class="adv-hb"><button class="icon-btn" data-adv-edit="adv:' + esc(a.id) + '" aria-label="Editar anunciante">' + ico('edit') + '</button><button class="icon-btn danger" data-adv-del="' + esc(a.id) + '" aria-label="Excluir anunciante">' + ico('trash') + '</button></div></div>' +
-        '<p class="adv-cnt">' + cl.length + ' comercia' + (cl.length === 1 ? 'l' : 'is') + ' · ' + sl.length + ' matéria' + (sl.length === 1 ? '' : 's') + ' publicitária' + (sl.length === 1 ? '' : 's') + '</p>' +
-        (cl.length || sl.length ? '<div class="adv-list">' + cl.map(function (x) { return piece('com', x); }).join('') + sl.map(function (x) { return piece('pat', x); }).join('') + '</div>' : '') +
-        '<div class="adv-add"><button class="btn btn-primary" data-adv-new="com:' + esc(a.id) + '">+ Comercial</button><button class="btn btn-ghost" data-adv-new="pat:' + esc(a.id) + '">+ Matéria publicitária</button></div></div>';
+      var cl = coms(a.id), sl = spons(a.id), all = cl.concat(sl);
+      var vis = cl.filter(anMatch).map(function (x) { return anPiece(x, 'com'); }).join('') + sl.filter(function (x) { return AN.f !== 'pausado' && anMatch(x); }).map(function (x) { return anPiece(x, 'pat'); }).join('');
+      if (AN.f !== 'todos' && !vis) return '';
+      var al = ctAdvAlert(a.id), ends = all.map(anEnd).filter(Boolean).sort(), last = ends[ends.length - 1];
+      var tag = al ? '<span class="an-ct w">' + esc(al.label) + '</span>' : last ? '<span class="an-ct">Contrato até ' + ctBR(last) + '</span>' : '<span class="an-ct n">Sem prazo cadastrado</span>';
+      var r = anRows(cl);
+      return '<div class="an-card' + (al ? ' alert' : '') + '"><div class="an-ch"><div class="an-av">' + esc((a.name || '?').trim().charAt(0).toUpperCase()) + '</div><div class="an-tx"><h3>' + esc(a.name) + '</h3>' +
+        (a.contact || a.phone ? '<small>' + esc([a.contact, a.phone].filter(Boolean).join(' · ')) + '</small>' : '') + tag + '</div>' +
+        '<button type="button" class="icon-btn" data-adv-edit="adv:' + esc(a.id) + '" aria-label="Editar cliente">' + ico('edit') + '</button><button type="button" class="icon-btn danger" data-adv-del="' + esc(a.id) + '" aria-label="Excluir cliente">' + ico('trash') + '</button></div>' +
+        (vis ? '<div class="an-pcs">' + vis + '</div>' : '<p class="an-empty">Nenhum anúncio ainda.</p>') +
+        '<div class="an-add"><button type="button" data-an-new="" data-cli="' + esc(a.id) + '">+ Anúncio</button><button type="button" data-adv-new="pat:' + esc(a.id) + '">+ Matéria paga</button></div>' +
+        (al ? '<button type="button" class="btn btn-ghost an-full an-renew" data-adv-edit="' + al.kind + ':' + esc(al.it.id) + '">Renovar contrato</button>' : '') +
+        (canPk ? '<button type="button" class="btn btn-ghost an-full" data-an-ctr="' + esc(a.id) + '">Gerar contrato ›</button>' : '') +
+        (cl.length ? '<details class="an-rep"><summary>Ver resultado do cliente ›</summary><table><tr><th>Peça · espaço</th><th class="r">Vistas</th><th class="r">Cliques</th></tr>' + r.rows +
+          '<tr class="t"><td>Total</td><td class="r">' + r.nf(r.v) + '</td><td class="r">' + r.nf(r.c) + '</td></tr></table></details>' : '') + '</div>';
     };
-    var orphanC = coms(''), orphanS = spons(''), ctPanel = ctPanelHTML();
-    return '<div class="work-head"><h1>Anunciantes</h1><button class="btn btn-primary" data-adv-new="adv:">' + ico('plus') + 'Novo anunciante</button></div>' +
-      '<p class="work-lead">Tudo o que cada cliente comprou fica junto: os <b>comerciais</b> (vídeo ou imagem que passa na TV do Início, em Notícias, dentro das matérias e no Ao vivo) e as <b>matérias publicitárias</b> (matérias pagas, que aparecem em Notícias). No site, o comercial leva a etiqueta laranja “Comercial” e a matéria publicitária, a etiqueta amarela “Publicidade”. O relatório de cada anunciante está em Métricas.</p>' +
+    var cards = advs.map(card).join('');
+    var orphanC = coms(''), orphanS = spons('');
+    var home = orphanC.filter(anMatch).map(function (x) { return anPiece(x, 'com'); }).join('') + orphanS.filter(function (x) { return AN.f !== 'pausado' && anMatch(x); }).map(function (x) { return anPiece(x, 'pat'); }).join('');
+    /* resultado por espaço */
+    var st = adStats(), rep = '<tr><th>Espaço</th><th class="r">Vistas</th><th class="r">Cliques</th><th class="r">Taxa</th></tr>';
+    AN_SP.forEach(function (s) { var v = 0, k = 0; (c.commercials || []).forEach(function (it) { var x = (st[it.id] || {})[s.k]; if (x) { v += x.v || 0; k += x.c || 0; } }); rep += '<tr><td>' + s.n + '</td><td class="r">' + (v ? v.toLocaleString('pt-BR') : '—') + '</td><td class="r">' + (k ? k.toLocaleString('pt-BR') : '—') + '</td><td class="r">' + (v ? (k / v * 100).toFixed(1).replace('.', ',') + '%' : '—') + '</td></tr>'; });
+    var fb = function (k, t) { return '<button type="button" class="chip" data-an-f="' + k + '" aria-pressed="' + (AN.f === k) + '">' + t + '</button>'; };
+    return '<div class="work-head"><h1>Anunciantes</h1><button type="button" class="btn btn-primary" data-an-new="">' + ico('plus') + 'Novo anúncio</button></div>' +
+      '<p class="work-lead">O que está livre para vender, o que cada cliente comprou e como está indo.</p>' +
+      '<div class="an-links"><button type="button" class="lnk" data-adv-new="adv:">+ Novo cliente</button>' + (canPk ? '<button type="button" class="lnk" data-tab-go="pacotes">Montar proposta (Pacotes) ›</button>' : '') + '</div>' +
+      '<h2 class="an-h">Espaços comerciais <span>toque para ver a fila</span></h2>' + spaces +
+      '<h2 class="an-h">Clientes</h2><div class="chips an-f">' + fb('todos', 'Todos') + fb('ar', 'No ar') + fb('pausado', 'Pausados') + fb('vencendo', 'Vencendo') + '</div>' +
+      (advs.length ? (cards || '<p class="an-empty">Nada neste filtro.</p>') : '<div class="empty"><strong>Nenhum cliente ainda</strong>Toque em “+ Novo cliente” para começar.</div>') +
+      '<h2 class="an-h">Patrocínios</h2><div class="an-pat">' +
+        '<button type="button" class="an-pa" data-adv-new="pat:">' + ico('news') + '<span><b>Matéria publicitária</b><small>Matéria paga em Notícias, com a etiqueta “Publicidade”</small></span><i>›</i></button>' +
+        (tabAllowed(['gastro']) ? '<button type="button" class="an-pa" data-tab-go="gastro">' + ico('star') + '<span><b>TOP 10 do Guia Gastronômico</b><small>Restaurantes parceiros pagos · aba Guia</small></span><i>›</i></button>' : '') +
+        (tabAllowed(['cultura']) ? '<button type="button" class="an-pa" data-tab-go="cultura">' + ico('star') + '<span><b>Agenda Cultural</b><small>Eventos patrocinados · aba Agenda Cultural</small></span><i>›</i></button>' : '') + '</div>' +
+      '<h2 class="an-h">Conteúdo da casa</h2><div class="an-card home"><div class="an-ch"><div class="an-av casa">TV</div><div class="an-tx"><h3>Suas peças próprias</h3><small>Televisão Studio e Dr. Paulo Reis. Não entram em relatório de cliente. Para passar uma peça para um cliente, toque em Editar e escolha o anunciante.</small></div></div>' +
+        (home ? '<div class="an-pcs">' + home + '</div>' : '<p class="an-empty">' + (orphanC.length || orphanS.length ? 'Nada neste filtro.' : 'Nenhuma peça própria.') + '</p>') +
+        '<div class="an-add"><button type="button" data-an-new="" data-cli="casa">+ Peça própria</button></div></div>' +
+      ctPanelHTML() +
+      '<h2 class="an-h">Resultado por espaço</h2><div class="an-card"><table class="an-tb">' + rep + '</table><p class="an-note">Visualizações e cliques reais dos comerciais. Ajuda a definir o preço de cada espaço.</p></div>' +
       '<details class="adv-help"><summary>Qual a diferença entre Comercial e Matéria publicitária?</summary><div class="adv-hg">' +
-        '<div><span class="adv-k com">Comercial</span><p><b>É o anúncio pronto do cliente</b>: um vídeo ou uma imagem, como na TV.</p><ul><li>Passa na TV do Início, em Notícias, no fim das matérias e no Ao vivo. Você escolhe onde.</li><li>Quando há vários no mesmo espaço, eles se revezam.</li><li>Pode levar para o WhatsApp ou o site do cliente.</li><li>No site, leva a etiqueta laranja “Comercial”.</li><li>Mede visualizações e cliques.</li></ul><small>Exemplo: o vídeo de 30 segundos de uma loja anunciante.</small></div>' +
-        '<div><span class="adv-k pat">Matéria publicitária</span><p><b>É um texto em formato de notícia</b>, pago pelo cliente, para contar a história dele com mais detalhes.</p><ul><li>Aparece na lista de Notícias, com foto, título e texto.</li><li>Leva sempre a etiqueta “Publicidade”, para o leitor saber que é conteúdo pago.</li><li>Não passa pela fila da Redação: é cadastrada pela equipe comercial.</li><li>Mede quantas vezes foi lida.</li></ul><small>Exemplo: “Padaria lança pão de queijo recheado”.</small></div>' +
-        '</div><p class="adv-hn">No site, cada um tem sua etiqueta: <span class="adv-k com">Comercial</span> em laranja e <span class="adv-k pat">Publicidade</span> em amarelo. As duas avisam ao visitante que é conteúdo pago.</p></details>' +
-      '<button class="pk-go" data-tab-go="pacotes">' + ico('box') + '<span><b>Pacotes e propostas comerciais</b><small>Monte a proposta para o cliente e baixe em PDF</small></span><i>›</i></button>' +
-      ctPanel +
-      '<div class="adv-links"><button class="lnk" data-tab-go="commercials">Mudar a ordem dos comerciais na TV ›</button><button class="lnk" data-tab-go="metrics">Ver relatório por anunciante ›</button></div>' +
-      (advs.length ? '<div class="adv-grid">' + advs.map(card).join('') + '</div>' : '<div class="empty"><strong>Nenhum anunciante ainda</strong>Toque em “Novo anunciante” para começar.</div>') +
-      (orphanC.length || orphanS.length ? '<div class="adv-card adv-orf"><div class="adv-hd"><div><h3>Sem anunciante</h3><small>Abra e escolha o anunciante de cada peça.</small></div></div><div class="adv-list">' + orphanC.map(function (x) { return piece('com', x); }).join('') + orphanS.map(function (x) { return piece('pat', x); }).join('') + '</div><div class="adv-add"><button class="btn btn-ghost" data-adv-new="com:">+ Comercial sem anunciante</button></div></div>' : '');
+        '<div><span class="adv-k com">Comercial</span><p><b>É o anúncio pronto do cliente</b>: um vídeo ou uma imagem. Passa nos espaços comerciais que você marcar; quando há vários no mesmo espaço, eles se revezam.</p></div>' +
+        '<div><span class="adv-k pat">Matéria publicitária</span><p><b>É um texto em formato de notícia</b>, pago pelo cliente. Aparece em Notícias, sempre com a etiqueta “Publicidade”.</p></div></div></details>';
   }
+  function anWizard() {
+    var W = AN.w, c = ST.content, advs = c.advertisers || [];
+    var bar = '<div class="an-steps">' + [1, 2].map(function (i) { return '<i class="' + (i <= W.step ? 'on' : '') + '"></i>'; }).join('') + '<i></i></div>';
+    var opt = function (attr, v, on, ic, t, s) { return '<button type="button" class="an-opt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(v) + '">' + ico(ic) + '<span><b>' + esc(t) + '</b><small>' + esc(s) + '</small></span><em>' + (on ? '✓' : '') + '</em></button>'; };
+    var body;
+    if (W.step === 1) body = '<h3>1. Para qual cliente?</h3><p class="an-sub">Escolha o cliente ou marque como conteúdo da casa.</p>' +
+      advs.map(function (a) { var al = ctAdvAlert(a.id); return opt('data-an-wc', a.id, W.cli === a.id, 'ads', a.name, al ? al.label : (a.contact || 'Cliente')); }).join('') +
+      opt('data-an-wc', 'casa', W.cli === 'casa', 'tv', 'Conteúdo da casa', 'Peça própria, sem cliente') +
+      '<button type="button" class="an-opt" data-adv-new="adv:">' + ico('plus') + '<span><b>Novo cliente</b><small>Cadastre primeiro o cliente; depois volte em “+ Novo anúncio”.</small></span></button>' +
+      '<button type="button" class="btn btn-primary an-full" data-an-wn' + (W.cli ? '' : ' disabled') + '>Continuar</button>';
+    else body = '<h3>2. Onde vai aparecer?</h3><p class="an-sub">Pode marcar mais de um espaço. No próximo passo você envia o vídeo ou a arte, o link e o período do contrato.</p>' +
+      AN_SP.map(function (s) { var n = anInSp(s.k).filter(function (x) { return advs.some(function (y) { return y.id === x.advId; }); }).length; return opt('data-an-wp', s.k, W.pl.indexOf(s.k) > -1, s.ic, s.n, s.onde + ' · ' + s.fmt + (n ? ' · ' + n + ' cliente(s) no revezamento' : ' · livre')); }).join('') +
+      '<div class="an-add"><button type="button" data-an-wb>Voltar</button></div><button type="button" class="btn btn-primary an-full" data-an-wn' + (W.pl.length ? '' : ' disabled') + '>Continuar</button>';
+    sheet.innerHTML = '<div class="sheet-box an-wiz"><div class="sheet-head"><h2>Novo anúncio</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div>' + bar + body + '</div>';
+    sheet.hidden = false; document.body.style.overflow = 'hidden';
+  }
+  function anWizardEnd() {
+    var W = AN.w; closeSheet(); AN.w = null;
+    openForm('commercials', null);
+    FORM.values.advId = W.cli === 'casa' ? '' : W.cli;
+    AN_SP.forEach(function (s) { FORM.values['pl_' + s.k] = W.pl.indexOf(s.k) > -1 ? '1' : ''; });
+    drawForm();
+  }
+  sheet.addEventListener('click', function (e) {
+    if (!AN.w) return; var t;
+    if ((t = e.target.closest('[data-an-wc]'))) { AN.w.cli = t.getAttribute('data-an-wc'); return anWizard(); }
+    if ((t = e.target.closest('[data-an-wp]'))) { var k = t.getAttribute('data-an-wp'), i = AN.w.pl.indexOf(k); if (i > -1) AN.w.pl.splice(i, 1); else AN.w.pl.push(k); return anWizard(); }
+    if (e.target.closest('[data-an-wb]')) { AN.w.step = 1; return anWizard(); }
+    if ((t = e.target.closest('[data-an-wn]'))) { if (t.disabled) return; if (AN.w.step === 1) { AN.w.step = AN.w.pl.length ? 2 : 2; return anWizard(); } return anWizardEnd(); }
+    if (e.target.closest('[data-adv-new="adv:"]')) { AN.w = null; closeSheet(); openForm('advertisers', null); }
+  });
+  work.addEventListener('click', function (e) {
+    var t;
+    if ((t = e.target.closest('[data-an-sp]'))) { var k = t.getAttribute('data-an-sp'); AN.sp = AN.sp === k ? null : k; render(); return; }
+    if ((t = e.target.closest('[data-an-f]'))) { AN.f = t.getAttribute('data-an-f'); render(); return; }
+    if ((t = e.target.closest('[data-an-new]'))) {
+      var sp = t.getAttribute('data-an-new'), cli = t.getAttribute('data-cli') || null;
+      AN.w = { step: cli ? 2 : 1, cli: cli, pl: sp ? [sp] : [] };
+      if (cli && sp) return anWizardEnd();
+      return anWizard();
+    }
+    if ((t = e.target.closest('[data-an-ctr]'))) { ctrPick(t.getAttribute('data-an-ctr')); ST.pk = 'contrato'; ST.tab = 'pacotes'; render(); window.scrollTo(0, 0); return; }
+    if ((t = e.target.closest('[data-an-pl]'))) {
+      var id = t.getAttribute('data-id'), it = (ST.content.commercials || []).find(function (x) { return x.id === id; }), pl = t.getAttribute('data-an-pl'), on = !adOn(it, pl);
+      api({ action: 'com_patch', id: id, field: 'pl_' + pl, v: on ? '1' : '' }).then(function () { toast(on ? 'Passa a aparecer em ' + anSpName(pl) + '.' : 'Saiu de ' + anSpName(pl) + '.'); render(); }).catch(function (er) { toast(er.message, true); });
+      return;
+    }
+    if ((t = e.target.closest('[data-an-pause]'))) {
+      var pid = t.getAttribute('data-an-pause'), pit = (ST.content.commercials || []).find(function (x) { return x.id === pid; }), np = !pit.paused;
+      api({ action: 'com_patch', id: pid, field: 'paused', v: np ? '1' : '' }).then(function () { toast(np ? 'Pausado: saiu do site, mas não foi apagado.' : 'Voltou ao ar.'); render(); }).catch(function (er) { toast(er.message, true); });
+      return;
+    }
+    if ((t = e.target.closest('[data-an-del]'))) {
+      if (!armed(t)) return;
+      var pp = t.getAttribute('data-an-del').split(':');
+      api({ action: 'delete', col: pp[0] === 'com' ? 'commercials' : 'news', id: pp[1] }).then(function (j) { toast(j.msg || 'Excluído.'); render(); }).catch(function (er) { toast(er.message, true); });
+    }
+  });
   work.addEventListener('click', function (e) {
     var t = e.target.closest('[data-adv-new], [data-adv-edit], [data-adv-del]'); if (!t) return;
     var c = ST.content;
