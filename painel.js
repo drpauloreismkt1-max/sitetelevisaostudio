@@ -3124,6 +3124,7 @@ window.TVS_PANEL_START = function () {
     return PR_CSS +
       '<section class="pr-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span>' + ['5 jornalistas', '5 advogados', '5 administradores'].map(tag).join('') + '</div>' +
       '<h1>Departamento Administração</h1><p>15 agentes de IA revisam tudo o que acontece no portal, de hora em hora, dia e noite. Plantão, matérias de Saúde e do Dr. Paulo Reis só vão ao ar depois da aprovação deles; o resto é auditado logo depois de publicado. Eles corrigem sozinhos português, título e crédito de fonte e tiram do ar o que tiver risco jurídico, sempre avisando você aqui.</p></section>' +
+      (isOwner() && !ST.viewAs ? '<button type="button" class="btn btn-primary" data-tab="atividade" style="margin:4px 0 14px">' + ico('users') + ' Atividade da equipe: o que os colaboradores fizeram</button>' : '') +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : ADD.err ? '<span class="rd-flag">' + esc(ADD.err) + '</span>' : !ADD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje.ok || 0) + '</b><span>matérias aprovadas hoje</span></div><div class="rd-stat"><b>' + (d.hoje.corrigida || 0) + '</b><span>corrigidas hoje</span></div><div class="rd-stat"><b>' + (d.hoje.retirada || 0) + '</b><span>tiradas do ar hoje</span></div><div class="rd-stat"><b>' + d.fila.length + '</b><span>esperando revisão antes de publicar</span></div></div>' +
       '<section class="rd-sec"><h2 class="sec-title" style="display:flex;align-items:center;gap:10px">Alertas' + (abertos ? ' <span class="pr-st wt">' + abertos + ' novo' + (abertos > 1 ? 's' : '') + '</span>' : '') + '</h2><div class="pr-card">' +
@@ -3778,9 +3779,9 @@ window.TVS_PANEL_START = function () {
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['administracao', 'Administração', 'shield'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
-    ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['institucional', 'Quem somos e Política', 'news'], ['team', 'Equipe', 'users'], ['atividade', 'Atividade da equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
+    ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['institucional', 'Quem somos e Política', 'news'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
 
   /* ---------- Navegação ---------- */
@@ -3798,6 +3799,10 @@ window.TVS_PANEL_START = function () {
       return '<button data-tab="' + t[0] + '"' + (ST.tab === t[0] ? ' aria-current="page"' : '') + '>' + ico(t[2]) + t[1] + (t[0] === 'messages' && unread ? '<span class="n">' + unread + '</span>' : '') + (t[0] === 'anunciantes' && ST.content && ctList().filter(function (x) { return x.st === 'soon' || x.st === 'exp'; }).length ? '<span class="n">' + ctList().filter(function (x) { return x.st === 'soon' || x.st === 'exp'; }).length + '</span>' : '') + (t[0] === 'aovivo' && ST.content && spAlerts(ST.content).length ? '<span class="n">' + spAlerts(ST.content).length + '</span>' : '') + (t[0] === 'plantao' && (ST.content.drafts || []).filter(function (d) { return d.plantao; }).length ? '<span class="n">' + (ST.content.drafts || []).filter(function (d) { return d.plantao; }).length + '</span>' : '') + (t[0] === 'publico' && pendCount() ? '<span class="n">' + pendCount() + '</span>' : '') + ((t[0] === 'redacao' || t[0] === 'brasilia') && ST.content && pendDep(t[0] === 'brasilia' ? 'bm' : 'rd') ? '<span class="n">' + pendDep(t[0] === 'brasilia' ? 'bm' : 'rd') + '</span>' : '') + '</button>';
     }).join('');
   }
+  work.addEventListener('click', function (e) { // botões de atalho dentro das abas (ex.: Atividade da equipe na Administração)
+    var b = e.target.closest && e.target.closest('button[data-tab]'); if (!b || !work.contains(b)) return;
+    ST.tab = b.getAttribute('data-tab'); render(); window.scrollTo(0, 0);
+  });
   nav.addEventListener('click', function (e) {
     var b = e.target.closest('[data-tab]'); if (!b) return;
     ST.tab = b.getAttribute('data-tab'); render(); work.focus({ preventScroll: true }); window.scrollTo(0, 0);
