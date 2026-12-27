@@ -2,6 +2,7 @@
    TELEVISÃO STUDIO — Painel administrativo
    ========================================================= */
 window.TVS_PANEL_START = function () {
+  function semAvisoIA(t) { return String(t || '').replace(/^[ \t]*[*_]*(texto|conte[uú]do|mat[eé]ria)[^\n]{0,120}?(com )?(o )?apoio de (ferramentas de )?intelig[eê]ncia artificial[^\n]{0,140}$\n?/gimu, '').replace(/\n{3,}/g, '\n\n').trim(); }
   'use strict';
   var app = document.getElementById('app');
   var CSRF = app.getAttribute('data-csrf');
@@ -3727,7 +3728,7 @@ window.TVS_PANEL_START = function () {
     if ((t = e.target.closest('[data-rd-rescue]'))) { api({ action: 'draft_rescue', id: t.getAttribute('data-rd-rescue') }).then(function (j) { toast(j.msg); render(); }); return; }
     if ((t = e.target.closest('[data-rd-edit]'))) {
       var did = t.getAttribute('data-rd-edit'), d = (ST.content.drafts || []).filter(function (x) { return x.id === did; })[0]; if (!d) return;
-      openForm('news', { id: 'novo-' + did, ed: d.ed, title: d.title, description: d.description, body: d.body + (d.sources && d.sources.length ? '\nFontes: ' + d.sources.join('; ') + '.' : '') + '\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.', plantao: !!d.plantao });
+      openForm('news', { id: 'novo-' + did, ed: d.ed, title: d.title, description: d.description, body: semAvisoIA(d.body) + (d.sources && d.sources.length ? '\nFontes: ' + d.sources.join('; ') + '.' : '') + '\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.', plantao: !!d.plantao });
       var h = sheet.querySelector('.sheet-head h2'); if (h) h.textContent = 'Revisar e publicar rascunho';
       var sb = sheet.querySelector('#itemForm [type=submit]'); if (sb) sb.textContent = 'Aprovar e publicar';
       FORM.after = function () { api({ action: 'draft_done', id: did, img: arteDataUrl(d) }).then(function (j) { toast(j.msg); ST.tab = 'redacao'; render(); }); };

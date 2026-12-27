@@ -25,6 +25,12 @@ const HEAD = "<?php http_response_code(404); exit; ?>\n";
 const VID = ['video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm', 'video/x-m4v' => 'm4v', 'video/3gpp' => '3gp'];
 const IMG = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
 
+/* tira do texto que o agente mandou qualquer aviso de IA (o portal coloca o aviso uma única vez, no fim, depois das Fontes) */
+function semAvisoIA(string $t): string {
+  $t = preg_replace('/^[ \t]*[*_]*(texto|conte[uú]do|mat[eé]ria)[^\n]{0,120}?(com )?(o )?apoio de (ferramentas de )?intelig[eê]ncia artificial[^\n]{0,140}$\n?/imu', '', $t);
+  return trim(preg_replace("/\n{3,}/", "\n\n", (string)$t));
+}
+
 function out(array $a, int $code = 200): never { http_response_code($code); sendJson((string)json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
 function sendJson(string $j): never {
   // velocidade: o servidor não comprime JSON sozinho; comprime aqui quando o navegador aceita (o conteúdo público tem ~2 MB)
@@ -232,7 +238,7 @@ function autoRun(): void {
       if (!$pick) continue;
       $d = $pick['d']; $nid = bin2hex(random_bytes(6)); $edN = AUTO_EDS[$d['ed']];
       $file = autoArte((string)$d['title'], $edN);
-      $body = (string)$d['body'] . (!empty($d['sources']) ? "\nFontes: " . implode('; ', (array)$d['sources']) . '.' : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.";
+      $body = semAvisoIA((string)$d['body']) . (!empty($d['sources']) ? "\nFontes: " . implode('; ', (array)$d['sources']) . '.' : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.";
       $n = ['id' => $nid, 'created' => time(), 'ed' => $d['ed'], 'title' => $d['title'], 'description' => $d['description'] ?? '', 'body' => $body, 'plantao' => $pl, 'head' => false, 'author' => '', 'editor' => '', 'sponsored' => false,
         'video' => $d['video'] ?? '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'auto' => $dep] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
       $pb = rd('publico') ?: [];
@@ -520,7 +526,7 @@ function culPublicaAgora(array $m): ?array {
   $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
   if (!is_array($st) || !isset($st['content'])) return null;
   $nid = bin2hex(random_bytes(6)); $file = autoArte((string)$m['title'], 'Agenda Cultural');
-  $full = $m['body'] . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $m['fontes'])) . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . CUL_AVISO;
+  $full = semAvisoIA($m['body']) . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $m['fontes'])) . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . CUL_AVISO;
   $n = ['id' => $nid, 'created' => time(), 'ed' => 'entretenimento', 'title' => $m['title'], 'description' => $m['description'], 'body' => $full, 'plantao' => false, 'head' => false, 'author' => CUL_SIGN, 'editor' => '', 'sponsored' => false,
     'video' => '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'cul', 'tags' => ['Agenda Cultural'], 'ext' => $m['ext']] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
   $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
@@ -1171,7 +1177,7 @@ switch ($a) {
       foreach (array_slice($in, 0, 30) as $i => $d) {
         if (!is_array($d)) { $bad[] = $i; continue; }
         $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($d['ext'] ?? ''));
-        $title = $tx($d['title'] ?? '', 140); $body = mb_substr(trim(strip_tags((string)($d['body'] ?? ''))), 0, 15000);
+        $title = $tx($d['title'] ?? '', 140); $body = semAvisoIA(mb_substr(trim(strip_tags((string)($d['body'] ?? ''))), 0, 15000));
         $ed = (string)($d['ed'] ?? '');
         if ($ext === '' || $title === '' || $body === '' || !in_array($ed, $EDS, true)) { $bad[] = $i; continue; }
         if (in_array($ext, $seen, true)) { $dup++; continue; }
@@ -1255,7 +1261,7 @@ switch ($a) {
       if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
       $nid = bin2hex(random_bytes(6)); $sign = trim((string)($P['cfg']['sign'] ?? '')) ?: PR_SIGN;
       if (admGate()) { // revisão da Administração antes de ir ao ar
-        $full = $body . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . PR_AVISO;
+        $full = semAvisoIA($body) . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . PR_AVISO;
         $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => $sign, 'editor' => '', 'sponsored' => false,
           'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'pr', 'tags' => $tags, 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
         $AD = admdep(); $AD['fila'][] = ['id' => $nid, 'tipo' => 'pr', 'at' => time(), 'pauta' => $pid, 'n' => $n, 'risco' => $risco]; $AD['fila'] = array_slice($AD['fila'], -40);
@@ -1271,7 +1277,7 @@ switch ($a) {
         prParaEspera($P, ['ext' => $ext, 'title' => $title, 'description' => $desc, 'body' => $body . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . $src : '') . "\n" . PR_AVISO, 'video' => $video, 'file' => $file, 'tags' => $tags], $nid, 'Matéria manual do dia: se não for aprovada até as 20h, é publicada sozinha.');
         wr('prdep', $P); return ['espera' => true];
       }
-      $full = $body . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . PR_AVISO;
+      $full = semAvisoIA($body) . ($src !== '' ? "\nFonte: Dr. Paulo Reis — " . ($srcT !== '' ? $srcT . ' — ' : '') . $src : '') . ($file ? "\nImagem: reprodução do conteúdo original do Dr. Paulo Reis." : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . PR_AVISO;
       $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => $sign, 'editor' => '', 'sponsored' => false,
         'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'pr', 'tags' => $tags, 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
       $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
@@ -1520,7 +1526,7 @@ switch ($a) {
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
       if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
       $nid = bin2hex(random_bytes(6));
-      $full = $body . "\nFonte: canal oficial do evento — " . ($fonteT !== '' ? $fonteT : 'página oficial') . ' — ' . $fonte . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . SJ_AVISO;
+      $full = semAvisoIA($body) . "\nFonte: canal oficial do evento — " . ($fonteT !== '' ? $fonteT : 'página oficial') . ' — ' . $fonte . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.\n" . SJ_AVISO;
       $n = ['id' => $nid, 'created' => time(), 'ed' => 'sertanejo', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => SJ_SIGN, 'editor' => '', 'sponsored' => false,
         'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'sj', 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
       $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
@@ -1608,7 +1614,7 @@ switch ($a) {
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
       if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
       $nid = bin2hex(random_bytes(6));
-      $full = $body . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $fontes)) . "\nTexto produzido com apoio de inteligência artificial, checado e revisado pela equipe do DM2 em foco da Televisão Studio.\n" . DM2_AVISO;
+      $full = semAvisoIA($body) . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $fontes)) . "\nTexto produzido com apoio de inteligência artificial, checado e revisado pela equipe do DM2 em foco da Televisão Studio.\n" . DM2_AVISO;
       $n = ['id' => $nid, 'created' => time(), 'ed' => 'saude', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => DM2_SIGN, 'editor' => '', 'sponsored' => false,
         'video' => $video, 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'dm2', 'tags' => ['DM2 em foco', $tema], 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
       $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
