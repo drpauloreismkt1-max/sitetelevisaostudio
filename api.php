@@ -137,6 +137,66 @@ function uploadMax(): int {
   return min($c(ini_get('upload_max_filesize')), $c(ini_get('post_max_size')));
 }
 
+/* ---------- Atividade da equipe: registra o que os colaboradores fazem no painel (o dono fica de fora) ---------- */
+const ATV_CHAVES = ['settings' => 'Configurações do site', 'stories' => 'Stories da página inicial', 'commercials' => 'Comerciais da TV', 'programs' => 'Cortes da TV / programas', 'videos' => 'Vídeos', 'studios' => 'Studios',
+  'socials' => 'Redes sociais', 'grade' => 'Grade da TV', 'gradeWeek' => 'Grade semanal da TV', 'highlights' => 'Destaques', 'poll' => 'Enquete', 'comments' => 'Comentários (moderação)', 'tv' => 'TV ao vivo / STUDIO+',
+  'institucional' => 'Quem somos e Política editorial', 'advertisers' => 'Anunciantes'];
+const ATV_SENS = ['settings', 'socials', 'tv', 'institucional', 'advertisers'];
+function atvDisp(): string {
+  $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+  $so = preg_match('/iPhone/i', $ua) ? 'iPhone' : (preg_match('/iPad/i', $ua) ? 'iPad' : (preg_match('/Android/i', $ua) ? 'Android' : (preg_match('/Macintosh/i', $ua) ? 'Mac' : (preg_match('/Windows/i', $ua) ? 'Windows' : 'outro aparelho'))));
+  $nv = preg_match('/Edg\//', $ua) ? 'Edge' : (preg_match('/CriOS|Chrome\//', $ua) ? 'Chrome' : (preg_match('/FxiOS|Firefox\//', $ua) ? 'Firefox' : (preg_match('/Safari\//', $ua) ? 'Safari' : '')));
+  return $so . ($nv ? ' · ' . $nv : '');
+}
+/** grava uma ação; $nivel ('medio'/'alto') também vira alerta no painel e no relatório da Administração */
+function atvAdd(array $u, string $tipo, string $txt, string $nivel = ''): void {
+  if (($u['role'] ?? '') === 'owner' || $txt === '') return;
+  $mes = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m');
+  $quem = (string)($u['name'] ?? '') ?: (string)($u['user'] ?? '?'); $usr = (string)($u['user'] ?? '');
+  $massa = 0;
+  stEdit('atv-' . $mes, function ($L) use ($tipo, $txt, $nivel, $quem, $usr, &$massa) {
+    $L[] = ['t' => time(), 'u' => $usr, 'n' => $quem, 'tp' => $tipo, 'm' => mb_substr($txt, 0, 240), 'd' => atvDisp(), 's' => $nivel !== '' ? 1 : 0];
+    if ($tipo === 'publicou') {
+      $lim = time() - 600; $n = 0; $ja = false;
+      foreach ($L as $x) if (($x['u'] ?? '') === $usr && $x['t'] >= $lim) { if ($x['tp'] === 'publicou') $n++; if ($x['tp'] === 'massa') $ja = true; }
+      if ($n >= 5 && !$ja) { $massa = $n; $L[] = ['t' => time(), 'u' => $usr, 'n' => $quem, 'tp' => 'massa', 'm' => "Aprovou/publicou $n matérias em menos de 10 minutos", 'd' => atvDisp(), 's' => 1]; }
+    }
+    return count($L) > 6000 ? array_slice($L, -6000) : $L;
+  });
+  $al = [];
+  if ($nivel !== '') $al[] = [$nivel, "Equipe · $quem: $txt"];
+  if ($massa) $al[] = ['medio', "Equipe · $quem aprovou/publicou $massa matérias em menos de 10 minutos (aprovação em massa)."];
+  if ($al) locked(function () use ($al) { $A = admdep(); foreach ($al as $x) admAlert($A, $x[0], $x[1], 13); wr('admdep', $A); });
+}
+/** ações a partir de um momento (lê o mês atual e o anterior) */
+function atvLer(int $desde, string $usr = ''): array {
+  $tz = new DateTimeZone('America/Sao_Paulo'); $now = new DateTime('now', $tz); $out = [];
+  foreach ([(clone $now)->modify('first day of last month')->format('Y-m'), $now->format('Y-m')] as $m)
+    foreach (stRead('atv-' . $m) as $x) if (($x['t'] ?? 0) >= $desde && ($usr === '' || ($x['u'] ?? '') === $usr)) $out[] = $x;
+  return $out;
+}
+/** compara o estado do painel antes e depois de salvar e descreve o que mudou */
+function atvDiff($old, $new): array {
+  $o = json_decode(json_encode($old), true) ?: []; $n = json_decode(json_encode($new), true) ?: [];
+  $oc = $o['content'] ?? []; $nc = $n['content'] ?? []; $r = [];
+  $tit = fn($x) => mb_substr(trim((string)($x['title'] ?? $x['snap']['title'] ?? '(sem título)')), 0, 120);
+  $idx = function ($L) { $m = []; foreach ((array)$L as $x) if (is_array($x) && isset($x['id'])) $m[(string)$x['id']] = $x; return $m; };
+  $on = $idx($oc['news'] ?? []); $nn = $idx($nc['news'] ?? []);
+  $pubT = [];
+  foreach ($nn as $id => $x) if (!isset($on[$id])) { $r[] = ['publicou', 'Publicou matéria: ' . $tit($x), '']; $pubT[$tit($x)] = 1; }
+  foreach ($on as $id => $x) {
+    if (!isset($nn[$id])) { $r[] = ['apagou', 'Tirou do ar / apagou matéria: ' . $tit($x), 'medio']; continue; }
+    $y = $nn[$id]; $mud = [];
+    foreach (['title' => 'título', 'description' => 'linha fina', 'body' => 'texto', 'file' => 'imagem', 'video' => 'vídeo', 'ed' => 'editoria', 'head' => 'manchete', 'plantao' => 'plantão'] as $k => $lb)
+      if (json_encode($x[$k] ?? null) !== json_encode($y[$k] ?? null)) $mud[] = $lb;
+    if ($mud) $r[] = ['editou', 'Editou matéria (' . implode(', ', $mud) . '): ' . $tit($y), ''];
+  }
+  $od = $idx($oc['drafts'] ?? []); $nd = $idx($nc['drafts'] ?? []);
+  foreach ($od as $id => $x) if (!isset($nd[$id]) && !isset($pubT[$tit($x)])) $r[] = ['descartou', 'Tirou rascunho da fila (recusou ou arquivou): ' . $tit($x), ''];
+  foreach ($nd as $id => $x) if (!isset($od[$id])) $r[] = ['rascunho', 'Criou rascunho: ' . $tit($x), ''];
+  foreach (ATV_CHAVES as $k => $lb) if (json_encode($oc[$k] ?? null) !== json_encode($nc[$k] ?? null)) $r[] = [in_array($k, ATV_SENS, true) ? 'config' : 'alterou', 'Alterou: ' . $lb, in_array($k, ATV_SENS, true) ? 'medio' : ''];
+  return $r;
+}
 /* ---------- Audiência (contagem anônima, sem cookie: o visitante vira um código que muda todo dia) ---------- */
 function stDir(): string { global $D; $d = "$D/stats"; if (!is_dir($d)) { @mkdir($d, 0755, true); @file_put_contents("$d/index.html", ''); } return $d; }
 /** abre um arquivo de estatística com trava própria (não usa a trava geral do portal) e aplica a mudança */
@@ -869,6 +929,33 @@ $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && $a !== 'guia_pub' && $a !== 'cul_agenda' && $a !== 'studio_pub' && !$post) fail('Método não permitido.', 405);
 
+/* atividade da equipe: ações do painel que entram no registro (só quando dão certo) */
+$ATV_ACT = [
+  'login' => fn() => ['entrou', 'Entrou no painel'],
+  'pr_decidir' => fn() => [(($_POST['acao'] ?? '') === 'publicar') ? 'publicou' : 'recusou', ((($_POST['acao'] ?? '') === 'publicar') ? 'Publicou' : 'Recusou') . ' matéria do Dr. Paulo Reis' . (trim((string)($_POST['title'] ?? '')) !== '' ? ': ' . mb_substr(trim((string)$_POST['title']), 0, 120) : '')],
+  'guia_save' => fn() => ['guia', 'Salvou restaurante no Guia Gastronômico: ' . mb_substr((string)((json_decode((string)($_POST['data'] ?? ''), true) ?: [])['nome'] ?? ''), 0, 100)],
+  'guia_acao' => fn() => ['guia', ['excluir' => 'Excluiu restaurante do Guia', 'ocultar' => 'Ocultou/mostrou restaurante no Guia', 'subir' => 'Mudou a ordem do TOP 10 do Guia', 'descer' => 'Mudou a ordem do TOP 10 do Guia', 'visto' => 'Marcou aviso do Guia como visto'][(string)($_POST['acao'] ?? '')] ?? ('Renovou/alterou contrato no Guia (' . mb_substr((string)($_POST['acao'] ?? ''), 0, 20) . ')')],
+  'cul_evento_save' => fn() => ['agenda', 'Salvou evento na Agenda Cultural: ' . mb_substr((string)((json_decode((string)($_POST['data'] ?? ''), true) ?: [])['titulo'] ?? ''), 0, 100)],
+  'cul_evento_del' => fn() => ['agenda', 'Apagou evento da Agenda Cultural'],
+  'sj_evento_del' => fn() => ['agenda', 'Apagou evento da Agenda Sertaneja'],
+  'pr_pauta_add' => fn() => ['pauta', 'Criou pauta para o Dr. Paulo Reis: ' . mb_substr((string)($_POST['titulo'] ?? ''), 0, 120)],
+  'pr_pauta_del' => fn() => ['pauta', 'Apagou pauta do Dr. Paulo Reis'],
+  'draft_unarchive' => fn() => ['rascunho', 'Devolveu rascunho arquivado para a fila'],
+  'adreset' => fn() => ['config', 'Zerou as estatísticas dos anúncios', 'medio'],
+  'upload_finish' => fn() => ['arquivo', 'Enviou arquivo (foto ou vídeo) para o painel'],
+  'upload' => fn() => ['arquivo', 'Enviou arquivo (foto ou vídeo) para o painel'],
+  'kit_dl' => fn() => ['download', 'Baixou/compartilhou: ' . mb_substr(trim(strip_tags((string)($_POST['o'] ?? ''))), 0, 200)],
+];
+if (isset($ATV_ACT[$a])) {
+  register_shutdown_function(function () use ($a, $ATV_ACT) {
+    try {
+      if (http_response_code() >= 400) return;
+      $u = $a === 'login' ? (users()[strtolower(trim((string)($_POST['user'] ?? '')))] ?? null) : me(false);
+      if (!$u) return;
+      $x = ($ATV_ACT[$a])(); atvAdd($u, $x[0], $x[1], $x[2] ?? '');
+    } catch (Throwable $e) {}
+  });
+}
 switch ($a) {
   /* ---------- Público ---------- */
   case 'ping':
@@ -1336,7 +1423,10 @@ switch ($a) {
       foreach (($st['content']['news'] ?? []) as $n) if ((new DateTime('@' . (int)($n['created'] ?? 0)))->setTimezone($tz)->format('Y-m-d') === $hoje) { $pubHoje++; $e = $n['ed'] ?? '?'; $porEd[$e] = ($porEd[$e] ?? 0) + 1; }
       $last = 0; foreach (($st['content']['news'] ?? []) as $n) $last = max($last, (int)($n['created'] ?? 0));
       $relHoje = false; foreach ($A['rel'] as $r) if (($r['data'] ?? '') === $hoje) $relHoje = true;
-      out(['ok' => true, 'agora' => $now->format('c'), 'cfg' => $A['cfg'], 'pendentes' => $pend, 'revisar' => $rec,
+      $ini = (clone $now)->setTime(0, 0)->getTimestamp(); $eq = [];
+      foreach (atvLer($ini) as $x) { $k = $x['n'] ?? $x['u']; $eq[$k] = $eq[$k] ?? ['acoes' => 0, 'downloads' => 0, 'sensiveis' => 0, 'lista' => []]; $eq[$k]['acoes']++; if (($x['tp'] ?? '') === 'download') $eq[$k]['downloads']++; if (!empty($x['s'])) $eq[$k]['sensiveis']++; if (count($eq[$k]['lista']) < 60) $eq[$k]['lista'][] = (new DateTime('@' . $x['t']))->setTimezone($tz)->format('H:i') . ' · ' . $x['m'] . ' (' . ($x['d'] ?? '') . ')'; }
+      $equipeHoje = ['observacao' => 'Ações de hoje dos colaboradores humanos no painel (o dono não entra). Downloads = kits de stories, artes da TV, roteiros em PDF, artes das matérias e propostas.', 'porPessoa' => $eq ?: new stdClass];
+      out(['ok' => true, 'agora' => $now->format('c'), 'cfg' => $A['cfg'], 'pendentes' => $pend, 'revisar' => $rec, 'equipeHoje' => $equipeHoje,
         'operacao' => ['publicadasHoje' => $pubHoje, 'porEditoria' => $porEd, 'ultimaPublicacao' => $last ? date('c', $last) : null, 'rascunhosNaFila' => count($cx['drafts'] ?? []) + count($st['content']['drafts'] ?? []),
           'redacaoHoje' => autoToday($AU, 'rd'), 'brasiliaHoje' => autoToday($AU, 'bm'), 'drPauloHoje' => prToday(prdep()), 'sertanejoHoje' => sjToday(sjdep()), 'dm2Hoje' => dm2Today(dm2dep()), 'agendaSertaneja' => count(sjAgenda()),
           'audiencia' => ['hoje' => ['visitas' => (int)($d0['pv'] ?? 0), 'visitantes' => (int)($d0['uv'] ?? 0)], 'ontem' => ['visitas' => (int)($d1['pv'] ?? 0), 'visitantes' => (int)($d1['uv'] ?? 0)], 'agora' => stLive()]],
@@ -1549,6 +1639,15 @@ switch ($a) {
   case 'dm2_publish':
   case 'dm2_note':
   case 'dm2_pauta_set':
+  case 'kit_dl': // download ou compartilhamento de kit/arte/PDF feito no painel (o registro sai no gancho da atividade)
+    me(); out(['ok' => true]);
+
+  case 'atv_get': // aba Atividade da equipe (só o dono)
+    owner(); $dias = max(1, min(62, (int)($_POST['dias'] ?? 7)));
+    $L = array_reverse(atvLer(time() - $dias * 86400, preg_replace('/[^a-z0-9._@-]/', '', (string)($_POST['u'] ?? ''))));
+    $pess = []; foreach (users() as $k => $x) if (($x['role'] ?? '') !== 'owner') $pess[] = ['u' => $k, 'n' => $x['name'] ?: $k];
+    out(['ok' => true, 'itens' => array_slice($L, 0, 1500), 'pessoas' => $pess]);
+
   case 'kit_set':
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
@@ -2011,9 +2110,11 @@ switch ($a) {
     $r = locked(function () use ($st, $pub, $base) {
       if ($base !== rev()) return null;
       $S = json_decode($st); if (is_object($S) && draftsArchive($S)) $st = json_encode($S, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      try { $GLOBALS['ATV_D'] = atvDiff(json_decode((string)(rdRaw('estado') ?? '{}')), $S); } catch (Throwable $e) {}
       wrRaw('estado', $st); wrRaw('publico', $pub); return bump();
     });
     if ($r === null) out(['ok' => false, 'conflict' => true, 'error' => 'Outra pessoa alterou o painel ao mesmo tempo. Recarregando os dados mais recentes.'], 409);
+    if (!empty($GLOBALS['ATV_D'])) { $uu = me(false); if ($uu) foreach (array_slice($GLOBALS['ATV_D'], 0, 30) as $x) atvAdd($uu, $x[0], $x[1], $x[2]); }
     out(['ok' => true, 'rev' => $r, 'media' => (object)$map]);
 
   /* salva só as partes que mudaram (o pacote fica pequeno, mesmo com o portal grande) */
@@ -2026,11 +2127,15 @@ switch ($a) {
     $r = locked(function () use ($parts, $pparts, $base) {
       if ($base !== rev()) return null;
       $S = json_decode((string)(rdRaw('estado') ?? '{}')); if (!is_object($S)) $S = new stdClass;
-      $S = applyParts($S, $parts); draftsArchive($S); wr('estado', $S);
+      $S0 = json_decode(json_encode($S));
+      $S = applyParts($S, $parts); draftsArchive($S);
+      try { $GLOBALS['ATV_D'] = atvDiff($S0, $S); } catch (Throwable $e) {}
+      wr('estado', $S);
       if (get_object_vars($pparts)) { $P = json_decode((string)(rdRaw('publico') ?? '{}')); if (!is_object($P)) $P = new stdClass; wr('publico', applyParts($P, $pparts)); }
       return bump();
     });
     if ($r === null) out(['ok' => false, 'conflict' => true, 'error' => 'Outra pessoa alterou o painel ao mesmo tempo. Recarregando os dados mais recentes.'], 409);
+    if (!empty($GLOBALS['ATV_D'])) { $uu = me(false); if ($uu) foreach (array_slice($GLOBALS['ATV_D'], 0, 30) as $x) atvAdd($uu, $x[0], $x[1], $x[2]); }
     out(['ok' => true, 'rev' => $r, 'media' => (object)$map]);
 
   /* rascunhos arquivados (mais de 15 dias): consulta e devolve para a fila */
