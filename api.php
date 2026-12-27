@@ -31,7 +31,7 @@ function semAvisoIA(string $t): string {
   return trim(preg_replace("/\n{3,}/", "\n\n", (string)$t));
 }
 
-function out(array $a, int $code = 200): never { http_response_code($code); sendJson((string)json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
+function out(array $a, int $code = 200): never { if (!empty($GLOBALS['SO_EQUIPE'])) { foreach (['log', 'feed', 'agentes'] as $k) if (isset($a[$k])) $a[$k] = []; foreach (['regras', 'regra', 'regraDoDono'] as $k) unset($a[$k]); } http_response_code($code); sendJson((string)json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
 function sendJson(string $j): never {
   // velocidade: o servidor não comprime JSON sozinho; comprime aqui quando o navegador aceita (o conteúdo público tem ~2 MB)
   if (strlen($j) > 2048 && !headers_sent() && !ini_get('zlib.output_compression') && function_exists('gzencode') && str_contains((string)($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip')) { $z = gzencode($j, 6); if ($z !== false) { header('Content-Encoding: gzip'); header('Vary: Accept-Encoding'); $j = $z; } }
@@ -949,7 +949,23 @@ if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndere
 
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-if ($a !== 'ping' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && $a !== 'guia_pub' && $a !== 'cul_agenda' && $a !== 'cine_pub' && $a !== 'studio_pub' && !$post) fail('Método não permitido.', 405);
+if ($a !== 'ping' && $a !== 'painel_js' && $a !== 'pub' && $a !== 'pub_body' && $a !== 'sj_agenda' && $a !== 'guia_pub' && $a !== 'cul_agenda' && $a !== 'cine_pub' && $a !== 'studio_pub' && !$post) fail('Método não permitido.', 405);
+
+/* código do painel: o dono recebe a versão completa (agentes, regras, Dashboard, Administração);
+   colaboradores recebem painel.js, gerado sem essas partes (tools/painel_ver.py). */
+if ($a === 'painel_js') {
+  $dono = (($u0 = me(false)) && ($u0['role'] ?? '') === 'owner');
+  $arq = __DIR__ . '/' . ($dono ? 'pd-f5b1255a9888f866483f01db7d566513.js' : 'painel.js');
+  $tag = '"' . ($dono ? 'd' : 'e') . substr(md5_file($arq), 0, 16) . '"';
+  header('Content-Type: text/javascript; charset=utf-8');
+  header('Cache-Control: private, no-cache');
+  header('Vary: X-Tvs-Token');
+  header('X-Content-Type-Options: nosniff');
+  header('ETag: ' . $tag);
+  if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $tag) { http_response_code(304); exit; }
+  echo 'window.TVS_PAINEL_VAR=' . ($dono ? "'dono'" : "'equipe'") . ";\n";
+  readfile($arq); exit;
+}
 
 /* atividade da equipe: ações do painel que entram no registro (só quando dão certo) */
 $ATV_ACT = [
@@ -1539,7 +1555,7 @@ switch ($a) {
 
   /* ---------- Administração: painel ---------- */
   case 'adm_get':
-    me(); $A = admdep(); $tz = new DateTimeZone('America/Sao_Paulo'); $hoje = (new DateTime('now', $tz))->format('Y-m-d'); $c = ['ok' => 0, 'corrigida' => 0, 'retirada' => 0];
+    owner(); $A = admdep(); $tz = new DateTimeZone('America/Sao_Paulo'); $hoje = (new DateTime('now', $tz))->format('Y-m-d'); $c = ['ok' => 0, 'corrigida' => 0, 'retirada' => 0];
     foreach ($A['rev'] as $r) if ((new DateTime('@' . (int)$r['at']))->setTimezone($tz)->format('Y-m-d') === $hoje) $c[$r['st']] = ($c[$r['st']] ?? 0) + 1;
     out(['ok' => true, 'cfg' => $A['cfg'], 'hoje' => $c, 'fila' => array_map(fn($f) => ['id' => $f['id'], 'title' => $f['n']['title'], 'at' => $f['at']], $A['fila']), 'log' => $A['log'], 'alertas' => $A['alertas'], 'rel' => array_slice($A['rel'], 0, 15),
       'retiradas' => array_map(fn($r) => ['id' => $r['n']['id'], 'title' => $r['n']['title'], 't' => $r['t'], 'nota' => $r['nota']], array_slice($A['retiradas'], 0, 20))]);
@@ -1548,7 +1564,7 @@ switch ($a) {
     locked(function () use ($g) { $A = admdep(); $A['cfg']['gate'] = $g; admLog($A, 10, $g ? 'O dono ligou a revisão antes de publicar.' : 'O dono desligou a revisão antes de publicar.'); wr('admdep', $A); });
     out(['ok' => true, 'msg' => $g ? 'Revisão antes de publicar ligada.' : 'Revisão antes de publicar desligada: as matérias voltam a sair direto.']);
   case 'adm_visto':
-    me(); locked(function () { $A = admdep(); foreach ($A['alertas'] as &$x) $x['visto'] = true; unset($x); wr('admdep', $A); }); out(['ok' => true]);
+    owner(); locked(function () { $A = admdep(); foreach ($A['alertas'] as &$x) $x['visto'] = true; unset($x); wr('admdep', $A); }); out(['ok' => true]);
   case 'adm_restore':
     owner(); $id = preg_replace('/[^a-z0-9]/', '', p('id', 20));
     $ok = locked(function () use ($id) {
@@ -1768,7 +1784,7 @@ switch ($a) {
     $vid = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_POST['id'] ?? '')); if (strlen($vid) !== 11) fail('Link inválido.');
     out(['ok' => true] + ytInfo($vid, true) + ['migr' => is_file($D . '/.migr-codigo-1') ? json_decode((string)file_get_contents($D . '/.migr-codigo-1'), true) : null]);
   case 'dm2_get':
-    me(); $P = dm2dep();
+    $uu = me(); if (($uu['role'] ?? '') !== 'owner') $GLOBALS['SO_EQUIPE'] = true; $P = dm2dep();
     out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => DM2_SIGN, 'aviso' => DM2_AVISO, 'hoje' => dm2Today($P), 'podePublicar' => dm2Can($P), 'motivo' => dm2Can($P, true), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log']]);
   case 'dm2_cfg':
     owner();
@@ -1943,7 +1959,7 @@ switch ($a) {
 
   /* ---------- Guia Gastronômico e Agenda Cultural: painel ---------- */
   case 'guia_get':
-    me(); $G = guiaDb(); $T = guiaTop($G); $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+    $uu = me(); if (($uu['role'] ?? '') !== 'owner') $GLOBALS['SO_EQUIPE'] = true; $G = guiaDb(); $T = guiaTop($G); $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
     foreach ($G['itens'] as &$x) { $x['fim'] = guiaFim($x['parceiro'] ?? []); $x['ativo'] = guiaAtivo($x, $hoje); } unset($x);
     out(['ok' => true, 'cfg' => $G['cfg'], 'cats' => array_map(fn($c) => ['k' => $c[0], 'n' => $c[1], 'g' => $c[2]], GUIA_CATS), 'itens' => $G['itens'], 'top' => $T['top'], 'fila' => $T['fila'], 'log' => $G['log'], 'hoje' => $hoje]);
   case 'guia_save':
@@ -1993,7 +2009,7 @@ switch ($a) {
     locked(function () use ($in) { $G = guiaDb(); foreach (['1', '2', '3', '6', '12'] as $m) if (isset($in['precos'][$m])) $G['cfg']['precos'][$m] = max(0, (float)str_replace(',', '.', (string)$in['precos'][$m])); if (isset($in['vagas'])) $G['cfg']['vagas'] = max(1, min(30, (int)$in['vagas'])); wr('guia', $G); });
     out(['ok' => true]);
   case 'cul_get':
-    me(); try { culPendentes(); } catch (Throwable $e) {} $P = culdep();
+    $uu = me(); if (($uu['role'] ?? '') !== 'owner') $GLOBALS['SO_EQUIPE'] = true; try { culPendentes(); } catch (Throwable $e) {} $P = culdep();
     out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => CUL_SIGN, 'aviso' => CUL_AVISO, 'pub' => array_slice($P['pub'], 0, 40), 'agendadas' => array_map(fn($x) => ['title' => $x['m']['title'], 'quando' => (int)$x['quando']], $P['agendadas']), 'log' => $P['log'], 'filmes' => array_map(fn($x) => ['id' => $x['id'], 'titulo' => $x['titulo'], 'estreia' => $x['estreia'], 'status' => $x['status'], 'cinemas' => count($x['cinemas'] ?? []), 'trailer' => ($x['trailer'] ?? '') !== ''], array_reverse(cineDb()['filmes'])), 'agenda' => culAgenda()]);
   case 'cul_cfg':
     owner(); locked(function () { $P = culdep(); $P['cfg']['on'] = p('on', 1) === '1'; wr('culdep', $P); }); out(['ok' => true]);
@@ -2015,7 +2031,7 @@ switch ($a) {
     out(['ok' => true]);
 
   case 'sj_get':
-    me(); $P = sjdep();
+    $uu = me(); if (($uu['role'] ?? '') !== 'owner') $GLOBALS['SO_EQUIPE'] = true; $P = sjdep();
     out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => SJ_SIGN, 'aviso' => SJ_AVISO, 'hoje' => sjToday($P), 'podePublicar' => sjCan($P), 'motivo' => sjCan($P, true), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log'], 'agenda' => sjAgenda()]);
   case 'sj_cfg':
     owner();
@@ -2027,10 +2043,10 @@ switch ($a) {
     out(['ok' => true]);
 
   case 'dash_live':
-    me(); $d = stRead('d-' . (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'));
+    owner(); $d = stRead('d-' . (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'));
     out(['ok' => true, 'live' => stLive(), 'pv' => (int)($d['pv'] ?? 0), 'uv' => count($d['uv'] ?? [])]);
   case 'dash':
-    me();
+    owner();
     $tz = new DateTimeZone('America/Sao_Paulo'); $today = new DateTime('today', $tz);
     $files = glob(stDir() . '/d-*.php') ?: []; $days = [];
     foreach ($files as $f) if (preg_match('/d-(\d{4}-\d{2}-\d{2})\.php$/', $f, $m)) $days[$m[1]] = 1;
@@ -2061,7 +2077,7 @@ switch ($a) {
       'serie' => $series, 'meses' => $mon, 'anos' => $yrs, 'horas30' => $hours, 'ref' => $ref, 'dev' => $dev, 'top' => $top, 'edv' => $edv, 'pg' => $pg]);
 
   case 'auto_get':
-    me(); $A = autoCfg(); $r = [];
+    owner(); $A = autoCfg(); $r = [];
     foreach (AUTO_DEPS as $k => $nm) $r[$k] = ['nome' => $nm, 'on' => !empty($A['cfg'][$k]['on']), 'perDay' => (int)$A['cfg'][$k]['perDay'], 'hoje' => autoToday($A, $k), 'recentes' => array_values(array_slice(array_filter($A['pub'], fn($x) => ($x['dep'] ?? '') === $k), 0, 15))];
     out(['ok' => true, 'deps' => $r]);
   case 'auto_cfg':
@@ -2070,13 +2086,13 @@ switch ($a) {
     out(['ok' => true]);
 
   case 'pr_get':
-    me(); $P = prdep(); $pubIds = array_column($P['pub'], 'id');
+    $uu = me(); if (($uu['role'] ?? '') !== 'owner') $GLOBALS['SO_EQUIPE'] = true; $P = prdep(); $pubIds = array_column($P['pub'], 'id');
     $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $cx = rd('caixa') ?: []; $esp = []; $seen = [];
     foreach (array_merge($cx['drafts'] ?? [], $st['content']['drafts'] ?? []) as $d) if (($d['dep'] ?? '') === 'pr' && !isset($seen[$d['id'] ?? ''])) { $seen[$d['id'] ?? ''] = 1; $esp[] = ['id' => $d['id'] ?? '', 'at' => (int)($d['created'] ?? 0), 'title' => $d['title'] ?? '', 'description' => $d['description'] ?? '', 'body' => $d['body'] ?? '', 'nota' => preg_replace('/^Administração:\s*/u', '', (string)($d['iaNote'] ?? '')), 'notaAdm' => strpos((string)($d['iaNote'] ?? ''), 'Administração:') === 0]; }
     $rv = array_map(fn($f) => ['id' => $f['id'], 'at' => (int)$f['at'], 'title' => $f['n']['title'], 'description' => $f['n']['description'], 'body' => $f['n']['body']], admdep()['fila']);
     out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => PR_SIGN, 'tags' => PR_TAGS, 'hoje' => prToday($P), 'podePublicar' => prCan($P), 'pautas' => array_slice($P['pautas'], 0, 60), 'pub' => array_values(array_filter(array_slice($P['pub'], 0, 80), fn($x) => ($x['id'] ?? '') !== '')), 'log' => $P['log'], 'fonte' => prFonte(), 'espera' => $esp, 'revisao' => $rv, 'agora' => time()]);
   case 'plano_get':
-    me(); $I = planoInfo(); out(['ok' => true, 'fase' => $I['fase'], 'atual' => $I['atual'], 'prox' => $I['prox'], 'fases' => PLANO]);
+    owner(); $I = planoInfo(); out(['ok' => true, 'fase' => $I['fase'], 'atual' => $I['atual'], 'prox' => $I['prox'], 'fases' => PLANO]);
   case 'plano_adiar':
     owner(); $r = locked(function () { $I = planoInfo(); if (!$I['prox']) return null; $A = autoCfg(); $A['plano'] = $A['plano'] ?? []; $A['plano']['adiar'] = (array)($A['plano']['adiar'] ?? []);
       $nova = (new DateTime($I['prox']['data']))->modify('+15 days')->format('Y-m-d'); $A['plano']['adiar'][$I['prox']['fase']] = $nova; wr('autopub', $A); return $nova; });

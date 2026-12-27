@@ -909,8 +909,6 @@ window.TVS_PANEL_START = function () {
   function renderProducao() {
     var D = prData(), S = ST.pr, h = '';
     h += '<div class="work-head"><h1>Produção</h1></div>' + regraOuro() + '<p class="work-lead">Escolha o tema e o subtema: a equipe de roteiro e produção cria a pauta, o roteiro e o plano de gravação de programas, podcasts e vídeos institucionais, com histórias, curiosidades, mitos e verdades e atualidades.</p>';
-    h += '<div class="pr-team"><div><h3>5 roteiristas</h3><div class="pr-ags">' + PR_AG.slice(0, 5).map(function (a, i) { return prCard(i); }).join('') + '</div></div><div><h3>5 de produção</h3><div class="pr-ags">' + PR_AG.slice(5).map(function (a, i) { return prCard(i + 5); }).join('') + '</div></div></div>' +
-      '<p class="pr-note">Personagens fictícios, com experiência equivalente a mais de 30 anos em TV aberta e grandes produtoras. Regra da equipe: nada inventado. Cada informação tem fonte; o que não for certo fica marcado como <b>A VERIFICAR</b>.</p>';
     h += '<div class="pr-new"><h2>Novo roteiro</h2>' +
       '<div class="pr-lbl">1. Tema</div><div class="pr-temas">' + D.temas.map(function (t) { return '<span class="pr-tema' + (S.tema === t ? ' on' : '') + '"><button type="button" data-pr-tema="' + esc(t) + '">' + esc(t) + '</button><button type="button" class="x" data-pr-temadel="' + esc(t) + '" aria-label="Remover tema ' + esc(t) + '">×</button></span>'; }).join('') +
       '<span class="pr-add"><input id="pr-newtema" maxlength="40" placeholder="Novo tema"><button type="button" class="btn btn-ghost" data-pr-temaadd>+ Adicionar</button></span></div>' +
@@ -1131,6 +1129,7 @@ window.TVS_PANEL_START = function () {
     return p.n + (mine === base ? '' : ' · personalizado');
   }
   function tabAllowed(t) {
+    if (['administracao', 'metrics', 'atividade'].indexOf(t[0]) > -1) return isOwner() && !ST.viewAs; // a estrutura do portal (agentes, regras, números) é só do dono
     if (t[0] === 'atividade') return isOwner() && !ST.viewAs;
     if (t[0] === 'shorts' || t[0] === 'prtv') return tabAllowed(['programs']);
     if (t[0] === 'dm2') return tabAllowed(['drpaulo']);
@@ -1534,25 +1533,7 @@ window.TVS_PANEL_START = function () {
     tkSave({ list: E.list, cfg: { hora: E.hora || '20:00' } }).then(function () { ST.tkEd = null; closeSheet(); toast('Tarefas salvas.'); render(); }).catch(function (er) { toast(er.message, true); });
   }, true);
   /* monitor dos agentes de IA */
-  function agMonitor() {
-    var c = ST.content, now = Math.floor(Date.now() / 1000), drafts = (c.drafts || []).filter(function (d) { return !bmOf(d); }), bmd = (c.drafts || []).filter(bmOf), rej = (c.draftsRejected || []), pub = (c.draftsPublished || []);
-    var last = drafts.concat(rej).reduce(function (m, d) { return Math.max(m, d.created || 0); }, 0), nx = nextCycle(), mins = Math.max(0, Math.round((nx - Date.now()) / 60000));
-    var pend = drafts.filter(function (d) { return !(d.textoOk && d.imgChoice && d.arteOk); }).length, artesP = drafts.filter(function (d) { return !d.arteOk; }).length;
-    var rots = c.prodRots || [], lastR = rots.reduce(function (m, r) { return Math.max(m, r.created || 0); }, 0), verif = rots.reduce(function (n, r) { return n + (r.atualidades || []).length; }, 0);
-    var groups = [
-      { n: 'Redação · jornalismo', k: '10 agentes', tab: 'redacao', ok: !last || now - last < 6 * 3600, items: ['Último rascunho: ' + (last ? fmtDate(last) : 'nenhum ainda'), 'Próximo ciclo em ' + (mins >= 60 ? Math.floor(mins / 60) + 'h' + ('0' + mins % 60).slice(-2) : mins + ' min') + ' (a cada 3 horas)', pend + ' rascunho(s) aguardando a equipe', rej.length + ' reprovado(s) pelo Revisor Final'], warn: last && now - last >= 6 * 3600 ? 'Nenhum rascunho novo há mais de 6 horas. Confira o ciclo automático.' : pend > 8 ? 'A fila está acumulando: ' + pend + ' rascunhos esperando aprovação.' : '' },
-      { n: 'Redação · design', k: '6 agentes', tab: 'redacao', ok: artesP <= 8, items: [artesP + ' arte(s) aguardando aprovação', pub.length + ' matéria(s) publicadas com arte'], warn: artesP > 8 ? 'Muitas artes esperando aprovação.' : '' },
-      { n: 'Brasília e Mundo', k: '15 agentes', tab: 'brasilia', ok: bmd.length <= 8, items: [bmd.length + ' rascunho(s) aguardando a equipe', (c.draftsPublished || []).filter(bmOf).length + ' matéria(s) publicadas', 'Mesmo ciclo da Redação: a cada 3 horas'], warn: bmd.length > 8 ? 'A fila de Brasília e Mundo está acumulando.' : '' },
-      { n: 'Produção', k: '10 agentes', tab: 'producao', ok: true, items: [rots.length + ' roteiro(s) criados' + (lastR ? ' · último em ' + fmtDate(lastR) : ''), verif + ' item(ns) marcados como A VERIFICAR nos roteiros'], warn: verif ? 'Há itens “A VERIFICAR” nos roteiros: confira antes de gravar.' : '' },
-      { n: 'Assistente IA', k: '1 assistente', tab: 'assistente', ok: true, items: ['Funciona sob demanda, quando você usa', 'Só sugere: nada é publicado sem você'], warn: '' }
-    ];
-    var alerts = groups.filter(function (g) { return g.warn; }).length;
-    var h = '<details class="agm"' + (alerts ? ' open' : '') + '><summary><span class="agm-dot ' + (alerts ? 'w' : 'ok') + '"></span><b>Agentes de IA</b><span>' + (alerts ? alerts + ' alerta' + (alerts === 1 ? '' : 's') : 'Tudo funcionando') + ' · 42 agentes</span></summary><div class="agm-grid">' +
-      groups.filter(function (g) { return canSee(g.tab); }).map(function (g) {
-        return '<button class="agm-c' + (g.warn ? ' w' : '') + '" data-tab-go="' + g.tab + '"><span class="agm-hd"><span class="agm-dot ' + (g.warn ? 'w' : 'ok') + '"></span><b>' + g.n + '</b><small>' + g.k + '</small></span><ul>' + g.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (g.warn ? '<p class="agm-w">' + esc(g.warn) + '</p>' : '') + '</button>';
-      }).join('') + '</div><p class="hint">O assistente acompanha o trabalho dos agentes pelos dados do painel. Na prévia, os números são os deste aparelho.</p></details>';
-    return h;
-  }
+  function agMonitor() { return ''; }
   function tkMarkSeen() {
     var D = tkData(), day = tkDay(0); if (D.done[day]) return;
     var done = Object.assign({}, D.done); done[day] = {}; Object.keys(done).sort().slice(0, -14).forEach(function (k) { delete done[k]; });
@@ -2142,129 +2123,7 @@ window.TVS_PANEL_START = function () {
   IC.pen = '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/><path d="M14 20h6"/>';
   var EDN = { cidade: 'Cidade', politica: 'Política', economia: 'Economia', esportes: 'Esportes', entretenimento: 'Entretenimento', saude: 'Saúde', horoscopo: 'Horóscopo', internacional: 'Internacional' };
   // nome, função, cor A, cor B, ícone do crachá, frases de trabalho
-  var AG = [
-    ['Pauteiro', 'Monta a pauta do ciclo', '#ffb300', '#ff7a00', '<rect x="-5" y="-6" width="10" height="12" rx="1.5"/><path d="M-2.5 -2h5M-2.5 1h5M-2.5 4h3"/>', ['Varrendo fontes oficiais de Goiás', 'Lendo comunicados do gov.br', 'Separando o que é notícia de fato', 'Montando a pauta do ciclo', 'Enviou as pautas para os repórteres']],
-    ['Repórter · Cidade', 'Goiânia e municípios', '#ff7a00', '#ff3d00', '<path d="M0 6s5-4.4 5-8.4a5 5 0 0 0-10 0C-5 1.6 0 6 0 6z"/><circle cx="0" cy="-2.5" r="1.7"/>', ['Pesquisando trânsito e obras em Goiânia', 'Confirmando dados com a prefeitura', 'Escrevendo a matéria', 'Ajustando o título para o Google', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Política', 'Goiás, Congresso e Planalto', '#ff5a1f', '#b81e00', '<path d="M-6 5h12M-5 -2h10M0 -6l6 3.5h-12z"/><path d="M-3.5 -2v6M0 -2v6M3.5 -2v6"/>', ['Acompanhando a Assembleia Legislativa', 'Lendo o Diário Oficial', 'Registrando as posições de cada lado', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Economia', 'Emprego, agro e preços', '#ffb300', '#ff7a00', '<path d="M-6 5h12"/><path d="M-5 2l3.5-3.5 3 2.5L5 -5"/><path d="M2 -5h3v3"/>', ['Conferindo programas do governo federal', 'Buscando dados de emprego em Goiás', 'Calculando o impacto para o leitor', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Esportes', 'Times goianos', '#ff7a00', '#ff3d00', '<circle cx="0" cy="0" r="5.5"/><path d="M0 -2.5l2.4 1.7-.9 2.8h-3l-.9-2.8z"/>', ['Confirmando o placar oficial', 'Checando a tabela do campeonato', 'Separando os melhores momentos', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Entretenimento', 'Cultura, eventos e horóscopo', '#ffb300', '#ff5a1f', '<path d="M0 -6l1.8 3.7 4 .6-2.9 2.8.7 4L0 3.2-3.6 5.1l.7-4-2.9-2.8 4-.6z"/>', ['Olhando a agenda cultural de Goiás', 'Escrevendo o horóscopo do dia dos 12 signos', 'Confirmando datas com a produção', 'Descartando boatos sem fonte', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Saúde', 'SUS e alertas sanitários', '#ff7a00', '#ff3d00', '<path d="M-1.8 -6h3.6v4.2H6v3.6H1.8V6h-3.6V1.8H-6v-3.6h4.2z"/>', ['Lendo boletins da Secretaria de Saúde', 'Conferindo a orientação oficial', 'Explicando de forma simples', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Editor de Plantão', 'Urgências e alertas', '#ff3d00', '#8a1400', '<path d="M1 -6.5L-4.5 1H0l-1 5.5L4.5 -1H0z"/>', ['Monitorando alertas da Defesa Civil', 'Verificando interdições e emergências', 'Avaliando se é caso de plantão', 'Marcou uma matéria como PLANTÃO', 'Sem urgências no momento']],
-    ['Checador e Revisor', 'Fatos, datas e português', '#c9cbd1', '#6d6f77', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Abrindo os links das fontes', 'Conferindo nomes, cargos e datas', 'Corrigindo o português', 'Devolveu uma matéria para ajuste', 'Liberou rascunhos para o Revisor Final']],
-    ['Revisor Final (IA)', 'Aprova ou reprova os rascunhos', '#ffd54a', '#ff7a00', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Lendo o rascunho do zero', 'Conferindo as fontes de novo', 'Checando risco jurídico', 'Avaliando título e relevância', 'Escolhendo a manchete do ciclo']],
-    ['Diretor de Arte', 'Define o layout de cada arte', '#c9cbd1', '#ff7a00', '<circle cx="0" cy="0" r="5.5"/><circle cx="-2" cy="-1.5" r="1"/><circle cx="1.8" cy="-2.2" r="1"/><path d="M2.5 3a2 2 0 0 1-2-2"/>', ['Lendo os rascunhos aprovados', 'Definindo o layout por editoria', 'Escolhendo o destaque do plantão', 'Enviou os briefings aos designers', 'Acompanhando as entregas']],
-    ['Designer · Capa do site', 'Imagem 16:9 da matéria', '#ff7a00', '#ff3d00', '<rect x="-6" y="-4" width="12" height="8" rx="1.5"/><path d="M-6 2l3.5-3 3 2.5 2-1.5L6 3"/>', ['Abrindo o modelo 1200x675', 'Ajustando o título em 3 linhas', 'Aplicando o degradê da marca', 'Exportando a capa', 'Entregou a capa ao Revisor de Arte']],
-    ['Designer · Feed', 'Post 4:5 para Instagram', '#ffb300', '#ff5a1f', '<rect x="-5" y="-6" width="10" height="12" rx="2"/><circle cx="0" cy="0" r="2.4"/>', ['Abrindo o modelo 1080x1350', 'Aumentando o título para o celular', 'Posicionando a ilustração', 'Exportando o post', 'Entregou o post ao Revisor de Arte']],
-    ['Designer · Stories', 'Capa 9:16 para stories e reels', '#ff5a1f', '#b81e00', '<rect x="-4" y="-6.5" width="8" height="13" rx="2"/><path d="M-1.2 -1.8v3.6L1.8 0z"/>', ['Abrindo o modelo 1080x1920', 'Centralizando o título', 'Deixando margem para os botões do app', 'Exportando o stories', 'Entregou o stories ao Revisor de Arte']],
-    ['Ilustrador', 'Ícones e ilustrações', '#ffb300', '#ff7a00', '<path d="M-5 5l2.5-.6 7-7-1.9-1.9-7 7z"/><path d="M2.6 -5.4l1.9 1.9"/>', ['Buscando fotos no Adobe Stock', 'Separando opções gratuitas do Stock', 'Gerando imagem realista no Canva (manchete)', 'Aplicando as cores da marca', 'Entregou imagens e prompts']],
-    ['Revisor de Arte (IA)', 'Aprova ou pede nova arte', '#ffd54a', '#ff3d00', '<path d="M-6 0s2.2-4.5 6-4.5S6 0 6 0 3.8 4.5 0 4.5-6 0-6 0z"/><circle cx="0" cy="0" r="1.8"/>', ['Conferindo o título com o texto aprovado', 'Testando a leitura no celular', 'Procurando texto cortado', 'Checando cores e marca', 'Verificando direitos de imagem']]
-  ];
-
-  /* ---------- Brasília e Mundo: departamento nacional e internacional (15 agentes) ---------- */
-  IC.globe = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>';
-  IC.cross = '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>';
-  var BM0 = AG.length; // índice do primeiro agente do departamento dentro de AG
-  [
-    ['Editor-chefe · Brasília e Mundo', 'Pauta, prioridades e equilíbrio', '#ffd54a', '#ff7a00', '<path d="M-6 5h12M-5 -2h10M0 -6l6 3.5h-12z"/>', ['Lendo as agendas oficiais do dia', 'Separando o que é fato do que é especulação', 'Definindo as prioridades do ciclo', 'Distribuiu as pautas para os repórteres', 'Conferindo se os dois lados foram ouvidos']],
-    ['Repórter · Senado', 'Plenário, comissões e votações', '#ff7a00', '#ff3d00', '<path d="M-6 3a6 6 0 0 1 12 0z"/><path d="M-6 5h12"/>', ['Lendo a pauta do Plenário no site do Senado', 'Acompanhando as comissões', 'Conferindo o resultado oficial da votação', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Câmara', 'Plenário, comissões e projetos', '#ff5a1f', '#b81e00', '<path d="M-6 -3a6 6 0 0 0 12 0z"/><path d="M-6 5h12"/>', ['Lendo a pauta da Câmara dos Deputados', 'Conferindo o texto do projeto', 'Registrando quem votou a favor e contra', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · STF', 'Julgamentos e decisões', '#c9cbd1', '#6d6f77', '<path d="M0 -6v12M-5 -3h10"/><path d="M-5 -3l-2 4h4zM5 -3l-2 4h4z"/>', ['Lendo a pauta de julgamentos do STF', 'Conferindo a decisão no site oficial', 'Explicando o caso em linguagem simples', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Procuradorias', 'PGR e PGU (AGU)', '#ffb300', '#ff7a00', '<rect x="-5" y="-6" width="10" height="12" rx="1.5"/><path d="M-2.5 -2h5M-2.5 1h5"/>', ['Lendo os comunicados da PGR (MPF)', 'Lendo as notícias da AGU e da PGU', 'Conferindo o número do processo', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Ministério da Saúde', 'Campanhas, SUS e alertas', '#ff7a00', '#ff3d00', '<path d="M-1.8 -6h3.6v4.2H6v3.6H1.8V6h-3.6V1.8H-6v-3.6h4.2z"/>', ['Lendo as notas do Ministério da Saúde', 'Conferindo a orientação oficial', 'Explicando o que muda para o cidadão', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Área econômica', 'Fazenda, Planejamento e MDIC', '#ffb300', '#ff5a1f', '<path d="M-6 5h12"/><path d="M-5 2l3.5-3.5 3 2.5L5 -5"/>', ['Lendo as notas da Fazenda', 'Conferindo o Orçamento no Planejamento', 'Acompanhando o comércio exterior no MDIC', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Agricultura', 'Ministério, safra e exportação', '#ff7a00', '#ff3d00', '<path d="M0 6V-2"/><path d="M0 1c-3 0-5-2-5-5 3 0 5 2 5 5zM0 -1c3 0 5-2 5-5-3 0-5 2-5 5z"/>', ['Lendo as notas do Ministério da Agricultura', 'Conferindo a estimativa de safra da Conab', 'Ligando o tema ao agro de Goiás', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Economia nacional', 'Juros, inflação e emprego', '#ffd54a', '#ff7a00', '<circle cx="0" cy="0" r="5.5"/><path d="M1.8 -2.5c-.6-.8-3.6-1-3.6.7 0 1.9 3.6 1 3.6 3 0 1.6-3 1.6-3.8.6M0 -4.5v9"/>', ['Lendo o comunicado do Copom', 'Conferindo a inflação no IBGE', 'Conferindo os dados de emprego', 'Explicando o efeito no bolso', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Política nacional', 'Planalto e partidos', '#ff5a1f', '#b81e00', '<path d="M-6 5h12M-5 -1h10M-4 -1v6M4 -1v6M0 -6l5 3h-10z"/>', ['Lendo a agenda oficial do Planalto', 'Registrando a fala do governo e da oposição', 'Descartando boatos sem fonte', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Correspondente · EUA', 'Casa Branca e Congresso americano', '#c9cbd1', '#ff7a00', '<path d="M-6 -5v11"/><path d="M-6 -5h10l-2 3 2 3h-10"/>', ['Lendo os comunicados da Casa Branca', 'Acompanhando o Congresso dos EUA', 'Traduzindo com fidelidade', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Repórter · Brasil–EUA', 'Itamaraty, tarifas e acordos', '#ffb300', '#ff3d00', '<path d="M-6 0h4l2-3 2 3h4"/><path d="M-4 -4l-2 4 2 4M4 -4l2 4-2 4"/>', ['Lendo as notas do Itamaraty', 'Lendo os comunicados do governo dos EUA', 'Registrando a posição dos dois governos', 'Escrevendo a matéria', 'Entregou o rascunho ao Checador']],
-    ['Checador de fatos', 'Abre cada link e confere tudo', '#c9cbd1', '#6d6f77', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Abrindo os links oficiais', 'Conferindo nomes, cargos e datas', 'Conferindo números com a fonte', 'Devolveu uma matéria para ajuste', 'Liberou rascunhos para o Revisor Final']],
-    ['Analista de dados oficiais', 'IBGE, Banco Central e Tesouro', '#ffb300', '#ff7a00', '<path d="M-6 5V0M-2 5V-4M2 5V-1M6 5V-6"/>', ['Baixando a série oficial do IBGE', 'Conferindo o dado do Banco Central', 'Refazendo as contas da matéria', 'Confirmou os números do rascunho', 'Sem divergências nos dados']],
-    ['Revisor Final · imparcialidade', 'Aprova ou reprova os rascunhos', '#ffd54a', '#ff7a00', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Lendo o rascunho do zero', 'Conferindo as fontes de novo', 'Procurando opinião ou adjetivo', 'Conferindo se os dois lados aparecem', 'Checando risco jurídico']]
-  ].forEach(function (a) { AG.push(a); });
-  // Departamento Dr. Paulo Reis: 10 agentes (matérias de saúde a partir do site do médico)
-  var PR0 = AG.length;
-  [
-    ['Editora-chefe · Saúde', 'Define a pauta e aprova a matéria', '#ffb300', '#ff3d00', '<path d="M-5 5h10M-4 5V-1l4-5 4 5v6"/><path d="M0 1v4"/>', ['Lendo os conteúdos novos do site do Dr. Paulo Reis', 'Escolhendo a pauta do dia', 'Conferindo as pautas da equipe', 'Aprovando a matéria', 'Publicou no portal']],
-    ['Repórter de saúde · Cirurgia', 'Cirurgia metabólica e do diabetes', '#ff7a00', '#ff3d00', '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" transform="scale(.45) translate(-12 -12)"/>', ['Lendo o post de origem', 'Separando o que o médico publicou', 'Escrevendo em pirâmide invertida', 'Colocando o nome do médico como fonte', 'Entregou o texto à edição']],
-    ['Repórter de saúde · Diabetes', 'Diabetes tipo 2 e prevenção', '#ffd54a', '#ff7a00', '<circle cx="0" cy="1" r="4.5"/><path d="M0 -6v3"/>', ['Lendo o vídeo de origem', 'Explicando para a população', 'Conferindo termos médicos', 'Escrevendo a matéria', 'Entregou o texto à edição']],
-    ['Redator de manchetes', 'Títulos fiéis e chamativos', '#ff5a1f', '#b81e00', '<path d="M-6 -4h12M-6 0h12M-6 4h7"/>', ['Testando títulos com a palavra-chave', 'Cortando para até 90 caracteres', 'Tirando exagero e sensacionalismo', 'Escreveu a linha fina', 'Título aprovado']],
-    ['Especialista em SEO · Google', 'Palavra-chave e Google Notícias', '#ffb300', '#ff7a00', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Escolhendo a palavra-chave principal', 'Colocando a palavra-chave no 1º parágrafo', 'Conferindo o título para o Google', 'Ligando a matéria ao site do médico', 'Pronto para indexar']],
-    ['Especialista em buscas por IA', 'Respostas claras para as IAs citarem', '#c9cbd1', '#ff7a00', '<path d="M0 -6l1.6 4.4L6 -0.4 1.6 1.2 0 6-1.6 1.2-6 -.4-1.6-1.6z"/>', ['Escrevendo frases que respondem dúvidas', 'Repetindo o nome do médico do mesmo jeito', 'Conferindo dados estruturados', 'Revisou o texto para IAs', 'Pronto para ser citado']],
-    ['Editor de vídeo e imagem', 'Vídeo do YouTube e imagem da capa', '#ff7a00', '#ff3d00', '<rect x="-6" y="-4" width="12" height="8" rx="2"/><path d="M-1 -2l3 2-3 2z"/>', ['Separando o vídeo de origem', 'Escolhendo a imagem da matéria', 'Conferindo o formato no celular', 'Anexou vídeo e imagem', 'Mídia pronta']],
-    ['Revisora de ética médica', 'Normas do CFM', '#ffd54a', '#ff7a00', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Procurando promessa de resultado', 'Conferindo se nada foi inventado', 'Conferindo as aspas do médico', 'Sem sensacionalismo', 'Liberou a matéria']],
-    ['Revisor de português', 'Ortografia, clareza e estilo', '#c9cbd1', '#6d6f77', '<path d="M-5 5l3-1 7-7-2-2-7 7z"/>', ['Lendo do começo ao fim', 'Corrigindo acentos e vírgulas', 'Deixando as frases curtas', 'Conferindo nomes e números', 'Texto revisado']],
-    ['Gestor da fila', 'Pautas, ordem e repetidos', '#ffb300', '#ff3d00', '<path d="M-6 -4h12M-6 0h12M-6 4h12"/><circle cx="4" cy="4" r="1.5"/>', ['Conferindo pautas novas da equipe', 'Colocando as pautas na frente', 'Barrando conteúdo repetido', 'Organizando a fila de amanhã', 'Fila em ordem']]
-  ].forEach(function (a) { AG.push(a); });
-  // Departamento Sertanejo & Rodeio: 8 agentes (agenda e matérias de shows, rodeios e festas)
-  var SJ0 = AG.length;
-  [
-    ['Editor-chefe · Entretenimento', 'Escolhe a pauta e aprova a matéria', '#ffcf4a', '#ff7a00', '<path d="M-5 5h10M-4 5V-1l4-5 4 5v6"/><path d="M0 1v4"/>', ['Lendo a agenda do dia', 'Escolhendo o evento mais relevante', 'Conferindo se já saiu matéria', 'Aprovando o texto', 'Publicou no portal']],
-    ['Repórter de Shows', 'Turnês, shows e festas de cidade', '#ff7a00', '#8a4b12', '<circle cx="-2" cy="3" r="2.5"/><path d="M0.5 3V-6l5 1.5"/>', ['Procurando shows confirmados', 'Abrindo o site oficial do artista', 'Escrevendo em pirâmide invertida', 'Montando o parágrafo de serviço', 'Entregou o texto']],
-    ['Repórter de Rodeios', 'Rodeios e festas do peão', '#ffb300', '#8a4b12', '<path d="M-6 2c2-4 10-4 12 0M-4 2v3M4 2v3M-1-1c0-3 2-5 4-5"/>', ['Lendo a programação dos parques', 'Conferindo as atrações da festa', 'Separando datas e horários', 'Escrevendo a matéria', 'Entregou o texto']],
-    ['Pesquisador de Agenda', 'Novos eventos em Goiás e no Brasil', '#ffd54a', '#ff7a00', '<rect x="-6" y="-5" width="12" height="11" rx="2"/><path d="M-6 -1h12M-3 -7v3M3 -7v3"/>', ['Buscando eventos dos próximos 90 dias', 'Começando por Goiás', 'Anotando data, cidade e local', 'Enviando eventos ao checador', 'Agenda abastecida']],
-    ['Checador', 'Só o que está no canal oficial', '#c9cbd1', '#ff7a00', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Abrindo a fonte oficial', 'Conferindo data e local', 'Barrando o que não tem confirmação', 'Conferindo o link de ingressos', 'Informação confirmada']],
-    ['Redator de manchetes e SEO', 'Títulos que o Google entende', '#ff5a1f', '#8a4b12', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Testando títulos com artista e cidade', 'Cortando para até 90 caracteres', 'Escrevendo a linha fina', 'Conferindo a palavra-chave', 'Título aprovado']],
-    ['Editor de imagem', 'Arte própria, sem foto de artista', '#ff7a00', '#ff3d00', '<rect x="-6" y="-4" width="12" height="9" rx="2"/><circle cx="-2" cy="-1" r="1.4"/><path d="M-6 4l4-3 3 2 2-1 3 2"/>', ['Montando a arte da Televisão Studio', 'Escrevendo cidade e data na arte', 'Conferindo no celular', 'Arte pronta', 'Mídia anexada']],
-    ['Gestor da fila e da agenda', 'Adiados, cancelados e repetidos', '#ffb300', '#8a4b12', '<path d="M-6 -4h12M-6 0h12M-6 4h12"/><circle cx="4" cy="4" r="1.5"/>', ['Conferindo eventos dos próximos 10 dias', 'Atualizando adiados e cancelados', 'Barrando matéria repetida', 'Tirando da agenda o que já passou', 'Agenda em ordem']]
-  ].forEach(function (a) { AG.push(a); });
-  // Departamento DM2 em foco: 9 agentes (4 jornalistas, 4 de marketing digital e o chefe do departamento)
-  var DM0 = AG.length;
-  [
-    ['Repórter de Ciência', 'Estudos, sociedades médicas e OMS', '#5fd3ff', '#0b4fd6', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Lendo estudos e diretrizes novas', 'Separando o que é novidade de verdade', 'Anotando a fonte original', 'Entregou a apuração']],
-    ['Repórter de Políticas Públicas', 'SUS, leis, direitos e benefícios', '#2f8cff', '#0b4fd6', '<path d="M-6 5h12M-5 5V-1M-1.5 5V-1M1.5 5V-1M5 5V-1M-7-1h14L0-6z"/>', ['Lendo o Diário Oficial e o Ministério da Saúde', 'Conferindo a lei e a data', 'Explicando o direito em linguagem simples', 'Entregou a apuração']],
-    ['Repórter de Cuidado e Dicas', 'Rotina, alimentação, remédios e complicações', '#7fe3ff', '#2f8cff', '<path d="M0 6s-6-3.5-6-8a3.2 3.2 0 0 1 6-1.6A3.2 3.2 0 0 1 6-2c0 4.5-6 8-6 8z"/>', ['Escolhendo a dúvida mais comum', 'Buscando a orientação oficial', 'Incluindo os conteúdos do Dr. Paulo Reis', 'Entregou o texto']],
-    ['Checador e Editor de Texto', 'Confere cada número e reescreve', '#c9cbd1', '#2f8cff', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Abrindo cada fonte citada', 'Conferindo números e datas', 'Barrando cópia e exagero', 'Texto aprovado']],
-    ['Estrategista de Conteúdo', 'Pauta que a audiência procura', '#ffb300', '#ff7a00', '<path d="M-6 5l4-5 3 3 5-7"/><path d="M3-4h3v3"/>', ['Vendo o que as pessoas pesquisam', 'Escolhendo o ângulo da semana', 'Ajustando título para o Google', 'Pauta pronta']],
-    ['Copywriter de Stories', 'Gancho forte e frases curtas', '#ff7a00', '#ff3d00', '<path d="M-5 5l2-7 7-3-3 7z"/><circle cx="1" cy="-1" r="1.2"/>', ['Escrevendo o gancho da 1ª tela', 'Cortando cada tela para poucas palavras', 'Escrevendo a legenda', 'Kit escrito']],
-    ['Designer de Stories', 'Telas verticais nas cores do portal', '#ff5a1f', '#ff7a00', '<rect x="-4" y="-6.5" width="8" height="13" rx="1.8"/><path d="M-1.5 4h3"/>', ['Montando as telas 1080×1920', 'Conferindo a leitura no celular', 'Deixando espaço para o link', 'Telas prontas']],
-    ['Analista de Redes e Tráfego', 'Leva a audiência das redes ao portal', '#ffd54a', '#ff7a00', '<path d="M-6 0h8M-1-4l4 4-4 4"/><circle cx="5" cy="0" r="1.5"/>', ['Escolhendo o melhor horário para postar', 'Montando as hashtags', 'Conferindo o link da matéria', 'Kit no painel']],
-    ['Chefe do Departamento', 'Advogado, jornalista, pós em marketing digital', '#ffffff', '#2f8cff', '<path d="M-5 5h10M-4 5V-1l4-5 4 5v6"/><path d="M0 1v4"/>', ['Lendo a matéria inteira', 'Conferindo ética, lei e fontes', 'Revisando o kit de stories', 'Aprovou e publicou']]
-  ].forEach(function (a) { AG.push(a); });
-  // Departamento Guia Gastronômico: 7 agentes
-  var GU0 = AG.length;
-  [
-    ['Editor-chefe de Gastronomia', 'Define prioridades e aprova cada ficha', '#7fe0a8', '#0d6b45', '<path d="M-5 5h10M-4 5V-1l4-5 4 5v6"/><path d="M0 1v4"/>', ['Lendo o guia de hoje', 'Escolhendo bairros e categorias', 'Aprovando as fichas', 'Guia em ordem']],
-    ['Pesquisador · Goiânia', 'Restaurantes da capital, bairro por bairro', '#1f9d63', '#0d6b45', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Procurando restaurantes no bairro', 'Abrindo o site oficial', 'Anotando endereço e horário', 'Enviou para checagem']],
-    ['Pesquisador · Interior', 'Anápolis, Rio Verde, Pirenópolis e mais', '#2fdc8f', '#0d6b45', '<path d="M-6 4l4-8 3 5 2-3 3 6z"/>', ['Escolhendo a cidade', 'Procurando os canais oficiais', 'Anotando endereço e horário', 'Enviou para checagem']],
-    ['Checador', 'Só dados do canal oficial', '#c9cbd1', '#1f9d63', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Conferindo endereço e telefone', 'Barrando dado sem fonte', 'Conferindo se ainda funciona', 'Ficha conferida']],
-    ['Editor de fichas', 'Texto curto, categoria e faixa de preço', '#ffd54a', '#1f9d63', '<rect x="-5" y="-6" width="10" height="12" rx="1.5"/><path d="M-3-3h6M-3 0h6M-3 3h4"/>', ['Escrevendo a descrição', 'Escolhendo a categoria', 'Revisando o português', 'Ficha pronta']],
-    ['Gestor comercial', 'Contratos do TOP 10 e renovações', '#ffb300', '#ff7a00', '<path d="M-6 2l3-3 3 2 6-5"/><path d="M2-4h4v4"/>', ['Conferindo contratos que vencem', 'Separando restaurantes para proposta', 'Atualizando o TOP 10', 'Painel em dia']],
-    ['Atualizador do guia', 'Revisa fichas antigas e fechamentos', '#7fe0a8', '#1f9d63', '<path d="M-5-1a5 5 0 0 1 9-3M5 1a5 5 0 0 1-9 3"/><path d="M4-6v2h-2M-4 6V4h2"/>', ['Revisando fichas antigas', 'Conferindo horários', 'Tirando quem fechou', 'Guia atualizado']]
-  ].forEach(function (a) { AG.push(a); });
-  // Departamento Agenda Cultural: 7 agentes
-  var CU0 = AG.length;
-  [
-    ['Editora-chefe de Cultura', 'Aprova a agenda e a matéria da semana', '#ff8fd1', '#6e1f78', '<path d="M-5 5h10M-4 5V-1l4-5 4 5v6"/><path d="M0 1v4"/>', ['Lendo a agenda da semana', 'Escolhendo os destaques', 'Aprovando a matéria de sexta', 'Agenda aprovada']],
-    ['Pesquisador · Goiânia', 'Teatros, centros culturais e museus da capital', '#b33fa8', '#6e1f78', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Lendo a programação dos teatros', 'Abrindo os canais oficiais', 'Anotando data, local e preço', 'Enviou para checagem']],
-    ['Pesquisador · Interior', 'Festivais e festas tradicionais de Goiás', '#ff5ab4', '#6e1f78', '<path d="M-6 4l4-8 3 5 2-3 3 6z"/>', ['Procurando festivais no interior', 'Lendo o site da prefeitura', 'Anotando datas', 'Enviou para checagem']],
-    ['Checador', 'Só o que está no canal oficial', '#c9cbd1', '#b33fa8', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Abrindo a fonte oficial', 'Conferindo data e local', 'Barrando o que não tem confirmação', 'Evento conferido']],
-    ['Repórter de Cultura', 'Escreve a matéria de sexta-feira', '#ffd54a', '#b33fa8', '<path d="M-5 5l2-7 7-3-3 7z"/><circle cx="1" cy="-1" r="1.2"/>', ['Separando os eventos do fim de semana', 'Escrevendo a matéria', 'Montando o serviço', 'Matéria pronta']],
-    ['Editor de imagem', 'Arte própria da Agenda Cultural', '#ff7a00', '#ff3d00', '<rect x="-6" y="-4" width="12" height="9" rx="2"/><circle cx="-2" cy="-1" r="1.4"/><path d="M-6 4l4-3 3 2 2-1 3 2"/>', ['Montando a arte', 'Conferindo no celular', 'Arte pronta', 'Enviada']],
-    ['Gestor da agenda', 'Adiados, cancelados e eventos que passaram', '#ff8fd1', '#b33fa8', '<path d="M-6 -4h12M-6 0h12M-6 4h12"/><circle cx="4" cy="4" r="1.5"/>', ['Conferindo os próximos eventos', 'Atualizando adiados e cancelados', 'Tirando o que já passou', 'Agenda em ordem']],
-    ['Pesquisador · Cinema', 'Estreias e filmes em cartaz em Goiânia', '#ff5a5a', '#7a1010', '<rect x="-6" y="-4" width="12" height="9" rx="1.5"/><path d="M-6-1h12M-3-4l-1.5-3M2-4l1.5-3"/>', ['Lendo as estreias da quinta', 'Conferindo sinopse e classificação', 'Achando o trailer oficial', 'Cinemas atualizados']],
-    ['Pesquisador · Teatro', 'Peças, dança e espetáculos em Goiás', '#ffa0a0', '#7a1010', '<path d="M-6-5h5v4a2.5 2.5 0 0 1-5 0zM1-5h5v4a2.5 2.5 0 0 1-5 0z"/><path d="M-5 5c1-1.5 3-1.5 4 0M2 5c1-1.5 3-1.5 4 0"/>', ['Lendo a programação dos teatros', 'Conferindo datas e preços', 'Enviando para a agenda', 'Espetáculos em dia']],
-  ].forEach(function (a) { AG.push(a); });
-  // Departamento Administração: 15 agentes (5 jornalistas, 5 advogados, 5 administradores) revisam e acompanham todo o portal
-  var ADM0 = AG.length;
-  [
-    ['Editor-chefe geral', 'Qualidade, manchetes e equilíbrio', '#ffb300', '#ff3d00', '<path d="M-5 5h10M-4 5V-1l4-5 4 5v6"/><path d="M0 1v4"/>', ['Lendo tudo o que saiu na última hora', 'Conferindo a manchete do portal', 'Equilibrando as editorias', 'Aprovou a revisão', 'Portal em ordem']],
-    ['Checador de fatos', 'Cada fato contra a fonte', '#c9cbd1', '#ff7a00', '<path d="M0 -6.5l5.5 2v4C5.5 3 3 5.5 0 6.5-3 5.5-5.5 3-5.5-.5v-4z"/><path d="M-2.5 0l1.8 1.8L3 -2"/>', ['Abrindo as fontes da matéria', 'Conferindo nomes, datas e números', 'Procurando informação sem fonte', 'Fatos conferidos', 'Matéria checada']],
-    ['Revisor de texto', 'Português, clareza e títulos', '#ffd54a', '#ff7a00', '<path d="M-5 5l3-1 7-7-2-2-7 7z"/>', ['Lendo do começo ao fim', 'Corrigindo acentos e vírgulas', 'Ajustando o título', 'Corrigiu o texto', 'Texto revisado']],
-    ['Ombudsman', 'Imparcialidade e correções', '#ff7a00', '#b81e00', '<circle cx="0" cy="-2" r="3"/><path d="M-5 6c1-3 3-4 5-4s4 1 5 4"/>', ['Lendo como o leitor lê', 'Procurando opinião disfarçada', 'Conferindo se os dois lados falaram', 'Registrou a correção', 'Leitor respeitado']],
-    ['Editor de SEO e Google Notícias', 'Títulos, palavras-chave e Discover', '#ffb300', '#ff7a00', '<circle cx="-1" cy="-1" r="4"/><path d="M2 2l4 4"/>', ['Conferindo a palavra-chave no título', 'Olhando o sitemap de notícias', 'Conferindo a imagem para o Discover', 'Otimizou a matéria', 'Pronto para o Google']],
-    ['Advogado · Imprensa', 'Calúnia, difamação e direito de resposta', '#c9cbd1', '#6d6f77', '<path d="M0 -6v12M-6 -3h12M-6 -3l-2 5h4zM6 -3l-2 5h4z"/>', ['Lendo acusações e nomes citados', 'Conferindo “suspeito” e “investigado”', 'Avaliando risco de processo', 'Parecer jurídico emitido', 'Sem risco']],
-    ['Advogado · Direito autoral e imagem', 'Plágio, fotos e créditos', '#ffd54a', '#6d6f77', '<rect x="-6" y="-4" width="12" height="9" rx="2"/><circle cx="-2" cy="-1" r="1.4"/><path d="M-6 4l4-3 3 2 2-1 3 2"/>', ['Comparando o texto com a fonte', 'Conferindo a origem da imagem', 'Conferindo o crédito das fontes', 'Parecer jurídico emitido', 'Direitos respeitados']],
-    ['Advogado · LGPD e privacidade', 'Dados de leitores, vítimas e menores', '#ff7a00', '#6d6f77', '<rect x="-5" y="-1" width="10" height="7" rx="1.5"/><path d="M-3 -1v-2a3 3 0 0 1 6 0v2"/>', ['Procurando dados pessoais expostos', 'Conferindo vítimas e menores', 'Olhando os formulários do site', 'Parecer jurídico emitido', 'Privacidade protegida']],
-    ['Advogado · Publicidade médica', 'Normas do CFM nas matérias de saúde', '#ffb300', '#6d6f77', '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" transform="scale(.45) translate(-12 -12)"/>', ['Lendo as matérias de saúde', 'Procurando promessa de resultado', 'Conferindo o aviso médico', 'Parecer jurídico emitido', 'Dentro das normas']],
-    ['Advogado · Eleitoral e consumidor', 'Política, eventos e ingressos', '#c9cbd1', '#6d6f77', '<path d="M-6 -4h12v9h-12z"/><path d="M-3 -1h6M-3 2h4"/>', ['Lendo as matérias de política', 'Conferindo a agenda de eventos', 'Conferindo o aviso de ingressos', 'Parecer jurídico emitido', 'Sem risco']],
-    ['Diretor de operações', 'Todas as equipes funcionando', '#ff7a00', '#ff3d00', '<circle cx="0" cy="0" r="5.5"/><path d="M0 -3v3l2 2"/>', ['Conferindo se cada equipe publicou', 'Olhando a fila de rascunhos', 'Conferindo horários e limites', 'Registrou a operação', 'Tudo rodando']],
-    ['Analista de audiência', 'Números reais do Dashboard', '#ffb300', '#ff7a00', '<path d="M-6 5V1M-2 5V-3M2 5V-1M6 5V-6"/>', ['Lendo as visitas de hoje', 'Comparando com ontem', 'Vendo o que o leitor mais lê', 'Anotou as tendências', 'Análise pronta']],
-    ['Gestor comercial', 'Patrocínio e anunciantes', '#ffd54a', '#ff7a00', '<path d="M-6 -2h12v7h-12z"/><path d="M-3 -2v-2a3 3 0 0 1 6 0v2"/>', ['Olhando o mídia kit', 'Procurando editorias para patrocínio', 'Anotando oportunidades', 'Registrou as oportunidades', 'Pronto para vender']],
-    ['Gestor de segurança e tecnologia', 'Site no ar, velocidade e acessos', '#c9cbd1', '#ff7a00', '<path d="M-6 -4h12v8h-12z"/><path d="M-2 6h4M0 4v2"/>', ['Testando o site e o painel', 'Conferindo a velocidade', 'Olhando o sitemap e o robots', 'Sistema conferido', 'Tudo seguro']],
-    ['Diretor de estratégia e crescimento', 'Metas, Google e relatório do dia', '#ffb300', '#ff3d00', '<path d="M-6 5l4-4 3 2 5-6"/><path d="M2 -3h4v4"/>', ['Juntando o trabalho das equipes', 'Comparando com as metas', 'Escrevendo as recomendações', 'Fechou o relatório', 'Plano do dia pronto']]
-  ].forEach(function (a) { AG.push(a); });
-  // órgãos cobertos: chave, nome, agente (posição no departamento), fontes oficiais, editoria do site
+  var AG = [], BM0 = 0, PR0 = 0, SJ0 = 0, DM0 = 0, GU0 = 0, CU0 = 0, ADM0 = 0;
   var BM_ORG = [
     ['senado', 'Senado Federal', 1, 'Agência Senado · senado.leg.br', 'politica'],
     ['camara', 'Câmara dos Deputados', 2, 'Agência Câmara · camara.leg.br', 'politica'],
@@ -2299,49 +2158,21 @@ window.TVS_PANEL_START = function () {
   function renderBrasilia() {
     var c = ST.content;
     if (!c.bmSeed && !BMF.seeding) { BMF.seeding = 1; api({ action: 'bm_seed', list: JSON.stringify(BM_SEED) }).then(function () { if (ST.tab === 'brasilia') render(); }); }
-    if (!BMF.length) {
-      bmPush(0, 'Começou o ciclo: agendas do Senado, da Câmara, do STF e do Planalto');
-      bmPush(1, 'Conferiu a pauta oficial do Plenário do Senado');
-      bmPush(10, 'Leu os comunicados da Casa Branca do dia');
-      bmPush(13, 'Confirmou no IBGE os números de um rascunho de Economia');
-      bmPush(14, '<b class="v">REPROVOU</b> um rascunho de Política · faltou a posição da oposição', 'no');
-      bmPush(14, '<b class="v">APROVOU</b> “Brasil e EUA: o que dizem os dois governos…” · as duas posições com link', 'ok');
-    }
     var mine = (c.drafts || []).filter(bmOf), pubN = (c.draftsPublished || []).filter(bmOf).length;
     var orgN = function (k) { return mine.filter(function (d) { return d.org === k; }).length; };
     return AU_CSS + '<div class="work-head"><h1>Brasília e Mundo</h1></div>' + autoCard('bm') +
-      '<p class="work-lead">15 agentes dedicados só ao Congresso, ao STF, às Procuradorias, aos ministérios, à política e à economia do Brasil, e à política dos EUA e sua relação com o governo brasileiro. Com a publicação automática ligada, os textos saem sozinhos dentro do limite do dia; temas sensíveis esperam a aprovação de vocês.</p>' +
-      ((window.TVS_SRV && window.TVS_SRV.on()) ? '<span class="rd-flag">Os rascunhos reais dos agentes de Brasília e Mundo chegam nesta fila a cada 3 horas. O painel da equipe é apenas ilustrativo.</span>' : '<span class="rd-flag">Prévia: a equipe abaixo é uma simulação visual e os rascunhos são de exemplo. Os rascunhos reais dos ciclos automáticos ficam na pasta “redacao/rascunhos” do Project no Claude, marcados como “Brasília e Mundo”.</span>') +
+      '<p class="work-lead">Notícias do Congresso, STF, ministérios, economia e EUA esperando a aprovação de vocês.</p>' +
+      '' +
       regraOuro() +
       '<div class="rd-top"><div class="rd-stat"><b>' + pendDep('bm') + '</b><span>textos aguardando aprovação</span></div><div class="rd-stat"><b>' + pubN + '</b><span>publicadas pelo departamento</span></div><div class="rd-stat"><b id="rd-next">--:--:--</b><span>para o próximo ciclo (a cada 3 h)</span></div><div class="rd-stat"><b>' + BM_ORG.length + '</b><span>órgãos e temas cobertos</span></div></div>' +
       filaSection(c, 'bm') +
-      '<section class="rd-sec"><h2 class="sec-title">Cobertura por órgão</h2><div class="bm-orgs">' + BM_ORG.map(function (o) {
-        var n = orgN(o[0]);
-        return '<div class="bm-org"><span class="bm-ic">' + ico(o[4] === 'internacional' ? 'globe' : o[4] === 'saude' ? 'cross' : o[4] === 'economia' ? 'chart' : 'pen') + '</span><div style="min-width:0"><b>' + esc(o[1]) + '</b><small>' + esc(o[3]) + '</small><span class="bm-who">' + miniAv(BM0 + o[2], 'o' + o[0]) + esc(AG[BM0 + o[2]][0].replace(/^Repórter · |^Correspondente · /, '')) + '</span></div><em class="' + (n ? 'q' : '') + '">' + (n ? n + ' na fila' : 'Em dia') + '</em></div>';
-      }).join('') + '</div></section>' +
-      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="live-dot">AO VIVO</span></h2><div id="bm-team">' +
-        '<p class="rd-team-h">Comando · 1 agente</p><div class="rd-team">' + agentCard(AG[BM0], BM0) + '</div>' +
-        '<p class="rd-team-h">Repórteres · 11 agentes</p><div class="rd-team">' + AG.slice(BM0 + 1, BM0 + 12).map(function (a, k) { return agentCard(a, BM0 + 1 + k); }).join('') + '</div>' +
-        '<p class="rd-team-h">Checagem e revisão · 3 agentes</p><div class="rd-team">' + AG.slice(BM0 + 12, BM0 + 15).map(function (a, k) { return agentCard(a, BM0 + 12 + k); }).join('') + '</div>' +
-      '</div></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list" id="bm-feed">' + BMF.map(feedRow).join('') + '</div></aside></div>' +
-      '<section class="rd-sec"><details class="rd-man"><summary>Regras do departamento: o que os 15 agentes seguem</summary><ul>' +
-        '<li><b>Regra de ouro do portal:</b> não plagiar notícias de outros portais, jornais e jornalistas; sempre dar crédito às fontes; não inventar informações e não delirar.</li>' +
-        '<li>Cobertura: Senado, Câmara dos Deputados, STF, PGR e PGU, Ministério da Saúde, área econômica (Fazenda, Planejamento e Orçamento, e Desenvolvimento, Indústria e Comércio), Agricultura, economia e política nacional, política dos EUA e relação do governo americano com o Brasil.</li>' +
-        '<li>Fonte primeiro: sites oficiais (senado.leg.br, camara.leg.br, stf.jus.br, mpf.mp.br, gov.br, bcb.gov.br, ibge.gov.br, whitehouse.gov, congress.gov) e agências públicas ou de imprensa reconhecidas. Toda informação com link.</li>' +
-        '<li>Nada inventado: nenhum número, citação, nome, cargo, data ou resultado sem fonte. Fala de autoridade só entre aspas se estiver registrada oficialmente.</li>' +
-        '<li>Nada copiado: texto com palavras próprias, creditando a fonte.</li>' +
-        '<li>Imparcialidade rigorosa: sem adjetivos, sem opinião e com a posição dos lados envolvidos. Em Brasil–EUA, sempre a posição oficial dos dois governos.</li>' +
-        '<li>Previsões e análises de mercado só atribuídas a quem fez, nunca como fato. Votação ou julgamento só se noticia como resultado depois do resultado oficial.</li>' +
-        '<li>Textos em inglês traduzidos com fidelidade, com o link do original.</li>' +
-        '<li>Melhor nenhuma matéria do que uma matéria fraca, repetida ou sem confirmação.</li>' +
-        '<li>Fluxo: Editor-chefe → Repórteres → Checador e Analista de dados → Revisor Final (imparcialidade) → equipe de design da Redação → aprovação final de vocês (texto, imagem e arte).</li>' +
-      '</ul></details></section>';
+      '';
   }
   setInterval(function () {
     var team = document.getElementById('bm-team');
     if (!team || document.getElementById('adm').hidden) return;
     RD.tick2 = (RD.tick2 || 0) + 1; if (RD.tick2 % 2) return;
-    var k = Math.floor(Math.random() * 15), i = BM0 + k, a = AG[i];
+    var k = Math.floor(Math.random() * 15), i = BM0 + k, a = AG[i]; if (!a) return;
     RD.step[i] = (RD.step[i] + 1) % a[5].length;
     var s = RD.step[i], last = s === a[5].length - 1;
     RD.on[i] = !last;
@@ -2366,7 +2197,7 @@ window.TVS_PANEL_START = function () {
     window.TVS_SRV.req('auto_get').then(function (j) { AUTO.busy = false; if (j.ok) { AUTO.d = j.deps; if (ST.tab === 'redacao' || ST.tab === 'brasilia') render(); } }).catch(function () { AUTO.busy = false; });
   }
   function autoCard(dep) {
-    if (!(window.TVS_SRV && window.TVS_SRV.on())) return '';
+    if (!(window.TVS_SRV && window.TVS_SRV.on()) || !isOwner()) return '';
     autoLoad();
     var a = AUTO.d && AUTO.d[dep]; if (!a) return '<div class="au-card"><span class="muted">Carregando a publicação automática…</span></div>';
     var on = a.on, own = isOwner();
@@ -2490,130 +2321,9 @@ window.TVS_PANEL_START = function () {
     var mon = d ? d.meses || {} : {}, mk = new Date().toISOString().slice(0, 7), mc = mon[mk] || { pv: 0, uv: 0 };
     return { pv30: pv30, uv30: uv30, pv7: pv7, uv7: uv7, mob: dt ? Math.round((dev.m || 0) / dt * 100) : 0, pico: pk, mes: mc, ativos: s.filter(function (p) { return p.pv > 0; }).length };
   }
-  function renderDashboard() {
-    dsLoad();
-    var d = DSH.d, S = dsSum(d), C = dsContent(), srv = window.TVS_SRV && window.TVS_SRV.on();
-    var kp = function (n, v, e, id, hl) { return '<div class="ds-kp' + (hl ? ' hl' : '') + '"><span>' + n + '</span><strong' + (id ? ' id="' + id + '"' : '') + '>' + v + '</strong>' + (e ? '<em>' + e + '</em>' : '') + '</div>'; };
-    var sec = function (t, s2) { return '<div class="ds-sec"><h2>' + t + '</h2>' + (s2 ? '<small>' + s2 + '</small>' : '') + '</div>'; };
-    var since = d && d.desde ? d.desde.split('-').reverse().join('/') : '';
-    var pr = DSH.pr, sj = DSH.sj;
-    var prFila = pr ? (pr.pautas || []).filter(function (x) { return x.st === 'fila' || x.st === 'escrevendo'; }).length : 0;
-    var aud = !d ? '<div class="ds-c"><div class="ds-empty">' + esc(DSH.err || 'Carregando os números…') + '</div></div>' :
-      '<div class="ds-k">' + kp('Visitantes hoje', dsNf(d.hoje.uv), 'pessoas diferentes', 'ds-uv-hoje', 1) + kp('Páginas vistas hoje', dsNf(d.hoje.pv), 'aberturas de página', 'ds-pv-hoje') + kp('Visitantes · 7 dias', dsNf(S.uv7), dsAvg(S.uv7 / 7) + ' por dia') + kp('Visitantes · 30 dias', dsNf(S.uv30), dsAvg(S.uv30 / 30) + ' por dia') + kp('Páginas vistas · 30 dias', dsNf(S.pv30), (S.uv30 ? (S.pv30 / S.uv30).toFixed(1).replace('.', ',') : '0') + ' por visitante') + kp('Leitores no celular', S.mob + '%', 'últimos 30 dias') + '</div>' +
-      '<div class="ds-g two" style="margin-top:12px"><div class="ds-c"><h3>Acessos por dia <small>· últimos 30 dias</small></h3>' + dsLine(d.serie, ['pv', 'uv'], ['#ff7a00', '#c9cbd1'], function (p) { var a = p.d.split('-'); return a[2] + '/' + a[1]; }) + '<div class="ds-lg"><span><i style="background:#ff7a00"></i>Páginas vistas</span><span><i style="background:#c9cbd1"></i>Visitantes</span></div></div>' +
-      '<div class="ds-c"><h3>De onde vêm os leitores <small>· 30 dias</small></h3>' + dsDonut(Object.keys(d.ref || {}).sort(function (a, b) { return d.ref[b] - d.ref[a]; }).map(function (k) { return [REF_N[k] || k, d.ref[k]]; })) + '</div></div>' +
-      '<div class="ds-g eq" style="margin-top:12px"><div class="ds-c"><h3>Acessos por mês <small>· páginas vistas</small></h3>' + (Object.keys(d.meses || {}).length ? dsBars(Object.keys(d.meses).slice(-12).map(function (k) { return MES_N[+k.slice(5) - 1] + '/' + k.slice(2, 4); }), Object.keys(d.meses).slice(-12).map(function (k) { return d.meses[k].pv; }), '#ff7a00', Object.keys(d.meses).slice(-12).length - 1) : '<div class="ds-empty">Ainda sem dados</div>') + '</div>' +
-      '<div class="ds-c"><h3>Horários de pico <small>· 30 dias · pico às ' + S.pico + 'h</small></h3>' + dsBars(d.horas30.map(function (_, i) { return i + 'h'; }), d.horas30, '#7c5cff', S.pico) + '</div></div>' +
-      '<div class="ds-g eq" style="margin-top:12px"><div class="ds-c"><h3>Matérias mais lidas <small>· 30 dias</small></h3>' + (d.top.length ? '<div class="ds-top">' + d.top.slice(0, 10).map(function (t, i) { return '<button type="button" data-ds-news="' + esc(t.id) + '"><b>' + (i + 1) + '</b><span>' + esc(t.title) + '</span><em>' + dsNf(t.v) + '</em></button>'; }).join('') + '</div>' : '<div class="ds-empty">As leituras começam a aparecer conforme o público chega.</div>') + '</div>' +
-      '<div class="ds-c"><h3>Editorias mais lidas <small>· 30 dias</small></h3>' + dsHBars(Object.keys(d.edv || {}).sort(function (a, b) { return d.edv[b] - d.edv[a]; }).map(function (k) { return [edLabel(k), d.edv[k]]; })) +
-        '<h3 style="margin-top:18px">Celular x computador</h3>' + dsDonut([['Celular', (d.dev || {}).m || 0, '#ff7a00'], ['Computador', (d.dev || {}).d || 0, '#c9cbd1']]) + '</div></div>' +
-      '<div class="ds-k" style="margin-top:12px">' + Object.keys(d.anos || {}).map(function (y) { return kp('Páginas vistas · ano ' + y, dsNf(d.anos[y].pv), dsNf(d.anos[y].uv) + ' visitantes (contados 1 vez por dia)'); }).join('') + kp('Páginas vistas · este mês', dsNf(S.mes.pv), dsNf(S.mes.uv) + ' visitantes (contados 1 vez por dia)') + '</div>' +
-      '<p class="ds-note">Contagem real e anônima, sem cookie, desde ' + esc(since || 'hoje') + '. Robôs e a equipe logada no painel não entram na conta. Visitante = aparelho diferente no dia.</p>';
-    var cont = '<div class="ds-k">' + kp('Matérias publicadas', dsNf(C.total), 'no total', '', 1) + kp('Hoje', dsNf(C.hoje), 'matérias') + kp('Últimos 7 dias', dsNf(C.d7), dsAvg(C.d7 / 7) + ' por dia') + kp('Últimos 30 dias', dsNf(C.d30), dsAvg(C.d30 / 30) + ' por dia') + kp('Stories no ar', dsNf(C.stories), '') + kp('Programas e vídeos', dsNf(C.programs + C.videos), '') + '</div>' +
-      '<div class="ds-g two" style="margin-top:12px"><div class="ds-c"><h3>Matérias publicadas por dia <small>· 30 dias</small></h3>' + dsBars(C.days, C.dv, '#ff7a00', C.dv.length - 1) + '</div>' +
-      '<div class="ds-c"><h3>Por equipe</h3>' + dsDonut(Object.keys(C.byDep).sort(function (a, b) { return C.byDep[b] - C.byDep[a]; }).map(function (k) { return [k, C.byDep[k]]; })) + '</div></div>' +
-      '<div class="ds-g eq" style="margin-top:12px"><div class="ds-c"><h3>Por editoria</h3>' + dsHBars(Object.keys(C.byEd).sort(function (a, b) { return C.byEd[b] - C.byEd[a]; }).map(function (k) { return [k, C.byEd[k]]; })) + '</div>' +
-      '<div class="ds-c"><h3>Matérias por mês <small>· 12 meses</small></h3>' + dsBars(C.months, C.mv, '#ffb300', C.mv.length - 1) + '</div></div>';
-    var next = '<div class="ds-k">' + kp('Rascunhos na Redação', dsNf(C.drafts), 'esperando aprovação', '', C.drafts > 0) + kp('Dr. Paulo Reis hoje', pr ? (pr.hoje || 0) + '/' + ((pr.cfg || {}).perDay || 3) : '—', prFila + ' pauta(s) na fila') + kp('Sertanejo & Rodeio hoje', sj ? (sj.hoje || 0) + '/' + ((sj.cfg || {}).perDay || 4) : '—', 'matérias do dia') + kp('Eventos na Agenda Sertaneja', sj ? dsNf((sj.agenda || []).length) : '—', 'shows, rodeios e festas') + kp('Anunciantes', dsNf(C.anunciantes), dsNf(C.comerciais) + ' comercial(is)') + '</div>' +
-      (sj && (sj.agenda || []).length ? '<div class="ds-c" style="margin-top:12px"><h3>Próximos eventos da Agenda Sertaneja</h3><div class="ds-top">' + sj.agenda.slice(0, 6).map(function (e) { return '<button type="button" data-tab-go="sertanejo"><b>' + esc(e.data.slice(8, 10) + '/' + e.data.slice(5, 7)) + '</b><span>' + esc(e.titulo) + ' · ' + esc(e.cidade) + '/' + esc(e.uf) + '</span><em>' + esc(e.status || '') + '</em></button>'; }).join('') + '</div></div>' : '');
-    return DS_CSS + '<div class="ds">' +
-      '<section class="ds-hero"><span class="kicker">Painel de resultados</span><h1>Dashboard</h1><p>Tudo o que o portal publicou e vai publicar, a audiência real por dia, mês e ano, e os números para apresentar a anunciantes e patrocinadores.</p>' +
-        '<div class="ds-acts"><button class="btn btn-primary" type="button" data-ds-kit' + (d ? '' : ' disabled') + '>Gerar mídia kit (PDF)</button><button class="btn btn-ghost" type="button" data-ds-reload>Atualizar números</button></div></section>' +
-      (srv ? '<div class="ds-live"><span class="ds-dot"></span><div><b id="ds-live-n">' + (DSH.live == null ? '…' : DSH.live) + '</b><span>pessoas no site agora</span></div><span class="ds-live-n" style="margin-left:auto;text-align:right;font-size:12px">atualiza a cada 15 segundos<br>ativos nos últimos 5 minutos</span></div>' : '') +
-      sec('Audiência', 'números reais') + aud +
-      sec('Conteúdo publicado', 'tudo o que já está no ar') + cont +
-      sec('O que vem por aí', 'fila e agenda') + next +
-      sec('Comercial', 'anúncios e patrocínios') + adReport(dsNf) +
-      '</div>';
-  }
+  function renderDashboard() { return ''; }
   /* Mídia kit: página A4 desenhada em SVG, convertida em PDF de verdade (baixa no celular e no computador) */
-  function dsKitData() {
-    var d = DSH.d; if (!d) return null; var S = dsSum(d), C = dsContent(), sj = DSH.sj;
-    var refs = Object.keys(d.ref || {}).sort(function (a, b) { return d.ref[b] - d.ref[a]; }), rt = refs.reduce(function (a, k) { return a + d.ref[k]; }, 0);
-    var eds = Object.keys(d.edv || {}).sort(function (a, b) { return d.edv[b] - d.edv[a]; }).slice(0, 5);
-    // a medição começou em d.desde: médias pelos dias realmente medidos (no máximo 30)
-    var dias = 30; if (d.desde) { var p0 = d.desde.split('-'); dias = Math.max(1, Math.min(30, Math.floor((Date.now() - new Date(+p0[0], +p0[1] - 1, +p0[2]).getTime()) / 86400000) + 1)); }
-    var desde = d.desde ? d.desde.split('-').reverse().join('/') : '';
-    return {
-      site: (ST.content.settings || {}).siteName || 'Televisão Studio', logo: (window.TVS_IMG && window.TVS_IMG.symbol) || '',
-      mes: new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
-      audT: dias < 30 ? 'Audiência · desde ' + desde + ' (' + dias + ' dia' + (dias > 1 ? 's' : '') + ' de medição)' : 'Audiência · últimos 30 dias',
-      aud: [['Visitantes', dsNf(S.uv30), dsAvg(S.uv30 / dias) + ' por dia'], ['Páginas vistas', dsNf(S.pv30), dsAvg(S.pv30 / dias) + ' por dia'], ['Leitores no celular', S.mob + '%', 'dos acessos'],
-        ['Horário de pico', S.pico + 'h', 'maior audiência do dia'], ['Páginas por visitante', S.uv30 ? (S.pv30 / S.uv30).toFixed(1).replace('.', ',') : '0', 'média'], ['Dias com audiência', S.ativos + ' de ' + dias, 'desde o início da medição']],
-      cont: [['Matérias publicadas', dsNf(C.total), 'no total'], ['Matérias · 30 dias', dsNf(C.d30), dsAvg(C.d30 / 30) + ' por dia'], ['Editorias', '10', 'Cidade, Política, Saúde, Sertanejo e mais'],
-        ['Agenda Sertaneja', sj ? dsNf((sj.agenda || []).length) : '—', 'eventos em Goiás e no Brasil'], ['Departamentos', '7', 'Redação, Saúde, Cultura e mais'], ['TV ao vivo', '24h', 'STUDIO+ e Paulo Reis TV']],
-      refs: refs.slice(0, 5).map(function (r) { return [REF_N[r] || r, Math.round(d.ref[r] / rt * 100) + '%']; }),
-      eds: eds.map(function (e) { return [edLabel(e), dsNf(d.edv[e]) + ' leitura' + (d.edv[e] === 1 ? '' : 's')]; }),
-      fmt: [['Comercial em todos os espaços do portal', 'banner'], ['Matéria publicitária (marcada como Publicidade)', 'conteúdo'], ['Patrocínio de editoria, Agenda Sertaneja ou Agenda Cultural', 'marca'], ['Restaurante parceiro no TOP 10 do Guia Gastronômico', 'guia'], ['Comercial na TV ao vivo e menções em programas', 'vídeo']],
-      nota: 'Números reais medidos pelo próprio portal, de forma anônima e sem cookie' + (desde ? ', desde ' + desde : '') + '. Robôs e a equipe interna não entram na conta. ' + location.hostname
-    };
-  }
-  function dsKitSVG(K) {
-    var x = function (t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
-    var cut = function (t, n) { t = String(t); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-    var y = 0, o = '', M = 70, W = PW - 2 * M;
-    o += '<defs><linearGradient id="hd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0b0c"/><stop offset="1" stop-color="#2a1606"/></linearGradient></defs>';
-    o += '<rect width="' + PW + '" height="' + PH + '" fill="#ffffff"/><rect x="' + M + '" y="60" width="' + W + '" height="230" rx="30" fill="url(#hd)"/>';
-    if (K.logo) o += '<image href="' + x(K.logo) + '" x="' + (M + 40) + '" y="105" width="140" height="140"/>';
-    o += '<text x="' + (M + 210) + '" y="150" font-family="' + FB + '" font-weight="800" font-size="60" fill="#fff">' + x(K.site) + '</text>' +
-      '<text x="' + (M + 210) + '" y="202" font-family="' + FB + '" font-weight="700" font-size="32" fill="#ffb300">Mídia kit · ' + x(K.mes) + '</text>' +
-      '<text x="' + (M + 210) + '" y="248" font-family="' + FB + '" font-size="21" fill="#e6e6e6">TV digital, portal de notícias de Goiás e do Brasil e estúdio de gravação</text>';
-    y = 360;
-    var sec = function (t) { o += '<text x="' + M + '" y="' + y + '" font-family="' + FB + '" font-weight="800" font-size="34" fill="#141414">' + x(t) + '</text><rect x="' + M + '" y="' + (y + 16) + '" width="' + W + '" height="5" fill="#ff7a00"/>'; y += 46; };
-    var grid = function (L) {
-      var cw = (W - 2 * 24) / 3, ch = 138;
-      L.forEach(function (k, i) {
-        var cx = M + (i % 3) * (cw + 24), cy = y + Math.floor(i / 3) * (ch + 20);
-        o += '<rect x="' + cx + '" y="' + cy + '" width="' + cw + '" height="' + ch + '" rx="20" fill="#fff" stroke="#e6e6e6" stroke-width="2"/>' +
-          '<text x="' + (cx + 26) + '" y="' + (cy + 62) + '" font-family="' + FB + '" font-weight="800" font-size="50" fill="#ff5a00">' + x(k[1]) + '</text>' +
-          '<text x="' + (cx + 26) + '" y="' + (cy + 100) + '" font-family="' + FB + '" font-weight="700" font-size="24" fill="#141414">' + x(cut(k[0], 26)) + '</text>' +
-          (k[2] ? '<text x="' + (cx + 26) + '" y="' + (cy + 124) + '" font-family="' + FB + '" font-size="19" fill="#777">' + x(cut(k[2], 34)) + '</text>' : '');
-      });
-      y += Math.ceil(L.length / 3) * (ch + 18) + 34;
-    };
-    var rows = function (L, x0, w, y0) {
-      var yy = y0; L.forEach(function (r) {
-        o += '<text x="' + x0 + '" y="' + (yy + 30) + '" font-family="' + FB + '" font-size="25" fill="#141414">' + x(cut(r[0], w > 700 ? 60 : 26)) + '</text>' +
-          '<text x="' + (x0 + w) + '" y="' + (yy + 30) + '" text-anchor="end" font-family="' + FB + '" font-weight="800" font-size="22" fill="#141414">' + x(r[1]) + '</text>' +
-          '<rect x="' + x0 + '" y="' + (yy + 44) + '" width="' + w + '" height="2" fill="#eeeeee"/>'; yy += 48; });
-      return yy;
-    };
-    sec(K.audT); grid(K.aud);
-    sec('Conteúdo'); grid(K.cont);
-    if (K.refs.length || K.eds.length) {
-      var half = (W - 50) / 2, y0 = y;
-      o += '<text x="' + M + '" y="' + y0 + '" font-family="' + FB + '" font-weight="800" font-size="30" fill="#141414">De onde vêm os leitores</text><rect x="' + M + '" y="' + (y0 + 14) + '" width="' + half + '" height="5" fill="#ff7a00"/>';
-      o += '<text x="' + (M + half + 50) + '" y="' + y0 + '" font-family="' + FB + '" font-weight="800" font-size="30" fill="#141414">Editorias mais lidas</text><rect x="' + (M + half + 50) + '" y="' + (y0 + 14) + '" width="' + half + '" height="5" fill="#ff7a00"/>';
-      var a = rows(K.refs.length ? K.refs : [['Medição em andamento', '—']], M, half, y0 + 26), b = rows(K.eds.length ? K.eds : [['Medição em andamento', '—']], M + half + 50, half, y0 + 26);
-      y = Math.max(a, b) + 56;
-    }
-    sec('Formatos para anunciantes'); y = rows(K.fmt, M, W, y - 20) + 40;
-    o += '<text x="' + M + '" y="' + Math.max(y, PH - 46) + '" font-family="' + FB + '" font-size="17" fill="#888">' + x(cut(K.nota, 130)) + '</text>';
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + PW + ' ' + PH + '" width="' + PW + '" height="' + PH + '">' + o + '</svg>';
-  }
-  function dsKit() {
-    var K = dsKitData(); if (!K) return;
-    var svg = dsKitSVG(K);
-    sheet.innerHTML = '<div class="sheet-box wide pk-sheet"><div class="sheet-head"><h2>Mídia kit · ' + esc(K.mes) + '</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div>' +
-      '<p style="color:var(--muted);margin:0 0 12px">Página A4 com os números reais do portal. Baixe em PDF para enviar a anunciantes e patrocinadores.</p>' +
-      '<img src="' + svgUrl(svg) + '" alt="Mídia kit" style="width:100%;height:auto;border-radius:12px;display:block;background:#fff">' +
-      '<div class="rv-acts" style="margin-top:14px"><button class="btn btn-primary" type="button" data-ds-kit-dl>Baixar mídia kit (PDF)</button></div></div>';
-    sheet.hidden = false; document.body.style.overflow = 'hidden';
-    DSH.kitSvg = svg;
-  }
-  function dsKitDownload(btn) {
-    var svg = DSH.kitSvg; if (!svg) return; var name = 'midia-kit-televisao-studio-' + new Date().toISOString().slice(0, 7) + '.pdf';
-    atvDl('mídia kit em PDF');
-    var old = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando PDF…';
-    var done = function () { btn.disabled = false; btn.textContent = old; };
-    svgJpeg(svg).then(function (b) {
-      var blob = pdfFromJpegs([b]);
-      return getDownloads().then(function (dl) {
-        if (dl) return dl.save({ filename: name, data: blob }).then(function () { toast('Mídia kit baixado: ' + name); }).catch(function (er) { if (er && (er.code === 'declined' || er.code === 'rate_limited')) return; pkFallback(blob, name); });
-        pkFallback(blob, name);
-      });
-    }).catch(function () { toast('Não consegui gerar o PDF neste aparelho. Tente pelo computador.', true); }).then(done, done);
-  }
+  function dsKit() {}
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-ds-kit-dl]'); if (b) dsKitDownload(b); });
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
@@ -2643,32 +2353,17 @@ window.TVS_PANEL_START = function () {
     var tag = function (t) { return '<span class="pr-tag">' + t + '</span>'; };
     var grp = function (h, a, b) { return '<p class="rd-team-h">' + h + '</p><div class="rd-team">' + AG.slice(DM0 + a, DM0 + b).map(function (x, k) { return agentCard(x, DM0 + a + k); }).join('') + '</div>'; };
     return PR_CSS +
-      '<section class="pr-hero dm2-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span>' + ['Diabetes tipo 2', 'Cirurgia metabólica', 'Complicações', 'Direitos e benefícios', 'Políticas públicas'].map(tag).join('') + '</div>' +
-      '<h1>DM2 em foco</h1><p>Departamento jornalístico e de marketing de utilidade pública sobre diabetes, principalmente o tipo 2. 9 agentes de IA: 4 jornalistas apuram e escrevem, 4 especialistas em marketing digital montam o kit de stories de cada matéria, e o chefe do departamento (advogado, jornalista e pós-graduado em marketing digital) revisa tudo antes de publicar. Publicação automática de ' + (d.cfg.perDay || 2) + ' matérias por dia (7h às 22h, intervalo mínimo de 4 horas).</p></section>' +
+      '<section class="pr-hero dm2-hero"><h1>DM2 em foco</h1></section>' +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : DMD.err ? '<span class="rd-flag">' + esc(DMD.err) + '</span>' : !DMD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje || 0) + '/' + (d.cfg.perDay || 2) + '</b><span>matérias publicadas hoje</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias no total</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Pausada' : 'Ligada') + '</b><span>publicação automática</span></div></div>' +
       tvpSection() + kitSection('dm2') +
-      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="pr-24"><i></i>24h</span></h2><div id="dm2-team">' +
-        grp('Chefe do departamento · revisa tudo', 8, 9) + grp('Jornalismo · 4 agentes', 0, 4) + grp('Marketing digital · 4 agentes', 4, 8) +
-      '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 30).map(function (e) { return feedRow({ t: new Date(e.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), i: DM0 + Math.max(0, Math.min(8, e.ag || 0)), m: esc(e.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe publica a primeira matéria nas próximas horas.</p>') + '</div></aside></div>' +
       '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + (p.tema ? ' · ' + esc(p.tema) : '') + ((p.fontes || []).length ? ' · fontes: ' + p.fontes.map(function (f) { return esc(f.nome); }).join(', ') : '') + '</small></div></div>'; }).join('') : '<p class="muted">Nenhuma matéria ainda.</p>') + '</div></section>' +
-      (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Configurações</h2><div class="pr-card"><label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="dm2-on"' + (d.cfg.on === false ? '' : ' checked') + '> Publicação automática ligada</label>' +
-        '<div class="field"><label for="dm2-pd">Matérias por dia</label><select id="dm2-pd">' + [1, 2, 3, 4].map(function (n) { return '<option' + ((d.cfg.perDay || 2) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
-        '<button class="btn btn-primary" type="button" data-dm2-cfg' + (srvOn ? '' : ' disabled') + '>Salvar configurações</button></div></section>' : '') +
-      '<section class="rd-sec"><details class="rd-man"><summary>Regras de ouro do DM2 em foco</summary><ul>' +
-        '<li>Foco em utilidade pública: toda matéria diz o que muda na vida de quem tem diabetes, quem tem direito, onde procurar, como pedir e o que levar, e termina com um parágrafo de serviço.</li>' +
-        '<li>Ética e checagem: todo fato, número e data é conferido na fonte original antes de publicar. Nada é inventado.</li>' +
-        '<li>Fontes nacionais variadas, sempre com crédito e link: pelo menos 3 instituições diferentes por matéria, com pelo menos 1 fonte oficial pública (Ministério da Saúde, SUS e Farmácia Popular, Anvisa, Conitec, INSS, Planalto e Diário Oficial, Câmara e Senado, Agência Brasil, IBGE, Fiocruz, Secretarias de Saúde de Goiás e de Goiânia). A Sociedade Brasileira de Diabetes e a Sociedade Brasileira de Endocrinologia e Metabologia são consultadas em toda matéria de saúde, mas nunca são as únicas fontes. Os conteúdos do Dr. Paulo Reis (site e canal Paulo Reis TV) complementam.</li>' +
-        '<li>Nada copiado: notícia de outro veículo é ponto de partida, sempre reescrita com texto próprio e crédito.</li>' +
-        '<li>Saúde com responsabilidade: dicas são educativas, sem promessa de cura ou de resultado, sem sensacionalismo e sem indicar remédio ou dose. Toda matéria termina com: “' + esc(d.aviso || 'Conteúdo informativo: não substitui a consulta médica.') + '”</li>' +
-        '<li>Direitos e benefícios: o chefe do departamento (advogado) confere a lei, a data e quem tem direito antes de publicar.</li>' +
-        '<li>Kit de stories: fica só aqui no painel, separado da matéria. Gancho forte, sem exagero, e chamada para ler a matéria completa no portal.</li>' +
-      '</ul></details></section>';
+      '';
   }
   setInterval(function () {
     var team = document.getElementById('dm2-team');
     if (!team || document.getElementById('adm').hidden) return;
-    var k = Math.floor(Math.random() * 9), i = DM0 + k, a = AG[i];
+    var k = Math.floor(Math.random() * 9), i = DM0 + k, a = AG[i]; if (!a) return;
     RD.step[i] = ((RD.step[i] || 0) + 1) % a[5].length;
     var s = RD.step[i], last = s === a[5].length - 1; RD.on[i] = !last;
     var el = document.getElementById('ag-' + i);
@@ -2959,8 +2654,7 @@ window.TVS_PANEL_START = function () {
       '<button class="btn btn-ghost" type="button" data-gp="editar" data-id="' + x.id + '">Editar</button></div></div>'; };
     var grp = function (h, a, b) { return '<p class="rd-team-h">' + h + '</p><div class="rd-team">' + AG.slice(GU0 + a, GU0 + b).map(function (x, k) { return agentCard(x, GU0 + a + k); }).join('') + '</div>'; };
     var q = GUP.q.toLowerCase(), lista = d.itens.filter(function (x) { return !q || (x.nome + ' ' + x.bairro + ' ' + x.cidade).toLowerCase().indexOf(q) > -1; }).sort(function (a, b) { return (b.upd || 0) - (a.upd || 0); });
-    return PR_CSS + '<section class="pr-hero gu-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span><span class="pr-tag">Goiânia primeiro</span><span class="pr-tag">Interior</span><span class="pr-tag">TOP ' + (d.cfg.vagas || 10) + ' de parceiros</span></div>' +
-      '<h1>Guia Gastronômico</h1><p>7 agentes de IA cadastram e atualizam os restaurantes de Goiânia e do interior, sempre com dados do canal oficial de cada casa. A lista geral é gratuita; o TOP ' + (d.cfg.vagas || 10) + ' é o espaço vendido para restaurantes parceiros, com o selo “Parceiro”. O Guia não publica matérias no portal.</p></section>' +
+    return PR_CSS + '<section class="pr-hero gu-hero"><h1>Guia Gastronômico</h1></section>' +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : GUP.err ? '<span class="rd-flag">' + esc(GUP.err) + '</span>' : !GUP.d ? '<span class="rd-flag">Carregando o guia…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + d.itens.length + '</b><span>restaurantes no guia</span></div><div class="rd-stat"><b>' + d.top.length + '/' + (d.cfg.vagas || 10) + '</b><span>vagas do TOP ocupadas</span></div><div class="rd-stat"><b>' + d.fila.length + '</b><span>na fila de espera</span></div><div class="rd-stat"><b>' + vence.length + '</b><span>vencem em até 5 dias</span></div></div>' +
       vence.concat(venc).map(function (x) { return '<div class="gp-alert"><b>' + esc(x.nome) + '</b>: ' + (x.ativo ? 'o contrato vence em ' + gDia(x.fim) : 'o contrato venceu em ' + gDia(x.fim) + ' e o restaurante saiu do TOP') + '.<div class="kit-acts">' + ['1', '3', '6', '12'].map(function (m) { return '<button class="btn btn-primary" type="button" data-gpa="renovar' + m + '" data-id="' + x.id + '">Renovar ' + m + (m === '1' ? ' mês' : ' meses') + '</button>'; }).join('') + '<button class="btn btn-ghost" type="button" data-gpa="visto" data-id="' + x.id + '">Já vi</button></div></div>'; }).join('') +
@@ -2970,9 +2664,7 @@ window.TVS_PANEL_START = function () {
       '<section class="rd-sec"><h2 class="sec-title">Todos os restaurantes (' + d.itens.length + ')</h2><div class="pr-card"><input id="gp-q" class="lv-in" type="search" placeholder="Buscar por nome, bairro ou cidade" value="' + esc(GUP.q) + '" style="width:100%;margin-bottom:8px">' +
         (lista.length ? lista.slice(0, 200).map(function (x) { return '<div class="gp-row"><div class="t"><b>' + esc(x.nome) + (x.oculto ? ' <span class="pr-tag">escondido</span>' : '') + ((x.parceiro || {}).on ? ' <span class="pr-tag">parceiro</span>' : '') + '</b><small>' + esc(cn[x.cat] || '') + ' · ' + esc([x.bairro, x.cidade].filter(Boolean).join(', ')) + ' · ' + (x.por === 'painel' ? 'editado no painel' : 'cadastrado pela equipe') + (x.fonte ? ' · <a href="' + esc(x.fonte) + '" target="_blank" rel="noopener">fonte</a>' : '') + '</small></div><div class="b"><button class="btn btn-ghost" type="button" data-gp="editar" data-id="' + x.id + '">Editar</button><button class="icon-btn" type="button" data-gpa="ocultar" data-id="' + x.id + '" aria-label="Esconder ou mostrar no site">' + (x.oculto ? '👁' : '⦸') + '</button><button class="icon-btn danger" type="button" data-gpa="excluir" data-id="' + x.id + '" aria-label="Excluir">' + ico('trash') + '</button></div></div>'; }).join('') : '<p class="muted">A equipe começa a cadastrar os restaurantes nas próximas horas.</p>') + '</div></section>' +
       (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Tabela de preços do TOP ' + (d.cfg.vagas || 10) + '</h2><div class="pr-card"><div class="gp-f">' + ['1', '2', '3', '6', '12'].map(function (m) { return '<label>' + m + (m === '1' ? ' mês' : ' meses') + ' (R$)<input id="gp-pr' + m + '" inputmode="decimal" value="' + esc((d.cfg.precos || {})[m] || '') + '"></label>'; }).join('') + '<label>Vagas no TOP<input id="gp-vagas" type="number" min="1" max="30" value="' + (d.cfg.vagas || 10) + '"></label></div><div class="pk-acts" style="margin-top:10px"><button class="btn btn-primary" type="button" data-gp="precos">Salvar tabela</button></div></div></section>' : '') +
-      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0">Equipe do Guia</h2><div id="gu-team">' + grp('Comando · 1 agente', 0, 1) + grp('Pesquisa e checagem · 3 agentes', 1, 4) + grp('Fichas, comercial e atualização · 3 agentes', 4, 7) + '</div></section>' +
-      '<aside class="rd-feed"><h2>Atividade do Guia</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 30).map(function (e) { return feedRow({ t: new Date(e.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), i: GU0 + Math.max(0, Math.min(6, e.ag || 0)), m: esc(e.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe começa nas próximas horas.</p>') + '</div></aside></div>' +
-      '<section class="rd-sec"><details class="rd-man"><summary>Regras do Guia Gastronômico</summary><ul><li>Dados só do canal oficial de cada restaurante (site, perfil oficial, página oficial de delivery). Nada inventado.</li><li>Sem notas, avaliações ou comentários de clientes: o guia informa, não avalia.</li><li>TOP ' + (d.cfg.vagas || 10) + ' é espaço pago, sempre com o selo “Parceiro” e o aviso de que a lista geral não é um ranking.</li><li>Fotos só as enviadas pelo próprio restaurante.</li><li>Restaurantes editados aqui no painel não são alterados pelos agentes.</li></ul></details></section>';
+      '';
   }
   function guiaLer() {
     var v = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
@@ -3092,19 +2784,15 @@ window.TVS_PANEL_START = function () {
       '<label>Preço<input id="cu-preco" maxlength="80" value="' + esc(e.preco || '') + '" placeholder="Ex.: R$ 40 a R$ 80"></label><label class="check" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="cu-gr"' + (e.gratuito ? ' checked' : '') + '> Gratuito</label><label class="check" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="cu-dest"' + (e.destaque ? ' checked' : '') + '> Destaque</label>' +
       '<label class="full">Link de ingressos<input id="cu-ing" inputmode="url" value="' + esc(e.ingressos || '') + '"></label><label class="full">Fonte oficial<input id="cu-fonte" inputmode="url" value="' + esc(e.fonte || '') + '"></label><label class="full">Observação<input id="cu-obs" maxlength="200" value="' + esc(e.obs || '') + '"></label>' +
       '</div><div class="pk-acts" style="margin-top:12px"><button class="btn btn-primary" type="button" data-cu="salvar">Salvar</button><button class="btn btn-ghost" type="button" data-cu="cancelar">Cancelar</button></div></section>' : '<p style="margin:14px 0"><button class="btn btn-primary" type="button" data-cu="novo">Cadastrar evento</button> <a class="btn btn-ghost" href="/#cultura" target="_blank" rel="noopener">Ver no site</a></p>';
-    return PR_CSS + '<section class="pr-hero cu-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span><span class="pr-tag">Goiânia primeiro</span><span class="pr-tag">Interior de Goiás</span><span class="pr-tag">1 matéria por semana</span></div>' +
-      '<h1>Agenda Cultural</h1><p>9 agentes de IA mantêm a Agenda Cultural de Goiás atualizada todos os dias: teatro, música, dança, exposições, cinema, festivais e festas tradicionais. Toda semana a equipe prepara na quinta-feira a matéria “Agenda cultural do fim de semana”, que vai ao ar sozinha na sexta às 7h. Na semana de um grande evento (FICA, Fogaréu, Cavalhadas, Canto da Primavera), pode sair 1 matéria extra. Essas matérias não tiram nada da cota da Redação.</p></section>' +
+    return PR_CSS + '<section class="pr-hero cu-hero"><h1>Agenda Cultural</h1></section>' +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : CUP.err ? '<span class="rd-flag">' + esc(CUP.err) + '</span>' : !CUP.d ? '<span class="rd-flag">Carregando a agenda…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + d.agenda.length + '</b><span>eventos na agenda</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias publicadas</span></div><div class="rd-stat"><b>' + (d.agendadas.length ? 'Sexta 7h' : '—') + '</b><span>próxima matéria</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Pausada' : 'Ligada') + '</b><span>publicação</span></div></div>' +
       (d.agendadas.length ? '<div class="gp-alert">' + d.agendadas.map(function (x) { return 'Pronta e agendada para ' + new Date(x.quando * 1000).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ': <b>' + esc(x.title) + '</b>'; }).join('<br>') + '</div>' : '') +
       form +
       '<section class="rd-sec"><h2 class="sec-title">Eventos na agenda (' + d.agenda.length + ')</h2><div class="pr-card">' + (d.agenda.length ? d.agenda.slice(0, 150).map(function (x) { return '<div class="gp-row"><div class="t"><b>' + esc(x.titulo) + (x.destaque ? ' <span class="pr-tag">destaque</span>' : '') + (x.gratuito ? ' <span class="pr-tag">gratuito</span>' : '') + '</b><small>' + gDia(x.data) + (x.hora ? ' · ' + esc(x.hora) : '') + ' · ' + esc(x.cidade) + (x.local ? ' · ' + esc(x.local) : '') + (x.fonte ? ' · <a href="' + esc(x.fonte) + '" target="_blank" rel="noopener">fonte</a>' : '') + '</small></div><div class="b"><button class="btn btn-ghost" type="button" data-cu="editar" data-id="' + x.id + '">Editar</button><button class="icon-btn danger" type="button" data-cu="del" data-id="' + x.id + '" aria-label="Excluir">' + ico('trash') + '</button></div></div>'; }).join('') : '<p class="muted">A equipe começa a montar a agenda nas próximas horas.</p>') + '</div></section>' +
-      '<section class="rd-sec"><h2 class="sec-title">Cinema &amp; Teatro · filmes (' + (d.filmes || []).length + ')</h2><p style="color:var(--muted);margin:-4px 0 10px">Página <a href="/#cinema" target="_blank" rel="noopener" style="color:var(--accent)">Cinema &amp; Teatro</a>: os agentes atualizam as estreias toda quinta. Peças e dança vêm da Agenda Cultural (tipo teatro e dança).</p><div class="pr-card">' + ((d.filmes || []).length ? d.filmes.slice(0, 80).map(function (x) { return '<div class="gp-row"><div class="t"><b>' + esc(x.titulo) + '</b><small>Estreia ' + esc(x.estreia.split('-').reverse().join('/')) + ' · ' + (x.cinemas || 0) + ' cinema(s)' + (x.trailer ? ' · trailer' : '') + (x.status === 'saiu' ? ' · saiu de cartaz' : '') + '</small></div><button class="btn btn-ghost" type="button" data-cu="cine-del" data-id="' + esc(x.id) + '">Tirar</button></div>'; }).join('') : '<p style="color:var(--muted)">Os agentes cadastram os filmes na próxima rodada (estreias toda quinta-feira).</p>') + '</div></section>' +
+      '<section class="rd-sec"><h2 class="sec-title">Cinema &amp; Teatro · filmes (' + (d.filmes || []).length + ')</h2><p style="color:var(--muted);margin:-4px 0 10px">Página <a href="/#cinema" target="_blank" rel="noopener" style="color:var(--accent)">Cinema &amp; Teatro</a>: as estreias são atualizadas toda quinta. Peças e dança vêm da Agenda Cultural (tipo teatro e dança).</p><div class="pr-card">' + ((d.filmes || []).length ? d.filmes.slice(0, 80).map(function (x) { return '<div class="gp-row"><div class="t"><b>' + esc(x.titulo) + '</b><small>Estreia ' + esc(x.estreia.split('-').reverse().join('/')) + ' · ' + (x.cinemas || 0) + ' cinema(s)' + (x.trailer ? ' · trailer' : '') + (x.status === 'saiu' ? ' · saiu de cartaz' : '') + '</small></div><button class="btn btn-ghost" type="button" data-cu="cine-del" data-id="' + esc(x.id) + '">Tirar</button></div>'; }).join('') : '<p style="color:var(--muted)">Os filmes entram na próxima atualização (estreias toda quinta-feira).</p>') + '</div></section>' +
       '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + (p.tipo === 'grande' ? ' · grande evento' : ' · matéria da semana') + '</small></div></div>'; }).join('') : '<p class="muted">A primeira matéria sai na próxima sexta-feira, às 7h.</p>') + '</div></section>' +
-      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0">Equipe da Agenda Cultural</h2><div id="cu-team">' + grp('Comando · 1 agente', 0, 1) + grp('Pesquisa e checagem · 3 agentes', 1, 4) + grp('Matéria, imagem e agenda · 3 agentes', 4, 7) + grp('Cinema & Teatro · 2 agentes', 7, 9) + '</div></section>' +
-      '<aside class="rd-feed"><h2>Atividade da Cultura</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 30).map(function (x) { return feedRow({ t: new Date(x.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), i: CU0 + Math.max(0, Math.min(6, x.ag || 0)), m: esc(x.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe começa nas próximas horas.</p>') + '</div></aside></div>' +
-      (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Configurações</h2><div class="pr-card"><label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="cu-on"' + (d.cfg.on === false ? '' : ' checked') + '> Publicar as matérias da Agenda Cultural no portal (a agenda continua sendo atualizada de qualquer jeito)</label><button class="btn btn-primary" type="button" data-cu="cfg">Salvar</button></div></section>' : '') +
-      '<section class="rd-sec"><details class="rd-man"><summary>Regras da Agenda Cultural</summary><ul><li>Só eventos em Goiás, com data, local e atração confirmados em canal oficial (organizador, prefeitura, Secretaria de Cultura, teatro, museu ou bilheteria oficial).</li><li>Shows sertanejos e rodeios ficam na Agenda Sertaneja.</li><li>1 matéria por semana, pronta na quinta e publicada na sexta às 7h; 1 extra só na semana de grande evento.</li><li>Nada copiado, nada inventado, sempre com crédito e link da fonte.</li></ul></details></section>';
+      '';
   }
   document.addEventListener('click', function (e) {
     if (ST.tab !== 'cultura') return;
@@ -3124,7 +2812,7 @@ window.TVS_PANEL_START = function () {
   setInterval(function () {
     [['gu-team', GU0], ['cu-team', CU0]].forEach(function (z) {
       if (!document.getElementById(z[0]) || document.getElementById('adm').hidden) return;
-      var i = z[1] + Math.floor(Math.random() * 7), a = AG[i]; RD.step[i] = ((RD.step[i] || 0) + 1) % a[5].length;
+      var i = z[1] + Math.floor(Math.random() * 7), a = AG[i]; if (!a) return; RD.step[i] = ((RD.step[i] || 0) + 1) % a[5].length;
       var s2 = RD.step[i], last = s2 === a[5].length - 1; RD.on[i] = !last; var el = document.getElementById('ag-' + i);
       if (el) { el.classList.toggle('on', RD.on[i]); document.getElementById('ag-st-' + i).textContent = a[5][s2] + (last ? '' : '…'); document.getElementById('ag-pr-' + i).style.width = Math.round((s2 + 1) / a[5].length * 100) + '%'; document.getElementById('ag-pl-' + i).textContent = RD.on[i] ? 'Trabalhando' : 'Aguardando'; }
     });
@@ -3135,35 +2823,19 @@ window.TVS_PANEL_START = function () {
     var newsLink = function (p) { return 'noticia.php?n=' + encodeURIComponent((p.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') + '-' + p.id); };
     var tag = function (t) { return '<span class="pr-tag">' + t + '</span>'; };
     return PR_CSS +
-      '<section class="pr-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span>' + ['Shows', 'Rodeios', 'Festas do peão', 'Goiás', 'Brasil'].map(tag).join('') + '</div>' +
-      '<h1>Departamento Sertanejo &amp; Rodeio</h1><p>8 agentes de IA cobrem shows, rodeios e festas sertanejas em Goiás e no Brasil. Equipe trabalhando 24 horas; publicação automática de até ' + (d.cfg.perDay || 4) + ' matérias por dia (6h às 23h, intervalo mínimo de 3 horas), Agenda Sertaneja atualizada todos os dias e agenda da semana às segundas. Só sai o que estiver confirmado em canal oficial do evento.</p></section>' +
+      '<section class="pr-hero"><h1>Sertanejo &amp; Rodeio</h1></section>' +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : SJD.err ? '<span class="rd-flag">' + esc(SJD.err) + '</span>' : !SJD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje || 0) + '/' + (d.cfg.perDay || 4) + '</b><span>matérias publicadas hoje</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias no total</span></div><div class="rd-stat"><b>' + d.agenda.length + '</b><span>eventos na agenda</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Manual' : d.podePublicar ? 'Liberado' : 'Aguardando') + '</b><span>' + (d.cfg.on === false ? 'vai para aprovação' : d.podePublicar ? 'pode publicar agora' : esc(typeof d.motivo === 'string' ? d.motivo : 'próxima janela')) + '</span></div></div>' +
       '<p style="margin:14px 0"><a class="btn btn-ghost" href="/#agenda" target="_blank" rel="noopener">Ver a Agenda Sertaneja no site</a></p>' +
-      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="pr-24"><i></i>24h</span></h2><div id="sj-team">' +
-        '<p class="rd-team-h">Comando · 1 agente</p><div class="rd-team">' + agentCard(AG[SJ0], SJ0) + '</div>' +
-        '<p class="rd-team-h">Reportagem e pesquisa · 3 agentes</p><div class="rd-team">' + AG.slice(SJ0 + 1, SJ0 + 4).map(function (a, k) { return agentCard(a, SJ0 + 1 + k); }).join('') + '</div>' +
-        '<p class="rd-team-h">Checagem, títulos e imagem · 3 agentes</p><div class="rd-team">' + AG.slice(SJ0 + 4, SJ0 + 7).map(function (a, k) { return agentCard(a, SJ0 + 4 + k); }).join('') + '</div>' +
-        '<p class="rd-team-h">Fila e agenda · 1 agente</p><div class="rd-team">' + agentCard(AG[SJ0 + 7], SJ0 + 7) + '</div>' +
-      '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 30).map(function (e) { return feedRow({ t: new Date(e.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), i: SJ0 + Math.max(0, Math.min(7, e.ag || 0)), m: esc(e.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe começa às 7h41.</p>') + '</div></aside></div>' +
       '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + '</small></div></div>'; }).join('') : '<p class="muted" style="margin:0">Nenhuma matéria ainda. A equipe começa na próxima rodada.</p>') + '</div></section>' +
       '<section class="rd-sec"><h2 class="sec-title">Agenda Sertaneja (' + d.agenda.length + ' eventos)</h2><div class="pr-card">' + (d.agenda.length ? d.agenda.slice(0, 80).map(function (e) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(e.titulo || e.artista) + '</b><small>' + esc(e.data.split('-').reverse().join('/')) + (e.hora ? ' ' + esc(e.hora) : '') + ' · ' + esc(e.cidade) + '/' + esc(e.uf) + (e.local ? ' · ' + esc(e.local) : '') + (e.status && e.status !== 'confirmado' ? ' · ' + esc(e.status) : '') + ' · <a href="' + esc(e.fonte) + '" target="_blank" rel="noopener nofollow">fonte</a></small></div><button class="btn btn-ghost" type="button" data-sj-del="' + esc(e.id) + '">Remover</button></div>'; }).join('') : '<p class="muted" style="margin:0">A agenda ainda está vazia. A equipe começa a preencher na próxima rodada.</p>') + '</div></section>' +
 
-      (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Configurações</h2><div class="pr-card"><label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="sj-on"' + (d.cfg.on === false ? '' : ' checked') + '> Publicação automática (desligada: a equipe continua escrevendo e as matérias vão para a sua aprovação na Redação)</label>' +
-        '<div class="field"><label for="sj-pd">Matérias por dia</label><select id="sj-pd">' + [1, 2, 3, 4, 5].map(function (n) { return '<option' + ((d.cfg.perDay || 4) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
-        '<button class="btn btn-primary" type="button" data-sj-cfg' + (srvOn ? '' : ' disabled') + '>Salvar configurações</button></div></section>' : '') +
-      '<section class="rd-sec"><details class="rd-man"><summary>Regras do departamento: o que os 8 agentes seguem</summary><ul>' +
-        '<li>Equipe: Editor-chefe de Entretenimento, Repórter de Shows, Repórter de Rodeios e Festas do Peão, Pesquisador de Agenda, Checador, Redator de manchetes e SEO, Editor de imagem e Gestor da fila e da agenda.</li>' +
-        '<li>Só publica data, local, atração e preço confirmados em canal oficial: organizador, artista, prefeitura, parque de exposição ou bilheteria oficial. Notícia de outro veículo é só pista, sempre reescrita e com crédito.</li>' +
-        '<li>Sem letra de música e sem foto de artista: a imagem é uma arte própria da Televisão Studio.</li>' +
-        '<li>Adiamentos e cancelamentos são atualizados na agenda; eventos que já passaram saem sozinhos.</li>' +
-        '<li>No fim de cada matéria e na agenda: “' + esc(d.aviso || '') + '”</li>' +
-      '</ul></details></section>';
+      '';
   }
   setInterval(function () {
     var team = document.getElementById('sj-team');
     if (!team || document.getElementById('adm').hidden) return;
-    var k = Math.floor(Math.random() * 8), i = SJ0 + k, a = AG[i];
+    var k = Math.floor(Math.random() * 8), i = SJ0 + k, a = AG[i]; if (!a) return;
     RD.step[i] = ((RD.step[i] || 0) + 1) % a[5].length;
     var s = RD.step[i], last = s === a[5].length - 1; RD.on[i] = !last;
     var el = document.getElementById('ag-' + i);
@@ -3184,42 +2856,11 @@ window.TVS_PANEL_START = function () {
     window.TVS_SRV.req('adm_get').then(function (j) { ADD.busy = false; if (j.ok) { ADD.d = j; ADD.err = ''; } else ADD.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'administracao' || ST.tab === 'inicio') render(); }).catch(function () { ADD.busy = false; ADD.err = 'Sem conexão com o servidor.'; if (ST.tab === 'administracao') render(); });
   }
   function admMd(t) { return esc(t).replace(/^### (.*)$/gm, '<b style="display:block;margin-top:10px">$1</b>').replace(/^## (.*)$/gm, '<b style="display:block;margin-top:12px;font-size:15px">$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^- (.*)$/gm, '• $1').replace(/\n/g, '<br>'); }
-  function renderAdministracao() {
-    var srvOn = window.TVS_SRV && window.TVS_SRV.on(); if (srvOn) admLoad();
-    var d = ADD.d || { cfg: { gate: true }, hoje: { ok: 0, corrigida: 0, retirada: 0 }, fila: [], log: [], alertas: [], rel: [], retiradas: [] };
-    var abertos = d.alertas.filter(function (x) { return !x.visto; }).length;
-    var tag = function (t) { return '<span class="pr-tag">' + t + '</span>'; };
-    var when = function (t) { return new Date(t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
-    var cor = { alto: '#ff5a4a', medio: '#ffb300', baixo: '#9aa0a6' };
-    var grp = function (t, a, b) { return '<p class="rd-team-h">' + t + '</p><div class="rd-team">' + AG.slice(ADM0 + a, ADM0 + b).map(function (x, k) { return agentCard(x, ADM0 + a + k); }).join('') + '</div>'; };
-    return PR_CSS +
-      '<section class="pr-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span>' + ['5 jornalistas', '5 advogados', '5 administradores'].map(tag).join('') + '</div>' +
-      '<h1>Departamento Administração</h1><p>15 agentes de IA revisam tudo o que acontece no portal, de hora em hora, dia e noite. Plantão, matérias de Saúde e do Dr. Paulo Reis só vão ao ar depois da aprovação deles; o resto é auditado logo depois de publicado. Eles corrigem sozinhos português, título e crédito de fonte e tiram do ar o que tiver risco jurídico, sempre avisando você aqui.</p></section>' +
-      (isOwner() && !ST.viewAs ? '<button type="button" class="btn btn-primary" data-tab="atividade" style="margin:4px 0 14px">' + ico('users') + ' Atividade da equipe: o que os colaboradores fizeram</button>' : '') +
-      (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : ADD.err ? '<span class="rd-flag">' + esc(ADD.err) + '</span>' : !ADD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
-      '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje.ok || 0) + '</b><span>matérias aprovadas hoje</span></div><div class="rd-stat"><b>' + (d.hoje.corrigida || 0) + '</b><span>corrigidas hoje</span></div><div class="rd-stat"><b>' + (d.hoje.retirada || 0) + '</b><span>tiradas do ar hoje</span></div><div class="rd-stat"><b>' + d.fila.length + '</b><span>esperando revisão antes de publicar</span></div></div>' +
-      '<section class="rd-sec"><h2 class="sec-title" style="display:flex;align-items:center;gap:10px">Alertas' + (abertos ? ' <span class="pr-st wt">' + abertos + ' novo' + (abertos > 1 ? 's' : '') + '</span>' : '') + '</h2><div class="pr-card">' +
-        (d.alertas.length ? d.alertas.slice(0, 15).map(function (x) { return '<div class="pr-it"><div style="min-width:0;border-left:3px solid ' + (cor[x.nivel] || cor.medio) + ';padding-left:10px"><b>' + esc(x.m) + '</b><small>' + when(x.t) + ' · ' + esc(AG[ADM0 + Math.max(0, Math.min(14, x.ag || 0))][0]) + (x.visto ? '' : ' · <b style="display:inline;color:#ffb300">novo</b>') + '</small></div></div>'; }).join('') + (abertos ? '<p style="margin:12px 0 0"><button class="btn btn-ghost" type="button" data-adm-visto>Marcar todos como vistos</button></p>' : '') : '<p class="muted" style="margin:0">Nenhum alerta. Quando a equipe tirar algo do ar ou segurar uma matéria para você decidir, aparece aqui.</p>') + '</div></section>' +
-      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="pr-24"><i></i>24h</span></h2><div id="adm-team">' +
-        grp('Jornalistas · 5 agentes', 0, 5) + grp('Advogados · 5 agentes', 5, 10) + grp('Administradores · 5 agentes', 10, 15) +
-      '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 40).map(function (e) { return feedRow({ t: when(e.t), i: ADM0 + Math.max(0, Math.min(14, e.ag || 0)), m: esc(e.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe começa na próxima rodada.</p>') + '</div></aside></div>' +
-      (d.fila.length ? '<section class="rd-sec"><h2 class="sec-title">Esperando revisão antes de publicar</h2><div class="pr-card">' + d.fila.map(function (f) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(f.title) + '</b><small>Dr. Paulo Reis · recebida ' + when(f.at) + '</small></div><span class="pr-st wt">Em revisão</span></div>'; }).join('') + '</div></section>' : '') +
-      '<section class="rd-sec"><h2 class="sec-title">Relatório do dia</h2><div class="pr-card">' + (d.rel.length ? d.rel.map(function (r, i) { var open = ADD.rel === i || (ADD.rel === -1 && i === 0); return '<div class="pr-it" style="display:block"><button type="button" data-adm-rel="' + i + '" style="all:unset;cursor:pointer;display:block;width:100%"><b>' + esc(r.data.split('-').reverse().join('/')) + (r.resumo ? ' — ' + esc(r.resumo) : '') + '</b><small>' + (open ? 'Toque para fechar' : 'Toque para ler') + '</small></button>' + (open ? '<div style="margin-top:10px;font-size:14px;line-height:1.55">' + admMd(r.texto) + '</div>' : '') + '</div>'; }).join('') : '<p class="muted" style="margin:0">O primeiro relatório sai no fim do dia (rodada das 22h).</p>') + '</div></section>' +
-      (d.retiradas.length ? '<section class="rd-sec"><h2 class="sec-title">Matérias tiradas do ar</h2><div class="pr-card">' + d.retiradas.map(function (r) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(r.title) + '</b><small>' + when(r.t) + ' · ' + esc(r.nota) + '</small></div>' + (isOwner() ? '<button class="btn btn-ghost" type="button" data-adm-restore="' + esc(r.id) + '">Recolocar no ar</button>' : '') + '</div>'; }).join('') + '</div></section>' : '') +
-      (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Configurações</h2><div class="pr-card"><label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="adm-gate"' + (d.cfg.gate === false ? '' : ' checked') + '> Revisão antes de publicar para Plantão, Saúde e Dr. Paulo Reis (desligada: essas matérias saem direto e são auditadas depois, como as outras)</label><button class="btn btn-primary" type="button" data-adm-cfg' + (srvOn ? '' : ' disabled') + '>Salvar</button></div></section>' : '') +
-      '<section class="rd-sec"><details class="rd-man"><summary>Como a Administração trabalha</summary><ul>' +
-        '<li>Antes de publicar: Plantão, matérias de Saúde e do Dr. Paulo Reis esperam a aprovação da equipe (rodada de hora em hora). Se houver problema, a matéria fica para a sua decisão na Redação.</li>' +
-        '<li>Depois de publicar: todas as outras matérias são lidas por jornalistas e advogados na rodada seguinte.</li>' +
-        '<li>Corrigem sozinhos: português, título, linha fina e crédito de fonte.</li>' +
-        '<li>Tiram do ar: o que tiver risco jurídico (acusação sem prova, exposição de vítima ou menor, plágio, promessa médica, risco eleitoral). Você recebe o alerta e pode recolocar no ar aqui.</li>' +
-        '<li>Os administradores acompanham se cada equipe está publicando, a audiência real, a segurança do site e entregam o relatório do dia.</li>' +
-        '<li>Os advogados de IA reduzem o risco, mas não substituem um advogado: em notificação, processo ou pedido de direito de resposta, eles preparam o caso e indicam levar a um advogado.</li>' +
-      '</ul></details></section>';
-  }
+  function renderAdministracao() { return ''; }
   setInterval(function () {
     var team = document.getElementById('adm-team');
     if (!team || document.getElementById('adm').hidden) return;
-    var k = Math.floor(Math.random() * 15), i = ADM0 + k, a = AG[i];
+    var k = Math.floor(Math.random() * 15), i = ADM0 + k, a = AG[i]; if (!a) return;
     RD.step[i] = ((RD.step[i] || 0) + 1) % a[5].length;
     var s = RD.step[i], last = s === a[5].length - 1; RD.on[i] = !last;
     var el = document.getElementById('ag-' + i);
@@ -3273,8 +2914,7 @@ window.TVS_PANEL_START = function () {
     var st = function (x) { if (x.st === 'fila' && x.desde && x.desde > (d.agora || 0)) return '<span class="pr-st wt">Agendada · ' + new Date(x.desde * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + '</span>'; if (x.st === 'revisao') return '<span class="pr-st wt">Em revisão</span>'; return x.st === 'publicada' ? '<span class="pr-st ok">Publicada</span>' : x.st === 'escrevendo' ? '<span class="pr-st wt">Escrevendo</span>' : x.st === 'descartada' ? '<span class="pr-st">Descartada</span>' : '<span class="pr-st wt">Na fila</span>'; };
     var newsLink = function (p) { return 'noticia.php?n=' + encodeURIComponent((p.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') + '-' + p.id); };
     return PR_CSS +
-      '<section class="pr-hero"><div class="pr-kick"><span class="pr-24"><i></i>24 horas</span><span class="live-dot">AO VIVO</span>' + ['Saúde', 'Cirurgia metabólica', 'Cirurgia do diabetes', 'Diabetes tipo 2'].map(function (t) { return '<span class="pr-tag">' + t + '</span>'; }).join('') + '</div>' +
-      '<h1>Departamento Dr. Paulo Reis</h1><p>Jornalismo e marketing de saúde: 10 agentes de IA transformam os posts e vídeos novos do site <b>drpauloreismetabolica.com.br</b> em matérias para a população, com SEO para o Google e para as buscas por IA. Publicação automática, ' + (d.cfg.perDay || 2) + ' matérias por dia, das 7h às 21h e com intervalo mínimo de 4 horas. Pautas da equipe passam na frente da fila.</p></section>' +
+      '<section class="pr-hero"><h1>Dr. Paulo Reis</h1></section>' +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais do departamento aparecem quando o painel está ligado ao servidor.</span>' : PRD.err ? '<span class="rd-flag">' + esc(PRD.err) + '</span>' : !PRD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
       prDecide(d) +
       '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje || 0) + '/' + (d.cfg.perDay || 3) + '</b><span>matérias publicadas hoje</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias publicadas no total</span></div><div class="rd-stat"><b>' + fila.length + '</b><span>pautas na fila</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Manual' : pode ? 'Liberado' : 'Aguardando') + '</b><span>' + (d.cfg.on === false ? 'ligue nas configurações' : pode ? 'pode publicar agora' : 'próxima janela de publicação') + '</span></div></div>' +
@@ -3286,24 +2926,7 @@ window.TVS_PANEL_START = function () {
         '<button class="btn btn-primary" type="button" data-pr-act="add"' + (srvOn ? '' : ' disabled') + '>Enviar pauta ao departamento</button>' +
       '</section><section class="pr-card"><h2 class="sec-title" style="margin-top:0">Pautas</h2>' + (d.pautas.length ? d.pautas.slice(0, 20).map(function (x) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(x.titulo || x.orientacao.slice(0, 80)) + '</b><small>' + (x.de === 'site' ? 'Pelo painel do site' : 'Pelo portal') + (x.por ? ' · ' + esc(x.por) : '') + ' · ' + prWhen(x.criada) + (x.nota ? ' · ' + esc(x.nota) : '') + '</small></div><div style="display:flex;gap:6px;align-items:center">' + st(x) + (x.st !== 'publicada' ? '<button class="btn btn-ghost" type="button" data-pr-act="del" data-pr-id="' + esc(x.id) + '" style="padding:4px 9px">Excluir</button>' : '') + '</div></div>'; }).join('') : '<p class="muted" style="margin:0">Nenhuma pauta ainda. Sem pauta, o departamento usa os posts e vídeos novos do site.</p>') + '</section></div>' +
       '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas pelo departamento</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + ' · ' + esc((p.tags || []).join(' · ')) + (p.pauta ? ' · da pauta da equipe' : '') + '</small></div><span class="pr-st ok">No ar</span></div>'; }).join('') : '<p class="muted" style="margin:0">A primeira matéria sai assim que um post ou vídeo novo entrar no site do Dr. Paulo Reis.</p>') + '</div></section>' +
-      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="pr-24"><i></i>24h</span></h2><div id="pr-team">' +
-        '<p class="rd-team-h">Comando · 1 agente</p><div class="rd-team">' + agentCard(AG[PR0], PR0) + '</div>' +
-        '<p class="rd-team-h">Reportagem e texto · 3 agentes</p><div class="rd-team">' + AG.slice(PR0 + 1, PR0 + 4).map(function (a, k) { return agentCard(a, PR0 + 1 + k); }).join('') + '</div>' +
-        '<p class="rd-team-h">SEO, IA e mídia · 3 agentes</p><div class="rd-team">' + AG.slice(PR0 + 4, PR0 + 7).map(function (a, k) { return agentCard(a, PR0 + 4 + k); }).join('') + '</div>' +
-        '<p class="rd-team-h">Revisão e fila · 3 agentes</p><div class="rd-team">' + AG.slice(PR0 + 7, PR0 + 10).map(function (a, k) { return agentCard(a, PR0 + 7 + k); }).join('') + '</div>' +
-      '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.map(function (e) { return feedRow({ t: new Date(e.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), i: PR0 + (e.ag || 0), m: esc(e.m), c: '' }); }).join('') : '<p class="muted">Sem atividade registrada ainda.</p>') + '</div></aside></div>' +
-      (isOwner() ? '<section class="rd-sec"><h2 class="sec-title">Configurações do departamento</h2><div class="pr-card"><label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="pr-on"' + (d.cfg.on === false ? '' : ' checked') + '> Publicação automática (desligada: a equipe continua escrevendo e as matérias vão para a sua aprovação na Redação)</label>' +
-        '<div class="field"><label for="pr-pd">Matérias por dia</label><select id="pr-pd">' + [1, 2, 3, 4].map(function (n) { return '<option' + ((d.cfg.perDay || 3) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
-        '<div class="field"><label for="pr-sg">Assinatura das matérias</label><input id="pr-sg" maxlength="120" value="' + esc(d.cfg.sign || '') + '" placeholder="' + esc(d.sign || '') + '"><small class="muted">Em branco, usa: ' + esc(d.sign || '') + '</small></div>' +
-        '<button class="btn btn-primary" type="button" data-pr-act="cfg"' + (srvOn ? '' : ' disabled') + '>Salvar configurações</button></div></section>' : '') +
-      '<section class="rd-sec"><details class="rd-man"><summary>Regras do departamento: o que os 10 agentes seguem</summary><ul>' +
-        '<li>Matéria jornalística em terceira pessoa, para a população, com o <b>Dr. Paulo Reis</b> sempre citado como fonte e especialista, com o nome escrito sempre do mesmo jeito.</li>' +
-        '<li>Base: só o que está no post ou vídeo do site do médico e na pauta da equipe. Nenhuma fala, número, estudo ou paciente inventado. Entre aspas, só frases que estão no conteúdo publicado por ele.</li>' +
-        '<li>Ética médica (CFM): sem promessa de cura ou de resultado, sem sensacionalismo, sem antes e depois, sem preços.</li>' +
-        '<li>Texto próprio, diferente do original, com link para a fonte no site do médico (evita conteúdo duplicado e fortalece o site).</li>' +
-        '<li>SEO: palavra-chave no título e no 1º parágrafo, linha fina clara, parágrafos curtos, frases que respondem dúvidas comuns (bom para Google e IAs).</li>' +
-        '<li>Fila: pautas da equipe primeiro; depois posts e vídeos longos; Shorts quando não houver conteúdo maior. O que sobra vai para o dia seguinte. Nada repetido.</li>' +
-      '</ul></details></section>';
+      '';
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-pr-act]'); if (!b) return;
@@ -3325,7 +2948,7 @@ window.TVS_PANEL_START = function () {
   setInterval(function () {
     var team = document.getElementById('pr-team');
     if (!team || document.getElementById('adm').hidden) return;
-    var k = Math.floor(Math.random() * 10), i = PR0 + k, a = AG[i];
+    var k = Math.floor(Math.random() * 10), i = PR0 + k, a = AG[i]; if (!a) return;
     RD.step[i] = ((RD.step[i] || 0) + 1) % a[5].length;
     var s = RD.step[i], last = s === a[5].length - 1; RD.on[i] = !last;
     var el = document.getElementById('ag-' + i);
@@ -3333,7 +2956,7 @@ window.TVS_PANEL_START = function () {
   }, 1800);
 
   function agentSVG(i, uid) {
-    var a = AG[i], g = 'ag' + i + (uid || '');
+    var a = AG[i], g = 'ag' + i + (uid || ''); if (!a) return '';
     return '<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="' + g + 'b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a[2] + '"/><stop offset="1" stop-color="' + a[3] + '"/></linearGradient>' +
       '<linearGradient id="' + g + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#d9dade"/><stop offset="1" stop-color="#8f9198"/></linearGradient></defs>' +
       '<rect width="80" height="80" fill="url(#' + g + 'b)"/><rect width="80" height="80" fill="#000" opacity=".18"/>' +
@@ -3482,20 +3105,9 @@ window.TVS_PANEL_START = function () {
   function hm(d) { d = d || new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function nextCycle() { var d = new Date(), n = new Date(d); n.setSeconds(0, 0); n.setMinutes(9); while (n <= d || n.getHours() % 3 !== 0) { n.setHours(n.getHours() + 1); n.setMinutes(9); } return n; }
   function pushFeed(i, msg, cls) { RD.feed.unshift({ t: hm(), i: i, m: msg, c: cls || '' }); if (RD.feed.length > 40) RD.feed.length = 40; }
-  if (!RD.feed.length) {
-    pushFeed(0, 'Começou o ciclo: varredura nas fontes de Goiás e do governo federal');
-    pushFeed(9, '<b class="v">APROVOU</b> “Defesa Civil emite alerta de tempestade…” · marcado como plantão', 'ok');
-    pushFeed(9, '<b class="v">REPROVOU</b> “Cantor famoso deve fazer show surpresa…” · boato sem fonte oficial', 'no');
-    pushFeed(8, 'Conferiu 6 rascunhos e devolveu 1 para ajuste');
-    pushFeed(6, 'Entregou o rascunho sobre vacinação ao Checador');
-    pushFeed(10, 'Definiu o layout das artes do plantão e da manchete');
-    pushFeed(12, 'Entregou o post 4:5 da matéria de Saúde');
-    pushFeed(14, 'Sugeriu 3 fotos gratuitas do Adobe Stock para o plantão');
-    pushFeed(14, 'Gerou no Canva as imagens realistas do plantão e da manchete');
-    pushFeed(15, '<b class="v">APROVOU</b> as artes e as imagens de “Defesa Civil emite alerta…”', 'ok');
-  }
-  function feedRow(e) { return '<div class="rd-ev ' + e.c + '"><time>' + e.t + '</time>' + miniAv(e.i, 'f') + '<span><b>' + esc(AG[e.i][0]) + '</b> — ' + e.m + '</span></div>'; }
+  function feedRow(e) { if (!AG[e.i]) return ''; return '<div class="rd-ev ' + e.c + '"><time>' + e.t + '</time>' + miniAv(e.i, 'f') + '<span><b>' + esc(AG[e.i][0]) + '</b> — ' + e.m + '</span></div>'; }
   function agentCard(a, i) {
+    if (!a) return '';
     var st = a[5][RD.step[i] % a[5].length], pr = Math.round(((RD.step[i] % a[5].length) + 1) / a[5].length * 100);
     return '<div class="ag' + (RD.on[i] ? ' on' : '') + '" id="ag-' + i + '"><div class="ag-av">' + agentSVG(i) + '</div><div style="min-width:0"><span class="ag-name">' + esc(a[0]) + '</span><span class="ag-role">' + esc(a[1]) + '</span><span class="ag-pill" id="ag-pl-' + i + '">' + (RD.on[i] ? 'Trabalhando' : 'Aguardando') + '</span>' +
       '<div class="ag-st"><span class="typing"><i></i><i></i><i></i></span><em id="ag-st-' + i + '">' + esc(st) + '…</em></div><div class="ag-bar"><i id="ag-pr-' + i + '" style="width:' + pr + '%"></i></div></div></div>';
@@ -3503,7 +3115,7 @@ window.TVS_PANEL_START = function () {
   function draftCard(d) {
     var ai = agentOf(d);
     return '<article class="dr' + (d.plantao ? ' pl' : '') + '" data-draft="' + esc(d.id) + '"><div class="dr-tags">' + (d.plantao ? '<span class="tag pl">PLANTÃO</span>' : '') + (d.head ? '<span class="tag mh">Manchete sugerida</span>' : '') +
-      '<span class="tag">' + esc(EDN[d.ed] || 'Notícia') + '</span><small>por ' + esc(AG[ai][0]) + ' · ' + fmtDate(d.created) + '</small></div>' +
+      '<span class="tag">' + esc(EDN[d.ed] || 'Notícia') + '</span><small>por ' + esc(AG[ai] ? AG[ai][0] : 'Redação') + ' · ' + fmtDate(d.created) + '</small></div>' +
       '<h3>' + esc(d.title) + '</h3>' + (d.description ? '<p class="lf">' + esc(d.description) + '</p>' : '') +
       '<div class="dr-par' + (d.ia === 'resgatado' ? ' no' : '') + '">' + miniAv(9, 'p' + d.id) + '<span>' + (d.ia === 'resgatado' ? '<b>RESGATADO PELA EQUIPE</b> — o Revisor Final tinha reprovado: ' : '<b>APROVADO pelo Revisor Final</b> — ') + esc(d.iaNote || '') + '</span></div>' +
       '<details><summary>Ler o rascunho completo e as fontes</summary><div class="dr-body">' + String(d.body || '').split(/\n+/).filter(Boolean).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
@@ -3756,24 +3368,14 @@ window.TVS_PANEL_START = function () {
     var rej = c.draftsRejected || [];
     RD.fresh = 0;
     return AU_CSS + '<div class="work-head"><h1>Redação</h1></div>' + autoCard('rd') +
-      '<p class="work-lead">16 agentes: 10 pesquisam, escrevem e revisam as notícias de Goiás e do governo federal; 6 criam as artes de cada notícia. Com a publicação automática ligada, os textos saem sozinhos dentro do limite do dia; crime, acusação, investigação, Justiça e Plantão sempre esperam a aprovação de vocês.</p>' +
-      regraOuro() + ((window.TVS_SRV && window.TVS_SRV.on()) ? '<span class="rd-flag">Os rascunhos reais dos agentes chegam nesta fila a cada 3 horas. O painel “Equipe trabalhando agora” é apenas ilustrativo.</span>' : '<span class="rd-flag">Prévia: a equipe abaixo é uma simulação visual e os rascunhos são de exemplo, para testar o fluxo. Os rascunhos reais dos ciclos automáticos ficam na pasta “redacao/rascunhos” do Project no Claude.</span>') +
+      '<p class="work-lead">Notícias esperando a aprovação de vocês.</p>' +
+      '' +
       '<div class="rd-top"><div class="rd-stat"><b>' + fila.length + '</b><span>textos aguardando aprovação</span></div><div class="rd-stat"><b>' + rej.length + '</b><span>reprovados pelo Revisor Final</span></div><div class="rd-stat"><b id="rd-next">--:--:--</b><span>para o próximo ciclo (a cada 3 h)</span></div><div class="rd-stat"><b>' + fila.filter(function (x) { return !x.arteOk; }).length + '</b><span>artes aguardando aprovação</span></div></div>' +
       filaSection(c, 'rd') +
       (rej.length ? '<details class="rd-rej"><summary>Reprovados pela IA (' + rej.length + ') · toque para ver</summary>' + rej.map(function (r) {
-        return '<article class="dr mini"><div class="dr-tags"><span class="tag">' + esc(EDN[r.ed] || '') + '</span><small>por ' + esc(AG[r.agent || 0][0]) + ' · ' + fmtDate(r.created) + '</small></div><h3>' + esc(r.title) + '</h3><div class="dr-par no">' + miniAv(9, 'r' + r.id) + '<span>' + esc(r.iaNote) + '</span></div><div class="dr-acts"><button class="btn btn-ghost" data-rd-rescue="' + esc(r.id) + '">Resgatar para a fila</button></div></article>';
+        return '<article class="dr mini"><div class="dr-tags"><span class="tag">' + esc(EDN[r.ed] || '') + '</span><small>por ' + esc(AG[r.agent || 0] ? AG[r.agent || 0][0] : 'Redação') + ' · ' + fmtDate(r.created) + '</small></div><h3>' + esc(r.title) + '</h3><div class="dr-par no">' + miniAv(9, 'r' + r.id) + '<span>' + esc(r.iaNote) + '</span></div><div class="dr-acts"><button class="btn btn-ghost" data-rd-rescue="' + esc(r.id) + '">Resgatar para a fila</button></div></article>';
       }).join('') + '</details>' : '') +
-      '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="live-dot">AO VIVO</span></h2><div id="rd-team"><p class="rd-team-h">Jornalismo · 10 agentes</p><div class="rd-team">' + AG.slice(0, 10).map(agentCard).join('') + '</div><p class="rd-team-h">Design · 6 agentes</p><div class="rd-team">' + AG.slice(10).map(function (a, k) { return agentCard(a, k + 10); }).join('') + '</div></div></section>' +
-      '<aside class="rd-feed"><h2>Atividade da redação</h2><div class="rd-list" id="rd-feed">' + RD.feed.map(feedRow).join('') + '</div></aside></div>' +
-      '<section class="rd-sec"><details class="rd-man"><summary>Manual da Redação: as regras que os agentes seguem</summary><ul>' +
-        '<li><b>Regra de ouro do portal:</b> não plagiar notícias de outros portais, jornais e jornalistas; sempre dar crédito às fontes; não inventar informações e não delirar.</li>' +
-        '<li>Cobertura: Estado de Goiás e governo federal, nas editorias Cidade, Política, Economia, Esportes, Entretenimento e Saúde, mais o Plantão.</li>' +
-        '<li>Só fatos com fonte real e recente. Nada inventado: nenhum número, citação, nome ou cargo sem fonte.</li>' +
-        '<li>Nunca copiar texto de outro veículo: escrever com palavras próprias e creditar a fonte com link.</li>' +
-        '<li>Política com equilíbrio e sem opinião. Não expor vítimas, menores ou suspeitos.</li>' +
-        '<li>Saúde sempre com a orientação oficial, sem recomendação médica individual.</li>' +
-        '<li>Até 2 matérias por editoria a cada ciclo. Melhor nenhuma matéria do que uma fraca ou repetida.</li>' +
-        '<li>Fluxo: Pauteiro → Repórteres e Plantão → Checador → Revisor Final (IA) → Diretor de Arte e designers → Revisor de Arte (IA) → aprovação final da equipe (texto e arte).</li><li>Artes gráficas nas cores da Televisão Studio, sem logos ou ilustrações de terceiros.</li><li>Imagens: até 3 fotos do Adobe Stock por notícia (preferência para as gratuitas, licenciadas pela equipe) e, só no plantão e na manchete, uma imagem realista gerada no Canva com a legenda “Imagem ilustrativa gerada por IA”.</li></ul></details></section>';
+      '';
   }
   function rdTick() {
     var team = document.getElementById('rd-team');
@@ -3782,7 +3384,7 @@ window.TVS_PANEL_START = function () {
     if (!team || document.getElementById('adm').hidden) return;
     RD.tick++;
     if (RD.tick % 2) return;
-    var i = Math.floor(Math.random() * BM0), a = AG[i];
+    var i = Math.floor(Math.random() * BM0), a = AG[i]; if (!a) return;
     RD.step[i] = (RD.step[i] + 1) % a[5].length;
     var k = RD.step[i], last = k === a[5].length - 1;
     RD.on[i] = !last;
@@ -3963,11 +3565,7 @@ window.TVS_PANEL_START = function () {
   }
   IC.shield = '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>';
   var RO_ITENS = ['<b>Não plagiar.</b> Nunca copiar notícias, textos ou trechos de outros portais, jornais e jornalistas. Tudo escrito com palavras próprias.', '<b>Sempre dar crédito às fontes</b>, com o nome e o link de onde veio a informação.', '<b>Não inventar e não delirar.</b> Nenhum fato, número, nome, cargo, data, citação ou fonte sem confirmação. Na dúvida, não entra.'];
-  function regraOuro(fold) {
-    var body = '<ol>' + RO_ITENS.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol><small>Vale para todos os 42 agentes de IA do portal: Redação, Brasília e Mundo, Produção e Assistente. Quem descumprir tem o conteúdo reprovado pelos revisores.</small>';
-    return fold ? '<details class="ro"><summary>' + ico('shield') + '<span><b>Regra de ouro do portal</b><small>Sem plágio, sempre com crédito, nada inventado</small></span></summary>' + body + '</details>'
-      : '<div class="ro ro-open"><p class="ro-h">' + ico('shield') + '<b>Regra de ouro do portal</b></p>' + body + '</div>';
-  }
+  function regraOuro() { return ''; }
   /* ---------- Expediente (página oculta, só o dono vê) ---------- */
   var EXP_DEF = { on: false, diretor: '', cargoDir: 'Diretor-geral', editorChefe: '', equipe: '', empresa: 'Televisão Studio', cnpj: '', cidade: 'Goiânia, GO', email: '', whatsapp: '',
     politica: 'O portal da Televisão Studio publica notícias de Goiás, do Brasil e do mundo com base em fontes verificáveis, sempre com crédito e link. Tratamos política com equilíbrio e sem opinião, não expomos vítimas nem menores de idade e separamos com clareza o que é jornalismo do que é publicidade.',
@@ -4039,11 +3637,7 @@ window.TVS_PANEL_START = function () {
       (tabAllowed(['metrics']) ? '<button type="button" class="ds-homebtn" data-tab-go="metrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span style="flex:1"><b>Dashboard · Métricas</b><small>Pessoas no site agora, acessos por dia, mês e ano, conteúdo e mídia kit</small></span><span class="go">Abrir</span></button>' : '') +
       (isOwner() ? planoCard() : '') +
       (tabAllowed(['administracao']) ? (function () { if (window.TVS_SRV && window.TVS_SRV.on()) admLoad(); var ab = ADD.d ? ADD.d.alertas.filter(function (x) { return !x.visto; }).length : 0; return '<button type="button" class="sj-homebtn" data-tab-go="administracao">' + ico('shield') + '<span style="flex:1"><b>Departamento Administração</b><small>15 agentes · jornalistas, advogados e administradores revisando tudo 24h' + (ab ? ' · <b style="display:inline;color:#160700">' + ab + ' alerta' + (ab > 1 ? 's' : '') + ' novo' + (ab > 1 ? 's' : '') + '</b>' : '') + '</small></span><span class="go" style="flex:0 0 auto;padding:8px 14px;border-radius:999px;background:#160700;color:#ffcf4a;font-weight:800">Abrir</span></button>'; })() : '') +
-      (tabAllowed(['sertanejo']) ? '<button type="button" class="sj-homebtn" data-tab-go="sertanejo">' + ico('star') + '<span style="flex:1"><b>Departamento Sertanejo &amp; Rodeio</b><small>8 agentes · Agenda Sertaneja · shows, rodeios e festas em Goiás e no Brasil</small></span><span class="go" style="flex:0 0 auto;padding:8px 14px;border-radius:999px;background:#160700;color:#ffcf4a;font-weight:800">Abrir</span></button>' : '') +
-      (tabAllowed(['gastro']) ? '<button type="button" class="gu-homebtn" data-tab-go="gastro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5s1 4 3 4v9"/></svg><span style="flex:1"><b>Guia Gastronômico</b><small>7 agentes · TOP 10 de parceiros · contratos de 1 a 12 meses</small></span><span class="go">Abrir</span></button>' : '') +
-      (tabAllowed(['cultura']) ? '<button type="button" class="cu-homebtn" data-tab-go="cultura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11v6a5.5 5.5 0 0 1-11 0z"/><path d="M15 8h3a2 2 0 0 1 0 4h-3M7 9h.01M12 9h.01M7.5 13a3 3 0 0 0 4 0"/></svg><span style="flex:1"><b>Agenda Cultural</b><small>7 agentes · eventos em Goiás · 1 matéria por semana</small></span><span class="go">Abrir</span></button>' : '') +
-      (tabAllowed(['dm2']) ? '<button type="button" class="dm2-homebtn" data-tab-go="dm2"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke-width="2.6"/></svg><span style="flex:1"><b>DM2 em foco</b><small>9 agentes · diabetes tipo 2 · 2 matérias por dia + kits de stories</small></span><span class="go">Abrir</span></button>' : '') +
-      (tabAllowed(['drpaulo']) ? '<button type="button" class="pr-homebtn" data-tab-go="drpaulo">' + ico('cross') + '<span><b>Departamento Dr. Paulo Reis</b><small>10 agentes · 24h · matérias de saúde a partir do drpauloreismetabolica.com.br</small></span><span class="go">Abrir</span></button>' : '') +
+      '<div class="shortcuts">' + tile('drpaulo', 'Matérias', 'Dr. Paulo Reis', 'Matérias, pautas e kits de stories.') + tile('dm2', 'Matérias', 'DM2 em foco', 'Matérias, roteiros da TV e kits.') + tile('sertanejo', 'Agenda', 'Sertanejo & Rodeio', 'Agenda Sertaneja e matérias.') + tile('gastro', 'Guia', 'Guia Gastronômico', 'Restaurantes e parceiros.') + tile('cultura', 'Agenda', 'Agenda Cultural', 'Eventos, cinema e teatro.') + '</div>' +
       regraOuro(true) + '<p class="work-lead">' + (ST.account.prevLogin ? 'Seu acesso anterior foi em ' + fmtDate(ST.account.prevLogin) + '. Se não foi você, troque a senha em Segurança.' : 'Bem-vindo ao painel da Televisão Studio.') + '</p>' +
       '<div class="shortcuts">' +
       tile('redacao', pendDep('rd') + ' para aprovar', 'Redação', 'Notícias esperando a sua aprovação.') +
@@ -4056,7 +3650,6 @@ window.TVS_PANEL_START = function () {
       tile('videos', c.videos.length, 'Adicionar vídeo', 'Envie, grave na hora ou cole um link.') +
       tile('anunciantes', (c.advertisers || []).length, 'Anunciantes', 'Comerciais e matérias publicitárias.') +
       tile('pacotes', 'PDF', 'Pacotes', 'Propostas comerciais: pacotes e Criar seu Podcast.') +
-      tile('producao', '10 agentes', 'Produção', 'Pauta, roteiro e produção de programas, podcasts e vídeos.') +
       tile('assistente', 'IA', 'Assistente IA', 'Resumo do dia, perguntas, comercial, produção e Você no Studio.') +
       (isOwner() && !ST.viewAs ? tile('team', (ST.team || []).length, 'Equipe', 'Pessoas que ajudam a gerenciar o portal e o que cada uma acessa.') : '') +
       tile('prtv', window.TVS_PRTV.cfg(c.settings).on === false ? 'Desligada' : (window.TVS_PRTV.cfg(c.settings).modo === 'lista' ? (window.TVS_PRTV.cfg(c.settings).videos || []).length + ' vídeo(s)' : 'Canal todo'), 'Paulo Reis TV', 'A TV da parceria na página inicial: vídeos, textos e canal.') +
@@ -4274,7 +3867,7 @@ window.TVS_PANEL_START = function () {
         submitBtn(tf, api(fd).then(function (j) { ST.cred = cred; ST.cred.kind = 'new'; return j; }));
       });
     }
-    if (lo) lo.addEventListener('click', function () { api({ action: 'logout' }).catch(function () {}).then(function () { window.TVS_SHOW('site'); }); });
+    if (lo) lo.addEventListener('click', function () { api({ action: 'logout' }).catch(function () {}).then(function () { window.TVS_SHOW('site'); /* recarrega: quem entrar depois recebe o painel do seu perfil */ try { location.reload(); } catch (e) {} }); });
   }
   function submitBtn(form, p) {
     var b = form.querySelector('[type=submit]'), t = b.textContent;

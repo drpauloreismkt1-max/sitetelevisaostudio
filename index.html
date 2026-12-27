@@ -2731,7 +2731,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = 'ac637a45ca', PAINEL_CSS_V = '6606cf9c91', painelSt = 0, painelCb = [];
+  var PAINEL_V = 'c4bc243a0a', PAINEL_CSS_V = '6606cf9c91', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {
@@ -2742,9 +2742,17 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var simbolo = sym && sym.indexOf('data:') !== 0 ? fetch(sym).then(function (r) { return r.blob(); }).then(function (bl) { return new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { window.TVS_IMG.symbol = String(fr.result).replace(/^data:[^;,]*/, 'data:image/webp'); ok(); }; fr.onerror = function () { ok(); }; fr.readAsDataURL(bl); }); }).catch(function () {}) : Promise.resolve();
     var falhou = function () { painelSt = 0; painelCb = []; if (work) work.innerHTML = '<div class="empty"><strong>Não foi possível abrir o painel</strong>Verifique a internet e toque em Painel de novo.</div>'; };
     var visual = new Promise(function (ok) { var ln = document.createElement('link'); ln.rel = 'stylesheet'; ln.href = 'painel.css?v=' + PAINEL_CSS_V; ln.onload = function () { ok(); }; ln.onerror = function () { falhou(); }; document.head.appendChild(ln); });
-    var sc = document.createElement('script'); sc.src = 'painel.js?v=' + PAINEL_V; sc.async = true; sc.onerror = falhou;
-    sc.onload = function () { Promise.all([simbolo, visual]).then(function () { try { window.TVS_PANEL_START(); painelSt = 2; var l = painelCb; painelCb = []; l.forEach(function (f) { f(); }); } catch (e) { falhou(); if (window.console) console.error(e); } }); };
-    document.head.appendChild(sc);
+    /* o servidor decide qual painel entregar: o completo só para o dono; colaboradores recebem a versão de trabalho */
+    var tok = ''; try { tok = localStorage.getItem('tvs_tok') || ''; } catch (e) {}
+    var codigo = fetch('api.php?a=painel_js&v=' + PAINEL_V, { headers: tok ? { 'X-Tvs-Token': tok } : {}, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('painel ' + r.status); return r.text(); })
+      .catch(function () { return fetch('painel.js?v=' + PAINEL_V).then(function (r) { if (!r.ok) throw new Error('painel'); return r.text(); }); });
+    codigo.then(function (txt) {
+      var url = URL.createObjectURL(new Blob([txt], { type: 'text/javascript' }));
+      var sc = document.createElement('script'); sc.src = url; sc.async = true; sc.onerror = falhou;
+      sc.onload = function () { URL.revokeObjectURL(url); Promise.all([simbolo, visual]).then(function () { try { window.TVS_PANEL_START(); painelSt = 2; var l = painelCb; painelCb = []; l.forEach(function (f) { f(); }); } catch (e) { falhou(); if (window.console) console.error(e); } }); };
+      document.head.appendChild(sc);
+    }, falhou);
   }
   window.TVS_PAINEL_LOAD = painelLoad;
   window.TVS_SHOW = function (mode) {
