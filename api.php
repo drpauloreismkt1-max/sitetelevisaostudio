@@ -257,6 +257,59 @@ function autoArte(string $title, string $tag, string $linha = '', string $pre = 
   return "uploads/$sub/$name";
 }
 /** roda de tempos em tempos (puxado pelas visitas ao site): publica 1 rascunho por departamento quando chega a vez */
+/* ---------- Grade de publicação (aprovada pelo dono em 27/12/2026): cada departamento publica em horários fixos, como na TV.
+   Plantão continua saindo na hora. Horário perdido pode ser recuperado mais tarde no mesmo dia (até 23h). ---------- */
+const GRADE_BASE = ['rd' => [7, 10, 13, 16, 19], 'bm' => [8, 12, 18], 'sj' => [9, 15, 20], 'pr' => [11, 17], 'dm2' => [14, 21]];
+const GRADE_COL = ['rd' => 2, 'bm' => 3, 'sj' => 4, 'pr' => 5, 'dm2' => 6]; // coluna do PLANO
+const GRADE_EDICOES = [[0, 9, 'Edição da Manhã'], [10, 13, 'Edição do Meio-dia'], [14, 17, 'Edição da Tarde'], [18, 23, 'Edição da Noite']];
+function gradeQuota(string $dep): int { try { $I = planoInfo(); return max(1, (int)($I['atual'][GRADE_COL[$dep]] ?? count(GRADE_BASE[$dep]))); } catch (Throwable $e) { return count(GRADE_BASE[$dep]); } }
+function gradeHoras(string $dep, ?int $n = null): array {
+  $b = GRADE_BASE[$dep] ?? [9]; $n = $n ?? gradeQuota($dep);
+  if ($n === count($b)) return $b;
+  $h = []; for ($i = 0; $i < $n; $i++) $h[] = $n === 1 ? 12 : (int)round(7 + $i * 14 / ($n - 1)); // espalha de 7h a 21h quando o plano cresce
+  return array_values(array_unique($h));
+}
+function gradeHora(): int { return (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G'); }
+/** true quando já chegou um horário da grade que ainda não teve matéria ($feitas = matérias comuns já publicadas hoje) */
+function gradeLivre(string $dep, int $feitas): bool {
+  $h = gradeHora(); if ($h >= 23) return false;
+  $due = count(array_filter(gradeHoras($dep), fn($x) => $x <= $h));
+  return $feitas < $due;
+}
+function gradeMotivo(string $dep, int $feitas): string {
+  $hs = gradeHoras($dep); $prox = null; foreach ($hs as $x) if ($x > gradeHora()) { $prox = $x; break; }
+  return 'Fora do horário da grade (' . implode('h, ', $hs) . 'h)' . ($prox !== null ? '. Próximo horário: ' . $prox . 'h.' : '. Os horários de hoje terminaram.');
+}
+function gradeEdicao(int $t): string { $h = (int)(new DateTime('@' . $t))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('G'); foreach (GRADE_EDICOES as $e) if ($h >= $e[0] && $h <= $e[1]) return $e[2]; return ''; }
+
+/* ---------- Fila: matéria factual parada há mais de 72h (24h na fila + 48h em "Atrasadas") é descartada; matéria fria fica ---------- */
+const FILA_FRIAS = ['saude', 'servico', 'cultura'];
+function filaDescartavel($d): bool {
+  $d = is_object($d) ? (array)$d : (array)$d;
+  if (in_array((string)($d['ed'] ?? ''), FILA_FRIAS, true) || !empty($d['recuperada'])) return false;
+  $t = (int)($d['created'] ?? 0); return $t > 0 && $t < time() - 72 * 3600;
+}
+function filaGuardaDescartes(array $itens): void {
+  if (!$itens) return;
+  $ar = json_decode((string)(rdRaw('rascunhos-arquivo') ?? '[]'), true); if (!is_array($ar)) $ar = [];
+  $lim = time() - 7 * 86400; $ar = array_values(array_filter($ar, fn($x) => ($x['motivo'] ?? '') !== 'descartada' || (int)($x['arquivado'] ?? 0) >= $lim)); // descartadas ficam 7 dias
+  $novos = array_map(fn($d) => ['col' => 'drafts', 'arquivado' => time(), 'motivo' => 'descartada', 'item' => $d], $itens);
+  wr('rascunhos-arquivo', array_slice(array_merge($novos, $ar), 0, 1500));
+}
+/** roda junto com a publicação automática: limpa a caixa de entrada dos agentes e a fila do painel */
+function filaDescarte(): void {
+  global $D; $f = "$D/fila-descarte.txt"; if (time() - (int)@file_get_contents($f) < 1800) return; @file_put_contents($f, (string)time()); // no máximo a cada 30 min
+  $cx = rd('caixa') ?: []; $fora = []; $keep = [];
+  foreach (($cx['drafts'] ?? []) as $d) { if (filaDescartavel($d) && empty($d['esperaAuto'])) $fora[] = $d; else $keep[] = $d; }
+  if ($fora) { $cx['drafts'] = $keep; wr('caixa', $cx); }
+  $S = json_decode((string)(rdRaw('estado') ?? 'null'), true); $fora2 = [];
+  if (is_array($S) && isset($S['content']['drafts'])) {
+    $keep = []; foreach ($S['content']['drafts'] as $d) { if (filaDescartavel($d)) $fora2[] = $d; else $keep[] = $d; }
+    if ($fora2) { $S['content']['drafts'] = $keep; wr('estado', $S); bump(); }
+  }
+  filaGuardaDescartes(array_merge($fora, $fora2));
+}
+
 function autoRun(): void {
   global $D;
   $f = "$D/autopub-ultimo.txt"; $last = (int)@file_get_contents($f);
@@ -273,16 +326,17 @@ function autoRun(): void {
       if (!$pl) {
         if (!$horario) continue;
         $lim = max(1, (int)$cf['perDay']); if (autoToday($A, $dep) >= $lim) continue;
-        $lastAt = 0; foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep && empty($x['pl'])) { $lastAt = max($lastAt, (int)$x['at']); }
-        $gap = (int)floor(17 * 3600 / $lim); if (time() - $lastAt < $gap) continue;
+        if (!gradeLivre($dep, autoToday($A, $dep))) continue; // grade de horários (como na TV)
+        $lastAt = 0; foreach ($A['pub'] as $x) if (($x['dep'] ?? '') === $dep && empty($x['pl'])) $lastAt = max($lastAt, (int)$x['at']);
+        if (time() - $lastAt < 40 * 60) continue; // horário perdido é recuperado aos poucos, nunca várias de uma vez
       }
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); if (!is_array($st) || !isset($st['content'])) return;
       $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []];
       $pool = [];
       foreach (($cx['drafts'] ?? []) as $i => $d) $pool[] = ['w' => 'c', 'i' => $i, 'd' => $d];
       foreach (($st['content']['drafts'] ?? []) as $i => $d) $pool[] = ['w' => 's', 'i' => $i, 'd' => $d];
-      $min = time() - 36 * 3600; $pick = null;
-      usort($pool, fn($a, $b) => ((int)($a['d']['created'] ?? 0)) <=> ((int)($b['d']['created'] ?? 0)));
+      $min = time() - 24 * 3600; $pick = null; // mais de 24h: vai para "Atrasadas" (decisão humana)
+      usort($pool, fn($a, $b) => ((int)($b['d']['created'] ?? 0)) <=> ((int)($a['d']['created'] ?? 0))); // mais recentes primeiro
       foreach ($pool as $x) {
         $d = $x['d']; $isBm = ($d['dep'] ?? '') === 'bm';
         if (($dep === 'bm') !== $isBm) continue;
@@ -312,6 +366,7 @@ function autoRun(): void {
       $did = true;
     }
     if ($did) wr('autopub', $A);
+    filaDescarte();
   });
 }
 
@@ -478,8 +533,7 @@ function dm2Today(array $P): int {
 function dm2Can(array $P, bool $why = false) {
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G'); $r = true;
   if (dm2Today($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
-  elseif ($h < 7 || $h >= 22) $r = 'Fora do horário de publicação (7h às 22h).';
-  elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 4 * 3600 - 300) $r = 'Intervalo mínimo de 4 horas entre matérias.';
+  elseif (!gradeLivre('dm2', dm2Today($P))) $r = gradeMotivo('dm2', dm2Today($P));
   return $why ? $r : $r === true;
 }
 /** kit de stories (marketing) de uma matéria: fica só no painel, separado da matéria */
@@ -648,8 +702,7 @@ function sjToday(array $P): int {
 function sjCan(array $P, bool $why = false) {
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G'); $r = true;
   if (sjToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
-  elseif ($h < 6 || $h >= 23) $r = 'Fora do horário de publicação (6h às 23h).';
-  elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 3 * 3600 - 300) $r = 'Intervalo mínimo de 3 horas entre matérias.';
+  elseif (!gradeLivre('sj', sjToday($P))) $r = gradeMotivo('sj', sjToday($P));
   return $why ? $r : $r === true;
 }
 /** agenda pública: só eventos de hoje em diante, em ordem de data */
@@ -713,8 +766,7 @@ function prCan(array $P, bool $why = false) {
   $h = (int)(new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('G');
   $r = true;
   if (prToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
-  elseif ($h < 7 || $h >= 21) $r = 'Fora do horário de publicação (7h às 21h).';
-  elseif (!empty($P['pub'][0]['at']) && time() - (int)$P['pub'][0]['at'] < 4 * 3600) $r = 'Intervalo mínimo de 4 horas entre matérias.';
+  elseif (!gradeLivre('pr', prToday($P))) $r = gradeMotivo('pr', prToday($P));
   return $why ? $r : $r === true;
 }
 /** baixa a imagem da matéria (capa do site do Dr. Paulo Reis ou miniatura do YouTube) para a pasta de uploads do portal */
@@ -777,6 +829,10 @@ function mediaStr(string $json, array &$map): string {
 const DRAFT_DAYS = 15;
 function draftsArchive(object $st): int {
   if (!isset($st->content) || !is_object($st->content)) return 0;
+  if (!empty($st->content->drafts) && is_array($st->content->drafts)) {
+    $fora = []; $keep = []; foreach ($st->content->drafts as $d) { if (is_object($d) && filaDescartavel($d)) $fora[] = $d; else $keep[] = $d; }
+    if ($fora) { $st->content->drafts = $keep; filaGuardaDescartes(json_decode(json_encode($fora), true)); }
+  }
   $lim = time() - DRAFT_DAYS * 86400; $old = [];
   foreach (['drafts' => 'created', 'draftsRejected' => 'created', 'draftsPublished' => 'at'] as $k => $tk) {
     if (empty($st->content->$k) || !is_array($st->content->$k)) continue;
@@ -1675,10 +1731,6 @@ switch ($a) {
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
     out(['ok' => true, 'id' => $res['id'], 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id']]);
 
-  case 'dm2_state':
-  case 'dm2_publish':
-  case 'dm2_note':
-  case 'dm2_pauta_set':
   case 'kit_dl': // download ou compartilhamento de kit/arte/PDF feito no painel (o registro sai no gancho da atividade)
     me(); out(['ok' => true]);
 
@@ -1688,6 +1740,10 @@ switch ($a) {
     $pess = []; foreach (users() as $k => $x) if (($x['role'] ?? '') !== 'owner') $pess[] = ['u' => $k, 'n' => $x['name'] ?: $k];
     out(['ok' => true, 'itens' => array_slice($L, 0, 1500), 'pessoas' => $pess]);
 
+  case 'dm2_state':
+  case 'dm2_publish':
+  case 'dm2_note':
+  case 'dm2_pauta_set':
   case 'kit_set':
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
@@ -2217,6 +2273,19 @@ switch ($a) {
     if (!empty($GLOBALS['ATV_D'])) { $uu = me(false); if ($uu) foreach (array_slice($GLOBALS['ATV_D'], 0, 30) as $x) atvAdd($uu, $x[0], $x[1], $x[2]); }
     out(['ok' => true, 'rev' => $r, 'media' => (object)$map]);
 
+  /* grade de publicação de hoje, por departamento (faixa "Meta de hoje" no painel) */
+  case 'grade_info':
+    me();
+    $tz = new DateTimeZone('America/Sao_Paulo'); $AU = autoCfg();
+    $feitas = ['rd' => autoToday($AU, 'rd'), 'bm' => autoToday($AU, 'bm'), 'sj' => sjToday(sjdep()), 'pr' => prToday(prdep()), 'dm2' => dm2Today(dm2dep())];
+    $G = []; foreach (GRADE_BASE as $dep => $_) $G[$dep] = ['meta' => gradeQuota($dep), 'horas' => gradeHoras($dep), 'feitas' => $feitas[$dep]];
+    out(['ok' => true, 'agora' => (new DateTime('now', $tz))->format('c'), 'hora' => gradeHora(), 'grade' => $G, 'edicoes' => GRADE_EDICOES]);
+  case 'fila_descartadas':
+    me();
+    $ar = json_decode((string)(rdRaw('rascunhos-arquivo') ?? '[]'), true); if (!is_array($ar)) $ar = []; $lim = time() - 7 * 86400; $L = [];
+    foreach ($ar as $x) if (($x['motivo'] ?? '') === 'descartada' && (int)($x['arquivado'] ?? 0) >= $lim) $L[] = ['id' => $x['item']['id'] ?? '', 'title' => $x['item']['title'] ?? '', 'ed' => $x['item']['ed'] ?? '', 'dep' => $x['item']['dep'] ?? '', 'created' => (int)($x['item']['created'] ?? 0), 'descartada' => (int)$x['arquivado']];
+    out(['ok' => true, 'itens' => array_slice($L, 0, 200)]);
+
   /* rascunhos arquivados (mais de 15 dias): consulta e devolve para a fila */
   case 'drafts_archive':
     me();
@@ -2230,7 +2299,7 @@ switch ($a) {
       if (!$hit) return null;
       $S = json_decode((string)(rdRaw('estado') ?? '{}')); if (!is_object($S)) return null;
       if (!isset($S->content) || !is_object($S->content)) $S->content = new stdClass;
-      $it = $hit->item; $col = (string)$hit->col; if ($col === 'drafts') $it->created = time();
+      $it = $hit->item; $col = (string)$hit->col; if ($col === 'drafts') { $it->created = time(); if (($hit->motivo ?? '') === 'descartada') $it->recuperada = 1; }
       $S->content->$col = array_merge([$it], (array)($S->content->$col ?? []));
       wr('estado', $S); wr('rascunhos-arquivo', $ar); return bump();
     });

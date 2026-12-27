@@ -55,7 +55,7 @@ if (!empty($n['editor'])) $by[] = 'Edição: <b>' . h($n['editor']) . '</b>';
 $wa = 'https://wa.me/?text=' . rawurlencode($title . ' ' . $canon);
 
 echo '<main class="wrap"><article>',
-  '<p><span class="ed">', !empty($n['sponsored']) ? 'Publicidade' : h($ed), '</span><time class="when" datetime="', h(tvs_iso($created)), '">', h(tvs_date($created)), '</time></p>',
+  '<p><span class="ed">', !empty($n['sponsored']) ? 'Publicidade' : h($ed), '</span><time class="when" datetime="', h(tvs_iso($created)), '">', h(tvs_date($created)), '</time>', (empty($n['plantao']) && empty($n['sponsored'])) ? ' <span class="edicao">' . h(tvs_edicao($created)) . '</span>' : '', '</p>',
   '<h1>', h($title), '</h1>',
   ($n['description'] ?? '') !== '' ? '<p class="lead">' . h((string)$n['description']) . '</p>' : '',
   $by ? '<p class="by">' . implode(' · ', $by) . '</p>' : '<p class="by">Redação ' . h($name) . '</p>',

@@ -2359,7 +2359,7 @@ window.TVS_PANEL_START = function () {
     var a = AUTO.d && AUTO.d[dep]; if (!a) return '<div class="au-card"><span class="muted">Carregando a publicação automática…</span></div>';
     var on = a.on, own = isOwner();
     return '<div class="au-card' + (on ? ' on' : '') + '"><div class="au-row"><div style="min-width:0"><span class="au-k">Publicação automática</span><b>' + (on ? 'Ligada' : 'Desligada · aprovação manual') + '</b>' +
-      '<small>' + (on ? 'Hoje: ' + a.hoje + ' de ' + a.perDay + ' publicadas sozinhas. Espaçadas ao longo do dia, das 6h às 23h. Plantão sai na hora, a qualquer hora do dia ou da noite, e não conta no limite. Matéria de crime, acusação, investigação ou Justiça (pelo título e linha fina) sempre espera a sua aprovação, mesmo no plantão; texto com mais de 36 horas (plantão: 12 horas) também.' : 'Os rascunhos esperam a sua aprovação abaixo, como antes.') + '</small></div>' +
+      '<small>' + (on ? 'Hoje: ' + a.hoje + ' de ' + a.perDay + ' publicadas sozinhas. Saem nos horários da grade (veja a Meta de hoje), sempre a mais recente primeiro. Plantão sai na hora, a qualquer hora do dia ou da noite, e não conta no limite. Matéria de crime, acusação, investigação ou Justiça (pelo título e linha fina) sempre espera a sua aprovação, mesmo no plantão; texto com mais de 24 horas vai para Atrasadas (plantão: 12 horas) e também espera você.' : 'Os rascunhos esperam a sua aprovação abaixo, como antes.') + '</small></div>' +
       (own ? '<label class="au-sw"><input type="checkbox" data-au-on="' + dep + '"' + (on ? ' checked' : '') + '><span></span></label>' : '') + '</div>' +
       (own ? '<div class="au-row" style="margin-top:10px"><label for="au-pd-' + dep + '" style="font-size:13px;color:var(--muted)">Limite por dia</label><select id="au-pd-' + dep + '" data-au-pd="' + dep + '">' + [4, 6, 8, 10, 12, 15, 20, 25, 30].map(function (n) { return '<option' + (a.perDay === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' : '') +
       (a.recentes && a.recentes.length ? '<details class="au-rec"><summary>Publicadas sozinhas (' + a.recentes.length + ' recentes)</summary>' + a.recentes.map(function (x) { return '<div><b>' + esc(x.title) + '</b><small>' + fmtDate(x.at) + '</small></div>'; }).join('') + '</details>' : '') + '</div>';
@@ -3356,7 +3356,21 @@ window.TVS_PANEL_START = function () {
   function stOf(d) { return { texto: !!d.textoOk, imagem: !!d.imgChoice, arte: !!d.arteOk && !(d.arte && d.arte.st === 'refazendo') }; }
   function nextOf(d) { var s = stOf(d); return !s.texto ? 'texto' : !s.imagem ? 'imagem' : !s.arte ? 'arte' : 'publicar'; }
   function doneN(d) { var s = stOf(d); return (s.texto ? 1 : 0) + (s.imagem ? 1 : 0) + (s.arte ? 1 : 0); }
-  function filaOrd(list) { return list.slice().sort(function (a, b) { return (b.plantao ? 1 : 0) - (a.plantao ? 1 : 0) || (b.head ? 1 : 0) - (a.head ? 1 : 0) || a.created - b.created; }); }
+  function filaOrd(list) { return list.slice().sort(function (a, b) { return (b.plantao ? 1 : 0) - (a.plantao ? 1 : 0) || (b.head ? 1 : 0) - (a.head ? 1 : 0) || b.created - a.created; }); }
+  /* prazos da fila: até 24h na fila; depois “Atrasadas”; factual parada há 72h é descartada (fica 7 dias em “Descartadas”); matéria fria não é descartada */
+  var FILA_FRIAS = ['saude', 'servico', 'cultura'];
+  function filaIdade(d) { return Math.max(0, (Date.now() / 1000 - (d.created || 0)) / 3600); }
+  function filaFria(d) { return FILA_FRIAS.indexOf(d.ed) > -1 || !!d.recuperada; }
+  function filaPrazo(d) {
+    var h = filaIdade(d), hh = function (x) { x = Math.max(0, x); return x < 1 ? 'menos de 1 h' : Math.floor(x) + ' h'; };
+    if (h < 24) return '<span class="fq-prazo' + (h >= 18 ? ' w' : '') + '">há ' + hh(h).replace('menos de 1 h', 'pouco') + ' · ' + (h >= 18 ? 'vence em ' + hh(24 - h) : 'prazo: 24 h') + '</span>';
+    return '<span class="fq-prazo late">' + (filaFria(d) ? 'Atrasada · matéria fria: não é descartada' : 'Atrasada · descarte automático em ' + hh(72 - h)) + '</span>';
+  }
+  var FDESC = { d: null, busy: false, at: 0 };
+  function filaDescLoad() {
+    if (FDESC.busy || !(window.TVS_SRV && window.TVS_SRV.on()) || Date.now() - FDESC.at < 60000) return;
+    FDESC.busy = true; window.TVS_SRV.req('fila_descartadas').then(function (j) { FDESC.busy = false; FDESC.at = Date.now(); FDESC.d = j.ok ? j.itens : []; render(); }).catch(function () { FDESC.busy = false; FDESC.d = []; });
+  }
   function fqCard(d) {
     var s = stOf(d), nx = nextOf(d), n = doneN(d);
     var pill = function (k) { return '<span class="fq-st' + (s[k] ? ' ok' : nx === k ? ' now' : '') + '">' + (s[k] ? '✓' : '○') + ' ' + STEP_N[k] + '</span>'; };
@@ -3364,21 +3378,31 @@ window.TVS_PANEL_START = function () {
       '<span class="fq-th">' + arteSVG(d, 'capa', 'fq' + d.id + ((d.arte && d.arte.v) || 0) + (d.imgChoice || '')) + '</span>' +
       '<span style="min-width:0;display:block"><span class="fq-tags">' + (d.plantao ? '<span class="tag pl">PLANTÃO</span>' : '') + (d.head ? '<span class="tag mh">MANCHETE</span>' : '') + '<span class="tag">' + esc(EDN[d.ed] || 'Notícia') + '</span><small>' + fmtDate(d.created) + '</small></span>' +
       '<h3>' + esc(d.title) + '</h3><span class="fq-steps">' + pill('texto') + pill('imagem') + pill('arte') + '</span>' +
-      '<span class="fq-foot"><span class="fq-bar"><i style="width:' + Math.round(n / 3 * 100) + '%"></i></span><small>' + n + ' de 3</small><span class="fq-go' + (nx === 'publicar' ? ' pub' : '') + '">' + STEP_GO[nx] + ' ›</span></span></span></button>';
+      filaPrazo(d) + '<span class="fq-foot"><span class="fq-bar"><i style="width:' + Math.round(n / 3 * 100) + '%"></i></span><small>' + n + ' de 3</small><span class="fq-go' + (nx === 'publicar' ? ' pub' : '') + '">' + STEP_GO[nx] + ' ›</span></span></span></button>';
   }
   function filaSection(c, dep) {
     var inDep = function (d) { return d.dep !== 'pr' && (dep === 'bm') === bmOf(d); };
-    var all = filaOrd((c.drafts || []).filter(inDep)), pend = all.filter(function (d) { return nextOf(d) !== 'publicar'; }), ready = all.filter(function (d) { return nextOf(d) === 'publicar'; });
+    var todas = filaOrd((c.drafts || []).filter(inDep)), late = todas.filter(function (d) { return filaIdade(d) >= 24; }), all = todas.filter(function (d) { return filaIdade(d) < 24; });
+    var pend = all.filter(function (d) { return nextOf(d) !== 'publicar'; }), ready = all.filter(function (d) { return nextOf(d) === 'publicar'; });
+    var venc = pend.filter(function (d) { return filaIdade(d) >= 18 && !d.plantao; }), resto = pend.filter(function (d) { return venc.indexOf(d) < 0; });
     var pub = (c.draftsPublished || []).filter(inDep), plc = pend.filter(function (d) { return d.plantao; }).length;
     var tab = function (k, l, n) { return '<button class="chip" data-fq-tab="' + k + '" aria-pressed="' + (ST.fq === k) + '">' + l + '<b>' + n + '</b></button>'; };
     var body;
     if (ST.fq === 'prontas') body = ready.length ? ready.map(fqCard).join('') : '<div class="empty"><strong>Nada pronto ainda</strong>Quando texto, imagem e arte estiverem aprovados, a notícia aparece aqui para publicar.</div>';
     else if (ST.fq === 'publicadas') body = pub.length ? pub.map(function (p) { var i = (c.draftsPublished || []).indexOf(p); return '<div class="fq-pubd"><b>✓ PUBLICADA' + (p.story ? ' · NOS STORIES' : '') + '</b><span>' + esc(p.title) + '</span><small>' + esc(EDN[p.ed] || '') + ' · ' + fmtDate(p.at) + '</small>' + (p.snap ? '<div class="acts"><button class="btn btn-ghost" data-pub-dl="feed" data-i="' + i + '">Baixar post do feed</button><button class="btn btn-ghost" data-pub-dl="story" data-i="' + i + '">Baixar stories</button><button class="btn btn-ghost" data-pub-copy data-i="' + i + '">Copiar legenda</button></div>' : '') + '</div>'; }).join('') : '<div class="empty"><strong>Nenhuma publicada ainda</strong>As notícias que vocês publicarem pela fila aparecem aqui.</div>';
-    else body = pend.length ? pend.map(fqCard).join('') : '<div class="empty"><strong>Tudo em dia!</strong>Não há nada esperando a sua aprovação. Os próximos rascunhos chegam no próximo ciclo.</div>';
+    else if (ST.fq === 'atrasadas') body = '<p class="fq-note">Matérias com mais de 24 horas na fila. Ainda dá para publicar ou descartar. As factuais (cidade, política, esportes, economia…) são descartadas sozinhas 48 horas depois; as frias (saúde) ficam.</p>' + (late.length ? late.map(fqCard).join('') : '<div class="empty"><strong>Nada atrasado</strong>Todas as matérias da fila têm menos de 24 horas.</div>');
+    else if (ST.fq === 'descartadas') {
+      filaDescLoad();
+      var dl = (FDESC.d || []).filter(function (x) { return x.dep !== 'pr' && (dep === 'bm') === (x.dep === 'bm'); });
+      body = '<p class="fq-note">Descartadas automaticamente por ficarem paradas mais de 72 horas. Ficam aqui por 7 dias e podem voltar para a fila.</p>' +
+        (FDESC.d === null ? '<div class="empty">Carregando…</div>' : dl.length ? dl.map(function (x) { return '<div class="fq-pubd"><b style="color:var(--muted)">DESCARTADA · ' + fmtDate(x.descartada) + '</b><span>' + esc(x.title) + '</span><small>' + esc(EDN[x.ed] || '') + ' · criada ' + fmtDate(x.created) + '</small><button type="button" class="btn btn-ghost" data-fq-rec="' + esc(x.id) + '">Recuperar para a fila</button></div>'; }).join('') : '<div class="empty"><strong>Nenhuma descartada</strong>Nos últimos 7 dias nada foi descartado.</div>');
+    }
+    else body = (venc.length ? '<div class="fq-venc"><b>Vencendo</b><span>' + venc.length + ' matéria' + (venc.length > 1 ? 's' : '') + ' perto de completar 24 horas na fila. Aprove antes de atrasar.</span></div>' + venc.map(fqCard).join('') + (resto.length ? '<h3 class="fq-h">Mais recentes</h3>' : '') : '') +
+      (resto.length ? resto.map(fqCard).join('') : venc.length ? '' : '<div class="empty"><strong>Tudo em dia!</strong>Não há nada esperando a sua aprovação. Os próximos rascunhos chegam no próximo ciclo.</div>');
     return '<section class="rd-sec" id="rd-fila"><h2 class="sec-title">Fila de aprovação</h2><div id="rd-newbar"></div>' +
       '<div class="fq-sum">' + (pend.length ? '<b>' + pend.length + '</b><span>notícia' + (pend.length > 1 ? 's' : '') + ' para você aprovar</span>' : '<b>✓</b><span>Nada esperando por você</span>') +
       (ready.length ? '<span style="color:#6ee787">· ' + ready.length + ' pronta' + (ready.length > 1 ? 's' : '') + ' para publicar</span>' : '') + (plc ? '<em>' + plc + ' plantão urgente</em>' : '') + '</div>' +
-      '<div class="chips fq-tabs">' + tab('aprovar', 'Para aprovar', pend.length) + tab('prontas', 'Prontas para publicar', ready.length) + tab('publicadas', 'Publicadas', pub.length) + '</div>' +
+      '<div class="chips fq-tabs">' + tab('aprovar', 'Para aprovar', pend.length) + tab('prontas', 'Prontas para publicar', ready.length) + tab('atrasadas', 'Atrasadas', late.length) + tab('publicadas', 'Publicadas', pub.length) + tab('descartadas', 'Descartadas', (FDESC.d || []).filter(function (x) { return x.dep !== 'pr' && (dep === 'bm') === (x.dep === 'bm'); }).length) + '</div>' +
       '<div class="fq-list">' + body + '</div></section>';
   }
   var RV = { id: null, step: 'texto', editing: false, rejecting: false, mock: false, story: true, done: null };
@@ -3517,6 +3541,15 @@ window.TVS_PANEL_START = function () {
   work.addEventListener('click', function (e) {
     var t;
     if ((t = e.target.closest('[data-fq-tab]'))) { ST.fq = t.getAttribute('data-fq-tab'); render(); return; }
+    if ((t = e.target.closest('[data-fq-rec]'))) {
+      t.disabled = true;
+      window.TVS_SRV.req('draft_unarchive', { id: t.getAttribute('data-fq-rec') }).then(function (j) {
+        if (!j.ok) { t.disabled = false; toast(j.error || 'Não foi possível recuperar.', true); return; }
+        FDESC.at = 0; FDESC.d = null; toast('Matéria de volta na fila, com prazo novo.');
+        return window.TVS_SRV.full().then(function () { if (window.TVS_ADMIN_RELOAD) window.TVS_ADMIN_RELOAD(); ST.fq = 'aprovar'; render(); });
+      }).catch(function () { t.disabled = false; toast('Sem conexão. Tente de novo.', true); });
+      return;
+    }
     if ((t = e.target.closest('[data-pub-dl], [data-pub-copy]'))) { var pp = (ST.content.draftsPublished || [])[+t.getAttribute('data-i')]; if (pp && pp.snap) { if (t.hasAttribute('data-pub-dl')) baixarArte(pp.snap, t.getAttribute('data-pub-dl'), t); else copiarLegenda(pp.snap); } return; }
     if ((t = e.target.closest('[data-fq-open]'))) { openReview(t.getAttribute('data-fq-open')); }
   });
@@ -3984,6 +4017,22 @@ window.TVS_PANEL_START = function () {
         '<button class="btn btn-ghost" data-msgdel="' + esc(m.id) + '">Excluir</button></div></div>';
     }).join('');
   }
+  var GRD = { d: null, busy: false, at: 0 }, GRD_TAB = { redacao: 'rd', brasilia: 'bm', sertanejo: 'sj', drpaulo: 'pr', dm2: 'dm2' };
+  var GRD_NOME = { rd: 'Redação', bm: 'Brasília e Mundo', sj: 'Sertanejo & Rodeio', pr: 'Dr. Paulo Reis', dm2: 'DM2 em foco' };
+  function gradeLoad() {
+    if (GRD.busy || !(window.TVS_SRV && window.TVS_SRV.on()) || Date.now() - GRD.at < 60000) return;
+    GRD.busy = true; window.TVS_SRV.req('grade_info').then(function (j) { GRD.busy = false; GRD.at = Date.now(); if (j.ok) { GRD.d = j; if (GRD_TAB[ST.tab]) render(); } }).catch(function () { GRD.busy = false; });
+  }
+  function gradeEd(h) { return h < 10 ? 'Manhã' : h < 14 ? 'Meio-dia' : h < 18 ? 'Tarde' : 'Noite'; }
+  function gradeStrip(dep) {
+    gradeLoad(); var g = GRD.d && GRD.d.grade && GRD.d.grade[dep]; if (!g) return '';
+    var hr = GRD.d.hora, feitas = g.feitas, slots = g.horas.map(function (h, i) {
+      var st = i < feitas ? 'ok' : h <= hr ? (i === feitas ? 'agora' : 'pend') : 'prox';
+      return '<span class="gr-s ' + st + '"><b>' + h + 'h</b><small>' + (st === 'ok' ? '✓ no ar' : st === 'agora' ? 'na vez' : st === 'pend' ? 'a recuperar' : gradeEd(h)) + '</small></span>';
+    }).join('');
+    return '<section class="gr-strip" aria-label="Meta de hoje"><div class="gr-top"><span class="gr-k">Meta de hoje · ' + esc(GRD_NOME[dep]) + '</span><span class="gr-n"><b>' + Math.min(feitas, g.meta) + '</b> de ' + g.meta + ' matérias</span></div>' +
+      '<div class="gr-slots">' + slots + '</div><p class="gr-note">Publicação nos horários da grade, como na TV. Plantão sai na hora. Horário perdido é recuperado no mesmo dia.</p></section>';
+  }
   function render() {
     try { seloMigrate(); } catch (e) {}
     renderNav();
@@ -3993,6 +4042,7 @@ window.TVS_PANEL_START = function () {
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
     work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    if (GRD_TAB[t]) { var gs = gradeStrip(GRD_TAB[t]), fh = work.querySelector(':scope > [class*="hero"], :scope > .work-head'); if (gs) { if (fh) fh.insertAdjacentHTML('afterend', gs); else work.insertAdjacentHTML('afterbegin', gs); } }
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
     bindTab();
   }

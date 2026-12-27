@@ -1261,3 +1261,24 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .an-ck{display:flex;gap:12px;align-items:flex-start;background:var(--surface-2);border:1px dashed var(--line-2);border-radius:14px;padding:12px;margin:-2px 0 10px;cursor:pointer}
 .an-ck input{flex:none;width:20px;height:20px;margin-top:2px;accent-color:#ff7a00}
 .an-ck b{display:block;font-size:14px}.an-ck small{display:block;color:var(--muted);font-size:12px}
+/* fila: prazos */
+.fq-prazo{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:6px 0 2px}
+.fq-prazo.w{color:var(--o1)}.fq-prazo.late{color:#ff6b5b}
+.fq-venc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:linear-gradient(135deg,rgba(255,122,0,.22),rgba(255,61,0,.08));border:1px solid rgba(255,122,0,.55);border-radius:14px;padding:10px 14px;margin:0 0 10px}
+.fq-venc b{background:var(--orange);color:#111;border-radius:999px;padding:3px 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.fq-venc span{font-size:13px;color:var(--text)}
+.fq-h{font:800 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
+.fq-note{font-size:13px;color:var(--muted);margin:0 0 10px}
+.fq-pubd .btn{margin-top:8px}
+/* grade de horários (meta de hoje) */
+.gr-strip{background:linear-gradient(135deg,rgba(255,122,0,.16),var(--surface-2) 70%);border:1px solid rgba(255,122,0,.45);border-radius:18px;padding:14px;margin:14px 0}
+.gr-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.gr-k{font:800 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--o1)}
+.gr-n{font-size:14px;color:var(--muted)}.gr-n b{font-size:22px;color:var(--text)}
+.gr-slots{display:flex;gap:8px;overflow-x:auto;margin-top:10px;scrollbar-width:none}.gr-slots::-webkit-scrollbar{display:none}
+.gr-s{flex:1 0 64px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:12px;padding:8px 6px;background:var(--surface);border:1px solid var(--line)}
+.gr-s b{font-size:17px}.gr-s small{font-size:11px;color:var(--muted);white-space:nowrap}
+.gr-s.ok{border-color:rgba(62,207,142,.5)}.gr-s.ok small{color:#3ecf8e;font-weight:700}
+.gr-s.agora{border-color:var(--o2);background:rgba(255,122,0,.12)}.gr-s.agora small{color:var(--o1);font-weight:700}
+.gr-note{font-size:12px;color:var(--dim);margin:8px 0 0}
+.gr-s.pend small{color:var(--muted)}

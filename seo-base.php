@@ -157,6 +157,7 @@ function tvs_linkify(string $t): string {
   }, $t);
 }
 function tvs_date(int $t): string { $d = new DateTime('@' . $t); $d->setTimezone(new DateTimeZone('America/Sao_Paulo')); return $d->format('d/m/Y \à\s H:i'); }
+function tvs_edicao(int $t): string { $h = (int)(new DateTime('@' . $t))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('G'); return $h < 10 ? 'Edição da Manhã' : ($h < 14 ? 'Edição do Meio-dia' : ($h < 18 ? 'Edição da Tarde' : 'Edição da Noite')); }
 function tvs_iso(int $t): string { $d = new DateTime('@' . $t); $d->setTimezone(new DateTimeZone('America/Sao_Paulo')); return $d->format('c'); }
 
 /* moldura das páginas (mesmo visual do portal) */
@@ -187,6 +188,7 @@ a{color:var(--o1)}a:hover{color:#ffd166}
 .wrap{max-width:760px;margin:0 auto;padding:26px 18px 40px}
 .ed{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#140600;background:linear-gradient(90deg,var(--o1),var(--o3));padding:4px 10px;border-radius:99px}
 .when{color:var(--mu);font-size:14px;margin-left:8px}
+.edicao{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;border:1px solid rgba(255,122,0,.5);color:#ffb300;font-size:12px;font-weight:700}
 h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:14px 0 10px;letter-spacing:-.01em}
 .lead{font-size:19px;color:#d4d4d8;margin:0 0 14px}
 .by{color:var(--mu);font-size:14px;margin:0 0 18px}
