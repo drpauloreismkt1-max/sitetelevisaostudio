@@ -699,6 +699,11 @@ main,.work{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:ma
 .ult{padding:4px 16px}
 .ult-row{display:flex;gap:12px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.35;font-weight:600}
 .ult-row:last-child{border-bottom:0}
+.n-edc{font-style:normal;color:#ffb300;font-weight:700}
+.ed-chip b{margin-left:6px;opacity:.7}.ed-chip[disabled]{opacity:.35;cursor:default}
+.ed-live{font-style:normal;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#ff3d00;margin-left:4px}
+.ed-list{margin-top:10px}.ed-title{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#ffb300;margin:4px 0 2px}
+.ed-pl{font-style:normal;font-size:11px;font-weight:800;color:#ff3d00}
 .ult-row b{flex:0 0 42px;color:var(--o1);font-size:13px}
 .ult-row:hover span{color:var(--o2)}
 .ad-slot{display:grid;place-items:center;min-height:100px;border:1px dashed var(--line-2);border-radius:var(--r-md);color:var(--dim);font-size:11.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;text-align:center;padding:10px}
@@ -3527,7 +3532,21 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   }
   function newsCard(n, cls) {
     return '<button class="card news-card ' + (cls || '') + (n.head ? ' is-head' : '') + '" data-news="' + esc(n.id) + '">' + (n.head ? '<span class="head-badge">MANCHETE</span>' : '') + newsThumb(n) +
-      '<span class="n-ed">' + esc(edName(n.ed)) + ' · ' + ago(n.created) + '</span><h3>' + esc(n.title) + '</h3>' + (n.description ? '<p>' + esc(n.description) + '</p>' : '') + '</button>';
+      '<span class="n-ed">' + esc(edName(n.ed)) + ' · ' + ago(n.created) + (n.plantao || n.sponsored ? '' : ' · <em class="n-edc">' + edicaoDe(n.created).replace('Edição d', 'Ed. d') + '</em>') + '</span><h3>' + esc(n.title) + '</h3>' + (n.description ? '<p>' + esc(n.description) + '</p>' : '') + '</button>';
+  }
+  /* Edições de hoje: as matérias do dia agrupadas como os blocos de um telejornal */
+  var EDICOES = [['manha', 'Manhã', 'Edição da Manhã'], ['meio', 'Meio-dia', 'Edição do Meio-dia'], ['tarde', 'Tarde', 'Edição da Tarde'], ['noite', 'Noite', 'Edição da Noite']], edSel = null;
+  function edicaoIdx(t) { var e = edicaoDe(t); for (var i = 0; i < EDICOES.length; i++) if (EDICOES[i][2] === e) return i; return 0; }
+  function diaSP(t) { return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(t * 1000)); }
+  function edicoesHoje() {
+    var hoje = diaSP(Date.now() / 1000), L = newsAll().filter(function (n) { return !n.sponsored && diaSP(n.created) === hoje; }).sort(function (a, b) { return a.created - b.created; });
+    if (L.length < 2) return '';
+    var grupos = EDICOES.map(function () { return []; }); L.forEach(function (n) { grupos[edicaoIdx(n.created)].push(n); });
+    var agora = edicaoIdx(Date.now() / 1000), sel = edSel != null && grupos[edSel].length ? edSel : (grupos[agora].length ? agora : grupos.map(function (g, i) { return g.length ? i : -1; }).filter(function (i) { return i > -1; }).pop());
+    var chip = function (e, i) { var n = grupos[i].length; return '<button class="chip ed-chip" data-edsel="' + i + '" aria-pressed="' + (sel === i) + '"' + (n ? '' : ' disabled') + '>' + e[1] + (i === agora ? ' <i class="ed-live">no ar</i>' : '') + '<b>' + n + '</b></button>'; };
+    return '<section class="section edicoes"><div class="section-head"><h2>Edições de hoje</h2></div><div class="chips">' + EDICOES.map(chip).join('') + '</div>' +
+      '<div class="panel ult ed-list"><p class="ed-title">' + EDICOES[sel][2] + ' · ' + grupos[sel].length + ' matéria' + (grupos[sel].length > 1 ? 's' : '') + '</p>' +
+      grupos[sel].map(function (n) { return '<button class="ult-row" data-news="' + esc(n.id) + '"><b>' + hhmm(n.created) + '</b><span>' + (n.plantao ? '<em class="ed-pl">PLANTÃO</em> ' : '') + esc(n.title) + '</span></button>'; }).join('') + '</div></section>';
   }
   function ultimas(max) {
     var l = newsAll().sort(function (a, b) { return b.created - a.created; }).slice(0, max || 6);
@@ -3886,6 +3905,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (ed) { newsFilter = ed.getAttribute('data-ed'); render(); return true; }
     var lt = e.target.closest('[data-ltab]');
     if (lt) { liveTab = lt.getAttribute('data-ltab'); render(); return true; }
+    var es = e.target.closest('[data-edsel]'); if (es) { edSel = +es.getAttribute('data-edsel'); render(); return true; }
     var rm = e.target.closest('[data-remind]');
     if (rm) { var k = rm.getAttribute('data-remind'); if (reminders[k]) delete reminders[k]; else reminders[k] = 1; store('tvs_lembretes', reminders); render(); return true; }
     var vt = e.target.closest('[data-vote]');
@@ -3978,6 +3998,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         '<div class="chips">' + EDS.map(function (e) { return chip(e[0], e[1]); }).join('') + '</div>' +
         (newsFilter === 'sertanejo' ? agendaBanner() : '') +
         (lead ? '<div class="news-top"><div>' + newsCard(lead, 'lead') + '</div><aside><div class="section-head"><h2>Últimas</h2></div>' + ultimas(6) + '</aside></div>' : emptyBox('Nenhuma notícia nesta editoria', 'Escolha outra editoria para ver mais.')) +
+        (newsFilter === 'todas' ? edicoesHoje() : '') +
         '<div class="section">' + adSlot('news') + '</div>' +
         (rest.length ? '<section class="section"><div class="section-head"><h2>Mais notícias</h2></div><div class="grid-h" id="newsMore">' + rest.slice(0, NEWS_PAGE).map(function (n) { return newsCard(n); }).join('') + '</div>' +
           (rest.length > NEWS_PAGE ? '<div class="section" style="text-align:center"><button class="btn btn-ghost" data-news-more>Ver mais notícias</button></div>' : '') + '</section>' : '') +
