@@ -2526,28 +2526,95 @@ window.TVS_PANEL_START = function () {
       sec('Comercial', 'anúncios e patrocínios') + adReport(dsNf) +
       '</div>';
   }
-  function dsKit() {
-    var d = DSH.d; if (!d) return; var S = dsSum(d), C = dsContent(), sj = DSH.sj;
+  /* Mídia kit: página A4 desenhada em SVG, convertida em PDF de verdade (baixa no celular e no computador) */
+  function dsKitData() {
+    var d = DSH.d; if (!d) return null; var S = dsSum(d), C = dsContent(), sj = DSH.sj;
     var refs = Object.keys(d.ref || {}).sort(function (a, b) { return d.ref[b] - d.ref[a]; }), rt = refs.reduce(function (a, k) { return a + d.ref[k]; }, 0);
     var eds = Object.keys(d.edv || {}).sort(function (a, b) { return d.edv[b] - d.edv[a]; }).slice(0, 5);
-    var site = (ST.content.settings || {}).siteName || 'Televisão Studio', logo = (window.TVS_IMG && window.TVS_IMG.symbol) || '';
-    var k = function (n, v, e) { return '<div class="k"><b>' + v + '</b><span>' + n + '</span>' + (e ? '<em>' + e + '</em>' : '') + '</div>'; };
-    var html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Mídia kit · ' + esc(site) + '</title><style>' +
-      '@page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:0;font-family:Manrope,Arial,sans-serif;color:#141414;background:#fff}.top{display:flex;align-items:center;gap:16px;padding:22px 26px;border-radius:18px;background:linear-gradient(135deg,#0b0b0c,#2a1606);color:#fff}' +
-      '.top img{width:64px;height:64px}.top h1{margin:0;font-size:28px}.top p{margin:4px 0 0;color:#ffb300;font-weight:700}h2{font-size:17px;margin:26px 0 10px;border-bottom:3px solid #ff7a00;padding-bottom:6px}' +
-      '.g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.k{border:1px solid #eee;border-radius:14px;padding:14px}.k b{display:block;font-size:26px;color:#ff5a00}.k span{display:block;font-weight:700;font-size:13px}.k em{display:block;font-style:normal;color:#777;font-size:12px}' +
-      'table{width:100%;border-collapse:collapse;font-size:13px}td{padding:7px 4px;border-bottom:1px solid #eee}td.r{text-align:right;font-weight:700}.f{margin-top:26px;font-size:11px;color:#777}.no{margin:18px 0;text-align:center}@media print{.no{display:none}}' +
-      '</style></head><body><div class="no"><button onclick="print()" style="padding:12px 22px;border-radius:999px;border:0;background:#ff7a00;color:#160700;font-weight:800;font-size:15px">Salvar em PDF / imprimir</button></div>' +
-      '<div class="top">' + (logo ? '<img src="' + logo + '" alt="">' : '') + '<div><h1>' + esc(site) + '</h1><p>Mídia kit · ' + new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) + '</p><div style="font-size:13px;opacity:.85;margin-top:6px">Canal de TV digital, portal de notícias de Goiânia, Goiás e Brasil e estúdio de gravação</div></div></div>' +
-      '<h2>Audiência · últimos 30 dias</h2><div class="g">' + k('Visitantes', dsNf(S.uv30), dsAvg(S.uv30 / 30) + ' por dia') + k('Páginas vistas', dsNf(S.pv30), dsAvg(S.pv30 / 30) + ' por dia') + k('Leitores no celular', S.mob + '%') + k('Horário de pico', S.pico + 'h', 'maior audiência do dia') + k('Páginas por visitante', S.uv30 ? (S.pv30 / S.uv30).toFixed(1).replace('.', ',') : '0') + k('Dias com audiência', S.ativos + ' de 30') + '</div>' +
-      '<h2>Conteúdo</h2><div class="g">' + k('Matérias publicadas', dsNf(C.total), 'no total') + k('Matérias · 30 dias', dsNf(C.d30), dsAvg(C.d30 / 30) + ' por dia') + k('Editorias', '10', 'Cidade, Política, Saúde, Sertanejo e mais') + k('Agenda Sertaneja', sj ? dsNf((sj.agenda || []).length) : '—', 'eventos em Goiás e no Brasil') + k('Departamentos', '4', 'Redação, Brasília e Mundo, Saúde, Sertanejo') + k('TV ao vivo', '24h', 'grade de programação') + '</div>' +
-      (refs.length ? '<h2>De onde vêm os leitores</h2><table>' + refs.map(function (r) { return '<tr><td>' + esc(REF_N[r] || r) + '</td><td class="r">' + Math.round(d.ref[r] / rt * 100) + '%</td></tr>'; }).join('') + '</table>' : '') +
-      (eds.length ? '<h2>Editorias mais lidas</h2><table>' + eds.map(function (e) { return '<tr><td>' + esc(edLabel(e)) + '</td><td class="r">' + dsNf(d.edv[e]) + ' leituras</td></tr>'; }).join('') + '</table>' : '') +
-      '<h2>Formatos para anunciantes</h2><table><tr><td>Comercial em todos os espaços do portal</td><td class="r">banner</td></tr><tr><td>Matéria publicitária (marcada como Publicidade)</td><td class="r">conteúdo</td></tr><tr><td>Patrocínio de editoria ou da Agenda Sertaneja</td><td class="r">marca</td></tr><tr><td>Comercial na TV ao vivo e menções em programas</td><td class="r">vídeo</td></tr></table>' +
-      '<p class="f">Números reais medidos pelo próprio portal, de forma anônima e sem cookie, desde ' + esc(d.desde ? d.desde.split('-').reverse().join('/') : 'o início da medição') + '. Robôs e a equipe interna não entram na conta. ' + esc(location.hostname) + '</p></body></html>';
-    var w = window.open('', '_blank'); if (!w) { toast('Permita a abertura de nova janela para gerar o mídia kit.', true); return; }
-    w.document.open(); w.document.write(html); w.document.close();
+    // a medição começou em d.desde: médias pelos dias realmente medidos (no máximo 30)
+    var dias = 30; if (d.desde) { var p0 = d.desde.split('-'); dias = Math.max(1, Math.min(30, Math.floor((Date.now() - new Date(+p0[0], +p0[1] - 1, +p0[2]).getTime()) / 86400000) + 1)); }
+    var desde = d.desde ? d.desde.split('-').reverse().join('/') : '';
+    return {
+      site: (ST.content.settings || {}).siteName || 'Televisão Studio', logo: (window.TVS_IMG && window.TVS_IMG.symbol) || '',
+      mes: new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
+      audT: dias < 30 ? 'Audiência · desde ' + desde + ' (' + dias + ' dia' + (dias > 1 ? 's' : '') + ' de medição)' : 'Audiência · últimos 30 dias',
+      aud: [['Visitantes', dsNf(S.uv30), dsAvg(S.uv30 / dias) + ' por dia'], ['Páginas vistas', dsNf(S.pv30), dsAvg(S.pv30 / dias) + ' por dia'], ['Leitores no celular', S.mob + '%', 'dos acessos'],
+        ['Horário de pico', S.pico + 'h', 'maior audiência do dia'], ['Páginas por visitante', S.uv30 ? (S.pv30 / S.uv30).toFixed(1).replace('.', ',') : '0', 'média'], ['Dias com audiência', S.ativos + ' de ' + dias, 'desde o início da medição']],
+      cont: [['Matérias publicadas', dsNf(C.total), 'no total'], ['Matérias · 30 dias', dsNf(C.d30), dsAvg(C.d30 / 30) + ' por dia'], ['Editorias', '10', 'Cidade, Política, Saúde, Sertanejo e mais'],
+        ['Agenda Sertaneja', sj ? dsNf((sj.agenda || []).length) : '—', 'eventos em Goiás e no Brasil'], ['Departamentos', '7', 'Redação, Saúde, Cultura e mais'], ['TV ao vivo', '24h', 'STUDIO+ e Paulo Reis TV']],
+      refs: refs.slice(0, 5).map(function (r) { return [REF_N[r] || r, Math.round(d.ref[r] / rt * 100) + '%']; }),
+      eds: eds.map(function (e) { return [edLabel(e), dsNf(d.edv[e]) + ' leitura' + (d.edv[e] === 1 ? '' : 's')]; }),
+      fmt: [['Comercial em todos os espaços do portal', 'banner'], ['Matéria publicitária (marcada como Publicidade)', 'conteúdo'], ['Patrocínio de editoria, Agenda Sertaneja ou Agenda Cultural', 'marca'], ['Restaurante parceiro no TOP 10 do Guia Gastronômico', 'guia'], ['Comercial na TV ao vivo e menções em programas', 'vídeo']],
+      nota: 'Números reais medidos pelo próprio portal, de forma anônima e sem cookie' + (desde ? ', desde ' + desde : '') + '. Robôs e a equipe interna não entram na conta. ' + location.hostname
+    };
   }
+  function dsKitSVG(K) {
+    var x = function (t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var cut = function (t, n) { t = String(t); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+    var y = 0, o = '', M = 70, W = PW - 2 * M;
+    o += '<defs><linearGradient id="hd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0b0c"/><stop offset="1" stop-color="#2a1606"/></linearGradient></defs>';
+    o += '<rect width="' + PW + '" height="' + PH + '" fill="#ffffff"/><rect x="' + M + '" y="60" width="' + W + '" height="230" rx="30" fill="url(#hd)"/>';
+    if (K.logo) o += '<image href="' + x(K.logo) + '" x="' + (M + 40) + '" y="105" width="140" height="140"/>';
+    o += '<text x="' + (M + 210) + '" y="150" font-family="' + FB + '" font-weight="800" font-size="60" fill="#fff">' + x(K.site) + '</text>' +
+      '<text x="' + (M + 210) + '" y="202" font-family="' + FB + '" font-weight="700" font-size="32" fill="#ffb300">Mídia kit · ' + x(K.mes) + '</text>' +
+      '<text x="' + (M + 210) + '" y="248" font-family="' + FB + '" font-size="21" fill="#e6e6e6">TV digital, portal de notícias de Goiás e do Brasil e estúdio de gravação</text>';
+    y = 360;
+    var sec = function (t) { o += '<text x="' + M + '" y="' + y + '" font-family="' + FB + '" font-weight="800" font-size="34" fill="#141414">' + x(t) + '</text><rect x="' + M + '" y="' + (y + 16) + '" width="' + W + '" height="5" fill="#ff7a00"/>'; y += 46; };
+    var grid = function (L) {
+      var cw = (W - 2 * 24) / 3, ch = 138;
+      L.forEach(function (k, i) {
+        var cx = M + (i % 3) * (cw + 24), cy = y + Math.floor(i / 3) * (ch + 20);
+        o += '<rect x="' + cx + '" y="' + cy + '" width="' + cw + '" height="' + ch + '" rx="20" fill="#fff" stroke="#e6e6e6" stroke-width="2"/>' +
+          '<text x="' + (cx + 26) + '" y="' + (cy + 62) + '" font-family="' + FB + '" font-weight="800" font-size="50" fill="#ff5a00">' + x(k[1]) + '</text>' +
+          '<text x="' + (cx + 26) + '" y="' + (cy + 100) + '" font-family="' + FB + '" font-weight="700" font-size="24" fill="#141414">' + x(cut(k[0], 26)) + '</text>' +
+          (k[2] ? '<text x="' + (cx + 26) + '" y="' + (cy + 124) + '" font-family="' + FB + '" font-size="19" fill="#777">' + x(cut(k[2], 34)) + '</text>' : '');
+      });
+      y += Math.ceil(L.length / 3) * (ch + 18) + 34;
+    };
+    var rows = function (L, x0, w, y0) {
+      var yy = y0; L.forEach(function (r) {
+        o += '<text x="' + x0 + '" y="' + (yy + 30) + '" font-family="' + FB + '" font-size="25" fill="#141414">' + x(cut(r[0], w > 700 ? 60 : 26)) + '</text>' +
+          '<text x="' + (x0 + w) + '" y="' + (yy + 30) + '" text-anchor="end" font-family="' + FB + '" font-weight="800" font-size="22" fill="#141414">' + x(r[1]) + '</text>' +
+          '<rect x="' + x0 + '" y="' + (yy + 44) + '" width="' + w + '" height="2" fill="#eeeeee"/>'; yy += 48; });
+      return yy;
+    };
+    sec(K.audT); grid(K.aud);
+    sec('Conteúdo'); grid(K.cont);
+    if (K.refs.length || K.eds.length) {
+      var half = (W - 50) / 2, y0 = y;
+      o += '<text x="' + M + '" y="' + y0 + '" font-family="' + FB + '" font-weight="800" font-size="30" fill="#141414">De onde vêm os leitores</text><rect x="' + M + '" y="' + (y0 + 14) + '" width="' + half + '" height="5" fill="#ff7a00"/>';
+      o += '<text x="' + (M + half + 50) + '" y="' + y0 + '" font-family="' + FB + '" font-weight="800" font-size="30" fill="#141414">Editorias mais lidas</text><rect x="' + (M + half + 50) + '" y="' + (y0 + 14) + '" width="' + half + '" height="5" fill="#ff7a00"/>';
+      var a = rows(K.refs.length ? K.refs : [['Medição em andamento', '—']], M, half, y0 + 26), b = rows(K.eds.length ? K.eds : [['Medição em andamento', '—']], M + half + 50, half, y0 + 26);
+      y = Math.max(a, b) + 56;
+    }
+    sec('Formatos para anunciantes'); y = rows(K.fmt, M, W, y - 20) + 40;
+    o += '<text x="' + M + '" y="' + Math.max(y, PH - 46) + '" font-family="' + FB + '" font-size="17" fill="#888">' + x(cut(K.nota, 130)) + '</text>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + PW + ' ' + PH + '" width="' + PW + '" height="' + PH + '">' + o + '</svg>';
+  }
+  function dsKit() {
+    var K = dsKitData(); if (!K) return;
+    var svg = dsKitSVG(K);
+    sheet.innerHTML = '<div class="sheet-box wide pk-sheet"><div class="sheet-head"><h2>Mídia kit · ' + esc(K.mes) + '</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div>' +
+      '<p style="color:var(--muted);margin:0 0 12px">Página A4 com os números reais do portal. Baixe em PDF para enviar a anunciantes e patrocinadores.</p>' +
+      '<img src="' + svgUrl(svg) + '" alt="Mídia kit" style="width:100%;height:auto;border-radius:12px;display:block;background:#fff">' +
+      '<div class="rv-acts" style="margin-top:14px"><button class="btn btn-primary" type="button" data-ds-kit-dl>Baixar mídia kit (PDF)</button></div></div>';
+    sheet.hidden = false; document.body.style.overflow = 'hidden';
+    DSH.kitSvg = svg;
+  }
+  function dsKitDownload(btn) {
+    var svg = DSH.kitSvg; if (!svg) return; var name = 'midia-kit-televisao-studio-' + new Date().toISOString().slice(0, 7) + '.pdf';
+    atvDl('mídia kit em PDF');
+    var old = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando PDF…';
+    var done = function () { btn.disabled = false; btn.textContent = old; };
+    svgJpeg(svg).then(function (b) {
+      var blob = pdfFromJpegs([b]);
+      return getDownloads().then(function (dl) {
+        if (dl) return dl.save({ filename: name, data: blob }).then(function () { toast('Mídia kit baixado: ' + name); }).catch(function (er) { if (er && (er.code === 'declined' || er.code === 'rate_limited')) return; pkFallback(blob, name); });
+        pkFallback(blob, name);
+      });
+    }).catch(function () { toast('Não consegui gerar o PDF neste aparelho. Tente pelo computador.', true); }).then(done, done);
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-ds-kit-dl]'); if (b) dsKitDownload(b); });
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     if (e.target.closest('[data-ds-kit]')) { dsKit(); return; }
