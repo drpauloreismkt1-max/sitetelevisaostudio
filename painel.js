@@ -280,7 +280,7 @@ window.TVS_PANEL_START = function () {
     if (FORM.advManage) h += '<div class="adv-q"><b>Anunciantes cadastrados</b>' + (advs.length ? '<ul class="adv-ml">' + advs.map(function (a) {
       var u = advUse(a.id), tx = [u.com ? u.com + ' comercia' + (u.com === 1 ? 'l' : 'is') : '', u.mat ? u.mat + ' matéria' + (u.mat === 1 ? '' : 's') + ' publicitária' + (u.mat === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') || 'Nenhuma peça';
       return '<li><span><b>' + esc(a.name) + '</b><small>' + tx + '</small></span><button type="button" class="icon-btn danger" data-advq-del="' + esc(a.id) + '" aria-label="Remover ' + esc(a.name) + '">' + ico('trash') + '</button></li>';
-    }).join('') + '</ul><small>Ao remover, os comerciais e matérias do anunciante não são apagados: passam para “Conteúdo da casa”, na aba Anunciantes.</small>' : '<small>Nenhum anunciante cadastrado.</small>') +
+    }).join('') + '</ul><small>Só dá para remover aqui quem não tem anúncios. Cliente com anúncios: use a lixeira no cartão dele, na aba Anunciantes, que pergunta o que fazer com as peças.</small>' : '<small>Nenhum anunciante cadastrado.</small>') +
       '<button type="button" class="btn btn-ghost" data-advq="new">+ Adicionar novo anunciante</button></div>';
     return h + '</div>';
   }
@@ -309,13 +309,14 @@ window.TVS_PANEL_START = function () {
       return;
     }
     if (t.hasAttribute('data-advq-del')) {
-      var id = t.getAttribute('data-advq-del');
+      var id = t.getAttribute('data-advq-del'), uu = advUse(id);
+      if (uu.com || uu.mat) { toast('Este cliente tem anúncios. Para removê-lo, use a lixeira no cartão dele, na aba Anunciantes: lá você escolhe o que fazer com os anúncios.', true); return; }
       if (!armed(t)) return;
       keep();
       api({ action: 'delete', col: 'advertisers', id: id }).then(function () {
         if (FORM.values.advId === id) FORM.values.advId = '';
         if (FORM.item && FORM.item.advId === id) FORM.item.advId = '';
-        drawForm(); toast('Anunciante removido. As peças dele passaram para “Conteúdo da casa”.');
+        drawForm(); toast('Anunciante removido.');
       }).catch(function (er) { toast(er.message, true); });
     }
   }, true);
@@ -1907,7 +1908,7 @@ window.TVS_PANEL_START = function () {
     var s = anSt(it), off = kind === 'com' && !anOnAir(it), warn = s.st === 'soon' || s.st === 'exp';
     var src = kind === 'com' ? ({ upload: (it.fileKind === 'image' ? 'Imagem' : 'Vídeo'), youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' }[it.source] || 'Peça') + (it.link ? ' · com link' : '') : 'Em Notícias';
     var h = '<div class="an-pc' + (off ? ' off' : '') + '"><div class="an-pr"><span class="adv-k ' + kind + '">' + (kind === 'com' ? 'Comercial' : 'Publicidade') + '</span><div class="an-tx"><b>' + esc(it.title || 'Sem título') + '</b>' +
-      '<small class="' + (warn ? 'w' : '') + '">' + (kind === 'com' ? (off ? 'Pausado' : 'No ar') + ' · ' : '') + esc(src) + ' · ' + esc(anWhen(it)) + '</small></div></div>';
+      '<small class="' + (warn ? 'w' : '') + '">' + (it.exCli ? 'Ex-cliente: ' + esc(it.exCli) + ' · ' : '') + (kind === 'com' ? (off ? 'Pausado' : 'No ar') + ' · ' : '') + esc(src) + ' · ' + esc(anWhen(it)) + '</small></div></div>';
     if (kind === 'com') h += '<div class="an-pl">' + AN_SP.map(function (s2) { var on = adOn(it, s2.k); return '<button type="button" class="an-chip' + (on ? ' on' : '') + '" data-an-pl="' + s2.k + '" data-id="' + esc(it.id) + '" aria-pressed="' + on + '">' + s2.n + '</button>'; }).join('') + '</div>';
     h += '<div class="an-acts"><button type="button" data-adv-edit="' + kind + ':' + esc(it.id) + '">' + ico('edit') + 'Editar</button>' +
       (kind === 'com' ? '<button type="button" data-an-pause="' + esc(it.id) + '">' + (off ? '▶ Retomar' : '❚❚ Pausar') + '</button>' : '') +
@@ -1959,7 +1960,7 @@ window.TVS_PANEL_START = function () {
           '<tr class="t"><td>Total</td><td class="r">' + r.nf(r.v) + '</td><td class="r">' + r.nf(r.c) + '</td></tr></table></details>' : '') + '</div>';
     };
     var cards = advs.map(card).join('');
-    var orphanC = coms(''), orphanS = spons('');
+    var orphanC = coms('').filter(function (x) { return !x.exCli; }), orphanS = spons(''), exC = coms('').filter(function (x) { return x.exCli; });
     var home = orphanC.filter(anMatch).map(function (x) { return anPiece(x, 'com'); }).join('') + orphanS.filter(function (x) { return AN.f !== 'pausado' && anMatch(x); }).map(function (x) { return anPiece(x, 'pat'); }).join('');
     /* resultado por espaço */
     var st = adStats(), rep = '<tr><th>Espaço</th><th class="r">Vistas</th><th class="r">Cliques</th><th class="r">Taxa</th></tr>';
@@ -1978,12 +1979,37 @@ window.TVS_PANEL_START = function () {
       '<h2 class="an-h">Conteúdo da casa</h2><div class="an-card home"><div class="an-ch"><div class="an-av casa">TV</div><div class="an-tx"><h3>Suas peças próprias</h3><small>Televisão Studio e Dr. Paulo Reis. Não entram em relatório de cliente. Para passar uma peça para um cliente, toque em Editar e escolha o anunciante.</small></div></div>' +
         (home ? '<div class="an-pcs">' + home + '</div>' : '<p class="an-empty">' + (orphanC.length || orphanS.length ? 'Nada neste filtro.' : 'Nenhuma peça própria.') + '</p>') +
         '<div class="an-add"><button type="button" data-an-new="" data-cli="casa">+ Peça própria</button></div></div>' +
+      (exC.length ? '<h2 class="an-h">Anúncios de ex-clientes <span>pausados, fora do site</span></h2><div class="an-card home"><p class="an-sub" style="margin:0">Peças de clientes removidos. Para voltar ao ar, toque em Editar e escolha o cliente; depois em Retomar.</p><div class="an-pcs">' + exC.map(function (x) { return anPiece(x, 'com'); }).join('') + '</div></div>' : '') +
       ctPanelHTML() +
       '<h2 class="an-h">Resultado por espaço</h2><div class="an-card"><table class="an-tb">' + rep + '</table><p class="an-note">Visualizações e cliques reais dos comerciais. Ajuda a definir o preço de cada espaço.</p></div>' +
       '<details class="adv-help"><summary>Qual a diferença entre Comercial e Matéria publicitária?</summary><div class="adv-hg">' +
         '<div><span class="adv-k com">Comercial</span><p><b>É o anúncio pronto do cliente</b>: um vídeo ou uma imagem. Passa nos espaços comerciais que você marcar; quando há vários no mesmo espaço, eles se revezam.</p></div>' +
         '<div><span class="adv-k pat">Matéria publicitária</span><p><b>É um texto em formato de notícia</b>, pago pelo cliente. Aparece em Notícias, sempre com a etiqueta “Publicidade”.</p></div></div></details>';
   }
+  /* remover cliente: o painel pergunta o que fazer com os anúncios dele (nada de cliente removido fica no ar como conteúdo da casa) */
+  function anDelAsk(id, btn) {
+    var c = ST.content, a = (c.advertisers || []).find(function (x) { return x.id === id; }); if (!a) return;
+    var nc = (c.commercials || []).filter(function (x) { return x.advId === id; }).length, nm = (c.news || []).filter(function (x) { return x.sponsored && x.advId === id; }).length;
+    if (!nc && !nm) { if (!armed(btn)) return; return anDelRun(id, 'apagar', ''); }
+    var outros = (c.advertisers || []).filter(function (x) { return x.id !== id; });
+    var pecas = [nc ? nc + ' comercia' + (nc === 1 ? 'l' : 'is') : '', nm ? nm + ' matéria' + (nm === 1 ? '' : 's') + ' publicitária' + (nm === 1 ? '' : 's') : ''].filter(Boolean).join(' e ');
+    sheet.innerHTML = '<div class="sheet-box an-wiz"><div class="sheet-head"><h2>Remover ' + esc(a.name) + '</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div>' +
+      '<p class="an-sub">Este cliente tem ' + pecas + '. O que fazer com eles?</p>' +
+      '<button type="button" class="an-opt" data-an-rm="pausar">' + ico('close') + '<span><b>Pausar tudo (recomendado)</b><small>Os comerciais saem do site na hora e ficam guardados em “Anúncios de ex-clientes”. Se o cliente voltar, é só retomar.' + (nm ? ' As matérias publicitárias já publicadas continuam no ar, com a etiqueta “Publicidade”.' : '') + '</small></span></button>' +
+      '<button type="button" class="an-opt" data-an-rm="apagar">' + ico('trash') + '<span><b>Apagar tudo</b><small>Remove o cliente e apaga de vez ' + pecas + '. Não dá para desfazer.</small></span></button>' +
+      (outros.length ? '<div class="an-opt an-mv">' + ico('ads') + '<span><b>Passar para outro cliente</b><small>Para troca de nome ou de empresa. Os anúncios continuam no ar com o novo cliente.</small><select id="an-rm-para">' + outros.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select><button type="button" class="btn btn-ghost an-full" data-an-rm="mover">Passar e remover</button></span></div>' : '') +
+      '</div>';
+    sheet.hidden = false; document.body.style.overflow = 'hidden'; AN.rm = id;
+  }
+  function anDelRun(id, modo, para) {
+    api({ action: 'adv_remove', id: id, modo: modo, para: para || '' }).then(function (j) { closeSheet(); AN.rm = null; toast(j.msg || 'Cliente removido.'); render(); }).catch(function (er) { toast(er.message, true); });
+  }
+  sheet.addEventListener('click', function (e) {
+    if (!AN.rm) return; var t = e.target.closest('[data-an-rm]'); if (!t) { if (e.target.closest('[data-sheetclose]') || e.target === sheet) AN.rm = null; return; }
+    var m = t.getAttribute('data-an-rm');
+    if (m === 'apagar' && !armed(t)) return;
+    anDelRun(AN.rm, m, m === 'mover' ? (document.getElementById('an-rm-para') || {}).value : '');
+  });
   function anWizard() {
     var W = AN.w, c = ST.content, advs = c.advertisers || [];
     var bar = '<div class="an-steps">' + [1, 2].map(function (i) { return '<i class="' + (i <= W.step ? 'on' : '') + '"></i>'; }).join('') + '<i></i></div>';
@@ -2045,11 +2071,7 @@ window.TVS_PANEL_START = function () {
   work.addEventListener('click', function (e) {
     var t = e.target.closest('[data-adv-new], [data-adv-edit], [data-adv-del]'); if (!t) return;
     var c = ST.content;
-    if (t.hasAttribute('data-adv-del')) {
-      if (!armed(t)) return;
-      api({ action: 'delete', col: 'advertisers', id: t.getAttribute('data-adv-del') }).then(function () { toast('Anunciante excluído. Os comerciais e matérias dele passaram para “Conteúdo da casa”.'); render(); }).catch(function (er) { toast(er.message, true); });
-      return;
-    }
+    if (t.hasAttribute('data-adv-del')) { anDelAsk(t.getAttribute('data-adv-del'), t); return; }
     var p = (t.getAttribute('data-adv-new') || t.getAttribute('data-adv-edit')).split(':'), kind = p[0], id = p[1];
     var col = kind === 'adv' ? 'advertisers' : kind === 'com' ? 'commercials' : 'news';
     if (t.hasAttribute('data-adv-edit')) { var it = (c[col] || []).find(function (x) { return x.id === id; }); if (it) openForm(col, it); return; }

@@ -2304,6 +2304,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
             ['pl_tv', 'pl_news', 'pl_art', 'pl_live'].forEach(function (k) { it[k] = get(k) ? '1' : ''; });
             if (!it.pl_tv && !it.pl_news && !it.pl_art && !it.pl_live) fail('Marque pelo menos um lugar onde o comercial aparece.');
             it.advId = (c.advertisers || []).some(function (x) { return x.id === get('advId'); }) ? get('advId') : ''; it.link = url(get('link'));
+            if (it.advId) delete it.exCli;
             ctTake(it);
           }
           jobs = jobs.then(function () { return takeFile(get('cover'), ['image']); }).then(function (cv) {
@@ -2322,6 +2323,24 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           c[col] = list; save(); refresh();
           return out({ msg: idx >= 0 ? 'Alterações salvas.' : 'Publicado.', item: it.id });
         });
+      }
+      if (a === 'adv_remove') { /* remover cliente: pausar, apagar ou passar os anúncios para outro cliente */
+        var rid = get('id'), modo = get('modo'), para = get('para') || '', adv = (c.advertisers || []).find(function (x) { return x.id === rid; });
+        if (!adv) fail('Cliente não encontrado.');
+        if (['pausar', 'apagar', 'mover'].indexOf(modo) < 0) fail('Escolha o que fazer com os anúncios.');
+        if (modo === 'mover' && !(c.advertisers || []).some(function (x) { return x.id === para && x.id !== rid; })) fail('Escolha o cliente que vai receber os anúncios.');
+        var nCm = 0, nNw = 0;
+        if (modo === 'apagar') {
+          c.commercials = (c.commercials || []).filter(function (x) { if (x.advId === rid) { nCm++; return false; } return true; });
+          c.news = (c.news || []).filter(function (x) { if (x.sponsored && x.advId === rid) { nNw++; return false; } return true; });
+        } else (c.commercials || []).concat(c.news || []).forEach(function (x) {
+          if (x.advId !== rid) return;
+          if (modo === 'mover') { x.advId = para; } else { x.advId = ''; x.exCli = adv.name; if (x.pl_tv !== undefined || !x.sponsored) { x.paused = true; nCm++; } else nNw++; }
+          x.updated = now();
+        });
+        c.advertisers = c.advertisers.filter(function (x) { return x.id !== rid; });
+        save(); refresh();
+        return out({ msg: modo === 'apagar' ? 'Cliente e anúncios apagados.' : modo === 'mover' ? 'Anúncios passados para o outro cliente e cliente removido.' : 'Cliente removido. ' + nCm + ' comercia' + (nCm === 1 ? 'l pausado' : 'is pausados') + ', fora do site.' });
       }
       if (a === 'com_patch') { /* Anunciantes: liga/desliga um espaço comercial ou pausa o comercial, sem reenviar o arquivo */
         var cpi = (c.commercials || []).findIndex(function (x) { return x.id === get('id'); }); if (cpi < 0) fail('Comercial não encontrado.');
@@ -2740,7 +2759,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = '61b6d0aaea', PAINEL_CSS_V = '872945c4c1', painelSt = 0, painelCb = [];
+  var PAINEL_V = 'd2f329bb3c', PAINEL_CSS_V = '9879b920f5', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {

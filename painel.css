@@ -1254,3 +1254,7 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .an-wiz .btn[disabled]{opacity:.4}
 .an-sp svg,.an-pa svg,.an-opt svg,.an-acts svg,.work-head [data-an-new] svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .btn.an-renew{border-color:rgba(255,122,0,.55);color:var(--o1)}
+.an-opt svg{flex:none}
+.an-mv{cursor:default;align-items:flex-start}
+.an-mv select{width:100%;margin-top:8px;background:var(--surface);color:var(--text);border:1px solid var(--line-2);border-radius:10px;padding:10px;font:inherit}
+.an-opt.armed{background:rgba(255,107,91,.15);border-color:#ff6b5b}
