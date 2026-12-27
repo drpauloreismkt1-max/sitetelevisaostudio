@@ -5,7 +5,7 @@ require __DIR__ . '/seo-base.php';
 
 $q = (string)($_GET['n'] ?? '');
 $n = $q !== '' ? tvs_find($q) : null;
-if (!$n) tvs_404();
+if (!$n) tvs_404((bool)preg_match('/(^|-)[a-f0-9]{12}$/', $q)); // endereço de matéria com código válido que não existe mais = retirada do ar (410)
 
 $canon = tvs_news_url($n);
 if ($q !== substr(tvs_news_path($n), strlen('/noticia.php?n='))) { header('Location: ' . $canon, true, 301); exit; } // título mudou: leva ao endereço certo

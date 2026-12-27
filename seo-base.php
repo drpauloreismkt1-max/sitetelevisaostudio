@@ -188,6 +188,7 @@ a{color:var(--o1)}a:hover{color:#ffd166}
 .wrap{max-width:760px;margin:0 auto;padding:26px 18px 40px}
 .ed{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#140600;background:linear-gradient(90deg,var(--o1),var(--o3));padding:4px 10px;border-radius:99px}
 .when{color:var(--mu);font-size:14px;margin-left:8px}
+.ult410{margin:18px 0;padding-left:18px;line-height:1.5}.ult410 li{margin:8px 0}.ult410 a{color:#fff}
 .edicao{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;border:1px solid rgba(255,122,0,.5);color:#ffb300;font-size:12px;font-weight:700}
 h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:14px 0 10px;letter-spacing:-.01em}
 .lead{font-size:19px;color:#d4d4d8;margin:0 0 14px}
@@ -232,9 +233,13 @@ function tvs_foot(): void {
     'var p=0;try{p=!sessionStorage.getItem("tvs_ses");sessionStorage.setItem("tvs_ses","1");}catch(e){}if(p)f.append("r",c);}try{navigator.sendBeacon("/api.php",f)||fetch("/api.php",{method:"POST",body:f});}catch(e){}}',
     's("pv");setInterval(function(){if(document.visibilityState==="visible")s("hb");},60000);})();</script></body></html>';
 }
-function tvs_404(): never {
-  http_response_code(404);
-  tvs_head('Página não encontrada | ' . tvs_name(), 'Esta notícia não está mais disponível.', tvs_site() . '/noticias.php', tvs_site() . '/compartilhar.jpg', 'website', '', false);
-  echo '<main class="wrap"><h1>Notícia não encontrada</h1><p class="lead">Ela pode ter sido retirada do ar. Veja as últimas notícias:</p><p><a class="btn p" href="/noticias.php">Ver notícias</a></p></main>';
+/** endereço de matéria que saiu do ar: 410 (removida de propósito) para o Google tirar logo do índice; endereço inválido continua 404 */
+function tvs_404(bool $removida = false): never {
+  http_response_code($removida ? 410 : 404);
+  tvs_head(($removida ? 'Notícia retirada do ar' : 'Página não encontrada') . ' | ' . tvs_name(), 'Esta notícia não está mais disponível.', tvs_site() . '/noticias.php', tvs_site() . '/compartilhar.jpg', 'website', '', false);
+  $ult = '';
+  try { foreach (array_slice(tvs_news(), 0, 6) as $x) $ult .= '<li><a href="' . h(tvs_news_path($x)) . '">' . h((string)$x['title']) . '</a></li>'; } catch (Throwable $e) {}
+  echo '<main class="wrap"><h1>', $removida ? 'Esta notícia foi retirada do ar' : 'Notícia não encontrada', '</h1><p class="lead">', $removida ? 'O conteúdo não está mais disponível no portal.' : 'O endereço pode estar incompleto ou a notícia não existe mais.', ' Veja as últimas notícias:</p>',
+    $ult ? '<ul class="ult410">' . $ult . '</ul>' : '', '<p><a class="btn p" href="/noticias.php">Ver todas as notícias</a></p></main>';
   tvs_foot(); exit;
 }
