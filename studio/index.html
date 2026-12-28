@@ -115,7 +115,7 @@ html{overflow-x:hidden}
 .loc-b{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .loc-m{border-radius:22px;overflow:hidden;border:1px solid var(--line);min-height:280px;background:#0c0c0e}.loc-m iframe{width:100%;height:100%;min-height:280px;border:0;display:block;filter:grayscale(.2) contrast(1.05)}
 #estrutura.est-in{grid-column:1/-1;padding:18px 0 8px;background:none}#estrutura.est-in>.wrap{padding:0;max-width:none}#estrutura.est-in .rail{margin-left:-20px;margin-right:-20px}
-.lb{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:56px 12px 20px}.lb-s{width:min(1000px,100%);aspect-ratio:16/9;max-height:80vh}.lb-s video,.lb-s iframe{width:100%;height:100%;border:0;border-radius:14px;background:#000}.lb-x{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);color:#fff;font-size:18px;cursor:pointer}
+.lb{position:fixed;inset:0;z-index:80;background:#000;display:block;padding:0}.lb-s{position:absolute;inset:0;width:100%;height:100%}.lb-s video,.lb-s iframe{width:100%;height:100%;border:0;background:#000;object-fit:contain;display:block}.lb-x{position:absolute;z-index:2;top:max(14px,env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);color:#fff;font-size:18px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -389,7 +389,21 @@ html{overflow-x:hidden}
       : '<video src="' + esc(v) + '" controls autoplay playsinline' + (mu ? ' muted' : '') + ' controlslist="nodownload"></video>') + '</div>';
     document.body.appendChild(box); document.body.style.overflow = 'hidden';
     var vv = box.querySelector('video'); if (vv && mu) { vv.muted = true; vv.addEventListener('volumechange', function () { if (!vv.muted) vv.muted = true; }); }
-    var close = function () { box.remove(); document.body.style.overflow = ''; };
+    var close = function () { if (!box.isConnected) return; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) {} box.remove(); document.body.style.overflow = ''; };
+    // abre já em tela cheia: no iPhone usa a tela cheia do próprio aparelho; nos outros, a tela cheia do navegador (se não der, o player já ocupa a tela toda)
+    var fsTried = false, goFs = function () {
+      if (fsTried) return; fsTried = true;
+      try {
+        if (vv && vv.webkitEnterFullscreen && !vv.requestFullscreen) { vv.webkitEnterFullscreen(); return; }
+        var el = vv || box.querySelector('iframe'), rq = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+        if (rq) { var r = rq.call(el); if (r && r.catch) r.catch(function () {}); }
+      } catch (er) {}
+    };
+    if (vv) {
+      if (vv.webkitEnterFullscreen && !vv.requestFullscreen) { try { vv.webkitEnterFullscreen(); fsTried = true; } catch (er) {} vv.addEventListener('loadedmetadata', function () { if (!fsTried) goFs(); else if (!vv.webkitDisplayingFullscreen) { fsTried = false; goFs(); } }); vv.addEventListener('webkitendfullscreen', close); }
+      else goFs();
+    } else goFs();
+    document.addEventListener('fullscreenchange', function fc() { if (!document.fullscreenElement) { document.removeEventListener('fullscreenchange', fc); close(); } });
     box.addEventListener('click', function (ev) { if (ev.target === box || ev.target.closest('.lb-x')) close(); });
   });
   function fill(c) {
