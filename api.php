@@ -1721,7 +1721,12 @@ switch ($a) {
     $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $c = is_array($st) ? ($st['content'] ?? []) : [];
     $pp = is_array($c['propPacotes'] ?? null) ? $c['propPacotes'] : null;
     header('Cache-Control: public, max-age=60');
-    out(['ok' => true, 'lp' => is_array($c['studioLp'] ?? null) ? $c['studioLp'] : null]);
+    $pc = is_array($c['propPodcast'] ?? null) ? $c['propPodcast'] : null; $cr = null;
+    if ($pc) {
+      $cr = ['cut' => $pc['cut'] ?? null, 'p2' => $pc['p2'] ?? null, 'p4' => $pc['p4'] ?? null, 'incl' => (string)($pc['incl'] ?? ''), 'prods' => null];
+      if (is_array($pc['prods'] ?? null)) $cr['prods'] = array_values(array_map(fn($x) => ['id' => (string)($x['id'] ?? ''), 'name' => (string)($x['name'] ?? ''), 'sub' => (string)($x['sub'] ?? ''), 'incl' => (string)($x['incl'] ?? ''), 'p2' => $x['p2'] ?? 0, 'p4' => $x['p4'] ?? 0], array_filter((array)$pc['prods'], 'is_array')));
+    }
+    out(['ok' => true, 'lp' => is_array($c['studioLp'] ?? null) ? $c['studioLp'] : null, 'criativo' => $cr]);
 
   case 'sj_state':
   case 'sj_publish':
