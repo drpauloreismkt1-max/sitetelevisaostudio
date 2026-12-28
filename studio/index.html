@@ -117,14 +117,6 @@ footer{padding:36px 0 120px;border-top:1px solid var(--line);color:var(--muted);
   <div class="grid g3" id="pkGrid"></div>
 </div></section>
 
-<section id="anuncie"><div class="wrap">
-  <p class="eyebrow reveal">Anuncie</p>
-  <h2 class="h2 reveal" id="adT"></h2>
-  <p class="lead reveal" id="adL"></p>
-  <div class="grid g3" id="adGrid"></div>
-  <div class="card reveal" id="adEx" style="margin-top:14px"></div>
-</div></section>
-
 <section id="como"><div class="wrap">
   <p class="eyebrow reveal">Como funciona</p>
   <h2 class="h2 reveal">Do briefing ao vídeo pronto em 4 passos</h2>
@@ -233,13 +225,7 @@ footer{padding:36px 0 120px;border-top:1px solid var(--line);color:var(--muted);
       return '<article class="card pk reveal' + (p.hl ? ' hot' : '') + '">' + (p.hl ? '<span class="tag">Recomendado</span>' : '') + '<p class="eyebrow" style="font-size:11px">' + grp + '</p><h3>' + esc(p.name) + '</h3>' + (p.for ? '<p class="for">' + esc(p.for) + '</p>' : '') + '<ul>' + lines(p.items).map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul><div class="price"><b>' + pr + '</b></div><a class="btn ' + (p.hl ? 'btn-o' : 'btn-g') + '" href="#orcamento" data-svc="' + esc(grp + ' ' + p.name) + '">Quero o ' + esc(p.name) + '</a></article>';
     };
     document.getElementById('pkGrid').innerHTML = pk.map(function (p) { return pcard(p, 'Pacote'); }).join('');
-    var aps = ad && L.showAd !== false ? (ad.packs || []).filter(function (x) { return x && x.name; }) : [];
-    var exs = ad && L.showAd !== false && L.showExtras !== false ? (ad.extras || []).filter(function (x) { return x && x[0]; }) : [];
-    document.getElementById('anuncie').style.display = aps.length || exs.length ? '' : 'none';
-    set('adT', L.adTitle); set('adL', L.adLead);
-    document.getElementById('adGrid').innerHTML = aps.map(function (p) { return pcard(p, 'Anúncio'); }).join('');
-    var ex = document.getElementById('adEx'); ex.style.display = exs.length ? '' : 'none';
-    ex.innerHTML = '<h3 style="margin:0 0 6px">Serviços avulsos</h3>' + exs.map(function (x) { return '<div class="exr"><span>' + esc(x[0]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</span><b>' + (show && Number(x[1]) > 0 ? brl(x[1]) : 'Sob consulta') + '</b></div>'; }).join('') + (ad && ad.obs ? '<p class="legal" style="margin-top:10px">' + esc(ad.obs) + '</p>' : '');
+    var aps = [], exs = []; // os pacotes de anúncio (Espaço Publicitário) não aparecem na página pública
     document.getElementById('faqList').innerHTML = (L.faq || []).filter(function (x) { return x && x.q; }).map(function (x) { return '<details><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join('');
     document.getElementById('faq').style.display = (L.faq || []).length ? '' : 'none';
     sel.innerHTML = '<option value="">Escolha um serviço</option>' + svcs.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + pk.map(function (p) { return '<option>Pacote ' + esc(p.name) + '</option>'; }).join('') + aps.map(function (p) { return '<option>Anúncio ' + esc(p.name) + '</option>'; }).join('') + '<option>Outro / ainda não sei</option>';

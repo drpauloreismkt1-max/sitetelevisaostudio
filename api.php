@@ -1721,9 +1721,7 @@ switch ($a) {
     $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $c = is_array($st) ? ($st['content'] ?? []) : [];
     $pp = is_array($c['propPacotes'] ?? null) ? $c['propPacotes'] : null;
     header('Cache-Control: public, max-age=60');
-    out(['ok' => true, 'lp' => is_array($c['studioLp'] ?? null) ? $c['studioLp'] : null,
-      'anuncio' => $pp ? ['packs' => array_values(array_map(fn($x) => ['name' => (string)($x['name'] ?? ''), 'price' => $x['price'] ?? 0, 'per' => (string)($x['per'] ?? ''), 'items' => (string)($x['items'] ?? ''), 'hl' => !empty($x['hl'])], (array)($pp['packs'] ?? []))),
-        'extras' => array_values(array_map(fn($x) => [(string)($x[0] ?? ''), $x[1] ?? 0, (string)($x[2] ?? '')], (array)($pp['extras'] ?? []))), 'obs' => (string)($pp['obs'] ?? '')] : null]);
+    out(['ok' => true, 'lp' => is_array($c['studioLp'] ?? null) ? $c['studioLp'] : null]);
 
   case 'sj_state':
   case 'sj_publish':

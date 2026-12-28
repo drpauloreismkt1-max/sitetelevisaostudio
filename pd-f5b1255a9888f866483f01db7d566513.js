@@ -323,6 +323,7 @@ window.TVS_PANEL_START = function () {
 
   /* ---------- Pacotes: propostas comerciais (pacotes e podcast) ---------- */
   IC.box = '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>';
+  var PK_SPACES = { 'TV Principal': ['Página Início · a TV no topo do portal', 'Vídeo ou YouTube, de 15 a 60 s · em fila'], 'Vitrine Notícias': ['Notícias · entre a manchete e “Mais notícias”', 'Arte 16:9 ou vídeo curto sem som · revezamento'], 'Rodapé da Matéria': ['No fim de todas as matérias do portal', 'Arte 16:9 ou vídeo curto sem som · revezamento'], 'Vitrine Ao vivo': ['Ao vivo · abaixo da grade do STUDIO+', 'Arte 16:9 ou vídeo curto sem som · revezamento'] };
   var PK_DEF = {
     client: '', validity: 15, obs: 'Valores mensais. Forma de pagamento e início da veiculação a combinar.',
     contact: { name: 'Equipe comercial Televisão Studio', phone: '', email: '' },
@@ -330,7 +331,7 @@ window.TVS_PANEL_START = function () {
     stats: [['120 mil', 'visualizações por mês', false], ['35 mil', 'seguidores nas redes', false], ['3.800', 'pessoas ao vivo no pico', false], ['+40', 'cidades goianas alcançadas', false]],
     difs: [['Qualidade de TV', 'Produção profissional, do roteiro à edição.', true], ['Público de Goiás', 'Sua marca fala direto com quem está perto do seu negócio.', true], ['Várias telas', 'Portal, redes sociais e vídeo em um só pacote.', true], ['Resultados medidos', 'Relatório com visualizações e cliques da sua marca.', true]],
     photo: '', photoOn: false,
-    places: [['TV do Início', true], ['Notícias', true], ['Matérias', true], ['Ao vivo', true], ['Programas', true], ['Podcast', true]],
+    places: [['TV Principal', true], ['Vitrine Notícias', true], ['Rodapé da Matéria', true], ['Vitrine Ao vivo', true]],
     packs: [
       { name: 'Start', price: 1490, per: '/mês', items: 'Comercial por 1 mês na TV do Início\n1 matéria publicitária\n2 menções no programa' },
       { name: 'Destaque', price: 2990, per: '/mês', hl: true, items: 'Comercial em todos os espaços do portal por 1 mês\n2 matérias publicitárias\n1 participação em programa\n4 menções no programa' },
@@ -366,7 +367,7 @@ window.TVS_PANEL_START = function () {
       ST.pkD.podcast.contact = ST.pkD.pacotes.contact;
       pcProds(ST.pkD.podcast);
       ST.pkD.studio = Object.assign(pkClone(LP_DEF), pkClone(c.studioLp || {})); ST.pkD.studio.hero = Object.assign(pkClone(LP_DEF.hero), ST.pkD.studio.hero || {});
-      if (!ST.pkD.pacotes.places) ST.pkD.pacotes.places = pkClone(PK_DEF.places);
+      if (!ST.pkD.pacotes.places || ST.pkD.pacotes.places.some(function (x) { return ['TV Principal', 'Vitrine Notícias', 'Rodapé da Matéria', 'Vitrine Ao vivo'].indexOf(x[0]) < 0; })) ST.pkD.pacotes.places = pkClone(PK_DEF.places);
       spPk(ST.pkD.pacotes);
       if (String(ST.pkD.podcast.incl || '').indexOf('com abertura e encerramento') > -1) ST.pkD.podcast.incl = PC_DEF.incl;
       if (String(ST.pkD.podcast.obs || '').indexOf('com legenda') > -1) ST.pkD.podcast.obs = PC_DEF.obs;
@@ -476,11 +477,12 @@ window.TVS_PANEL_START = function () {
     if (pl.length) {
       b += T(90, py, 'ONDE SUA MARCA APARECE', 22, { c: '#ff7a00', w: 700, ls: 6 });
       pl.forEach(function (p, i) {
-        var cx = 90 + (i % 3) * 360, cy = py + 40 + Math.floor(i / 3) * 84;
-        b += '<rect x="' + cx + '" y="' + cy + '" width="340" height="66" rx="33" fill="none" stroke="#ff7a00" stroke-opacity=".6"/>' + T(cx + 170, cy + 43, p[0], 26, { a: 'middle', w: 700 });
+        var cx = 90 + (i % 2) * 540, cy = py + 36 + Math.floor(i / 2) * 170, sp = PK_SPACES[p[0]] || ['', ''];
+        b += '<rect x="' + cx + '" y="' + cy + '" width="520" height="150" rx="26" fill="#0f0f12" stroke="#ff7a00" stroke-opacity=".55" stroke-width="2"/><rect x="' + (cx + 22) + '" y="' + (cy + 30) + '" width="6" height="90" rx="3" fill="url(#og)"/>' +
+          T(cx + 46, cy + 58, p[0], 30, { w: 800 }) + T(cx + 46, cy + 94, sp[0], 21, { c: '#c9cbd1' }) + T(cx + 46, cy + 124, sp[1], 19, { c: '#8f9198' });
       });
     }
-    var cur = pl.length ? py + 40 + Math.ceil(pl.length / 3) * 84 + 60 : (rows ? sy + rows * 230 + 40 : sy), LIM = 1620, extra = '';
+    var cur = pl.length ? py + 36 + Math.ceil(pl.length / 2) * 170 + 50 : (rows ? sy + rows * 230 + 40 : sy), LIM = 1620, extra = '';
     var photoOn = d.photoOn && d.photo, difs = (d.difs || []).filter(function (x) { return x[2] && String(x[0] || '').trim(); }).slice(0, 4);
     var difH = difs.length ? 60 + Math.ceil(difs.length / 2) * 200 : 0, phH = 440;
     var photoAt = function (y) { return '<clipPath id="phc"><rect x="90" y="' + y + '" width="' + (PW - 180) + '" height="400" rx="28"/></clipPath><image href="' + d.photo + '" x="90" y="' + y + '" width="' + (PW - 180) + '" height="400" preserveAspectRatio="xMidYMid slice" clip-path="url(#phc)"/><rect x="90" y="' + y + '" width="' + (PW - 180) + '" height="400" rx="28" fill="none" stroke="#2a2a30" stroke-width="2"/>'; };
@@ -642,8 +644,7 @@ window.TVS_PANEL_START = function () {
     var icSel = function (i) { var v = (L.services[i] || {}).ic || 'film'; return '<label class="pk-f sm"><span>Ícone</span><select data-pk-k="services.' + i + '.ic">' + LP_IC.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>'; };
     f += '<div class="pk-box"><h3>Página</h3><p class="pk-sub">Tudo aqui é editável. Mude só o que quiser: o que você não mexer continua como está. Depois toque em “Salvar alterações” e a página <b>portaltelevisaostudio.com.br/studio</b> atualiza na hora.</p>' +
       '<div class="pk-row pk-tr">' + pkTog('showPrices', L.showPrices !== false) + '<span class="pk-sub" style="margin:0">Mostrar os valores na página (desligado: tudo aparece como “Sob consulta”). Pacote com valor 0 aparece como “Sob consulta”.</span></div>' +
-      '<div class="pk-row pk-tr">' + pkTog('showAd', L.showAd !== false) + '<span class="pk-sub" style="margin:0">Mostrar a seção “Anuncie”, com os pacotes de anúncio da aba “Proposta de pacotes”.</span></div>' +
-      '<div class="pk-row pk-tr">' + pkTog('showExtras', L.showExtras !== false) + '<span class="pk-sub" style="margin:0">Mostrar os serviços avulsos de anúncio.</span></div></div>';
+      '</div>';
     f += '<div class="pk-box"><h3>Abertura</h3>' + pkIn('hero.kick', 'Etiquetas no topo (uma por linha)', { ta: 1, rows: 3 }) + '<div class="pk-row">' + pkIn('hero.title', 'Título (parte branca)') + pkIn('hero.hl', 'Título (parte laranja)') + '</div>' + pkIn('hero.sub', 'Texto de apresentação', { ta: 1, rows: 4 }) + '</div>';
     f += '<div class="pk-box"><h3>Serviços</h3>' + pkIn('svcTitle', 'Título da seção') + pkIn('svcLead', 'Texto da seção', { ta: 1, rows: 2 }) + (L.services || []).map(function (x, i) {
       return '<div class="pk-pack"><div class="pk-row">' + icSel(i) + pkIn('services.' + i + '.name', 'Nome do serviço') + '</div>' + pkIn('services.' + i + '.desc', 'Descrição curta', { ta: 1, rows: 2 }) + pkIn('services.' + i + '.items', 'O que inclui (um item por linha)', { ta: 1, rows: 3 }) + pkIn('services.' + i + '.price', 'Preço (texto livre, ex.: “A partir de R$ 300” ou “Sob consulta”)') + tools('services', i) + '</div>';
@@ -652,7 +653,6 @@ window.TVS_PANEL_START = function () {
       return '<div class="pk-pack' + (p.hl ? ' hl' : '') + '"><div class="pk-row">' + pkIn('prod.' + i + '.name', 'Nome') + pkIn('prod.' + i + '.price', 'Valor (0 = sob consulta)', { money: 1 }) + pkIn('prod.' + i + '.per', 'Período', { cls: 'sm' }) + '</div>' + pkIn('prod.' + i + '.for', 'Para quem é') + pkIn('prod.' + i + '.items', 'O que inclui (um item por linha)', { ta: 1, rows: 4 }) +
         '<label class="pk-hl"><input type="radio" name="lp-hl" data-lp-hl="' + i + '"' + (p.hl ? ' checked' : '') + '> Destacar como “Recomendado”</label>' + tools('prod', i) + '</div>';
     }).join('') + '</div><button type="button" class="btn btn-ghost" data-lp-add="prod">+ Adicionar pacote</button></div>';
-    f += '<div class="pk-box"><h3>Seção “Anuncie”</h3>' + pkIn('adTitle', 'Título da seção') + pkIn('adLead', 'Texto da seção', { ta: 1, rows: 2 }) + '<p class="pk-sub">Os pacotes de anúncio, os serviços avulsos e os valores desta seção vêm da aba <b>Proposta de pacotes</b>: edite lá e eles mudam aqui também. Os números de audiência da proposta não aparecem na página.</p></div>';
     f += '<div class="pk-box"><h3>Perguntas frequentes</h3>' + (L.faq || []).map(function (x, i) { return '<div class="pk-pack">' + pkIn('faq.' + i + '.q', 'Pergunta') + pkIn('faq.' + i + '.a', 'Resposta', { ta: 1, rows: 3 }) + tools('faq', i) + '</div>'; }).join('') + '<button type="button" class="btn btn-ghost" data-lp-add="faq">+ Adicionar pergunta</button></div>';
     f += '<div class="pk-box"><h3>Formulário de orçamento</h3>' + pkIn('orcTitle', 'Título') + pkIn('orcLead', 'Texto', { ta: 1, rows: 2 }) + '<p class="pk-sub">Os pedidos chegam na aba Mensagens. O botão de WhatsApp, o endereço e o horário vêm de Configurações; as fotos do estúdio, da aba Studios; o portfólio, da aba Programas.</p></div>';
     return '<div class="pk-acts"><button class="btn btn-primary" data-pk-save>Salvar alterações</button><a class="btn btn-ghost" href="/studio/" target="_blank" rel="noopener">Ver a página</a><span class="pk-dirty"' + (ST.pkDirty ? '' : ' hidden') + '>Alterações não salvas</span></div>' +
@@ -661,7 +661,7 @@ window.TVS_PANEL_START = function () {
   function renderPacotes() {
     var D = pkDraft(), w = ST.pk, h = ''; if (D.pacotes && D.pacotes.sp && D.pacotes.sp.on) spLogo();
     h += '<div class="work-head"><h1>Pacotes</h1></div><p class="work-lead">Monte e baixe as propostas comerciais da Televisão Studio. Todos os valores e textos são editáveis, e a prévia da proposta muda na hora. Toque em “Salvar alterações” para guardar.</p>' +
-      '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Proposta de pacotes</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
+      '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Espaço Publicitário</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
       '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>CRIATIVO STUDIO</b><small>Gravação de 2h ou 4h + cortes para redes sociais</small></button>' +
       '<button data-pk-w="contrato" aria-pressed="' + (w === 'contrato') + '"><b>Contrato</b><small>Contrato de veiculação com os dados do anunciante</small></button>' +
       '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button></div>';
@@ -673,7 +673,7 @@ window.TVS_PANEL_START = function () {
       f += '<div class="pk-box"><h3>Quem somos</h3>' + pkIn('intro', 'Texto de apresentação', { ta: 1, rows: 4 }) +
         '<p class="pk-warn">Os números abaixo são de exemplo e começam desligados. Troque pelos números reais do canal e ligue a chave dos que devem aparecer para o cliente.</p><div class="pk-grid2">' +
         [0, 1, 2, 3].map(function (i) { var on = (D.pacotes.stats[i] || [])[2] === true; return '<div class="pk-row pk-tr' + (on ? '' : ' off') + '">' + pkTog('stats.' + i + '.2', on) + pkIn('stats.' + i + '.0', 'Número', { cls: 'sm' }) + pkIn('stats.' + i + '.1', 'Descrição') + '</div>'; }).join('') + '</div></div>' +
-        '<div class="pk-box"><h3>Onde sua marca aparece</h3><p class="pk-sub">Ligue só os lugares que fazem parte do que você está oferecendo a este cliente.</p><div class="pk-pl">' +
+        '<div class="pk-box"><h3>Onde sua marca aparece</h3><p class="pk-sub">Os 4 espaços publicitários do portal. Ligue só os que fazem parte do que você está oferecendo a este cliente.</p><div class="pk-pl">' +
         D.pacotes.places.map(function (p, i) { return '<label class="pk-plc' + (p[1] ? '' : ' off') + '">' + pkTog('places.' + i + '.1', p[1], true) + '<span>' + esc(p[0]) + '</span></label>'; }).join('') + '</div></div>' +
         '<div class="pk-box"><h3>Por que anunciar com a Televisão Studio</h3><p class="pk-sub">Diferenciais que aparecem logo abaixo, preenchendo a página. Se não couber, a proposta ganha uma página só para eles.</p><div class="pk-grid2">' +
         D.pacotes.difs.map(function (x, i) { var on = x[2] === true; return '<div class="pk-row pk-tr' + (on ? '' : ' off') + '">' + pkTog('difs.' + i + '.2', on) + pkIn('difs.' + i + '.0', 'Título', { cls: 'md' }) + pkIn('difs.' + i + '.1', 'Texto curto') + '</div>'; }).join('') + '</div></div>' +
@@ -792,7 +792,7 @@ window.TVS_PANEL_START = function () {
   }
   function pkView() {
     var pv = pkPages(ST.pk).map(function (svg, i) { return '<img src="' + svgUrl(svg) + '" alt="Página ' + (i + 1) + '">'; }).join('');
-    sheet.innerHTML = '<div class="sheet-box wide pk-sheet"><div class="sheet-head"><h2>' + (ST.pk === 'contrato' ? (ctrD().tipo === 'podcast' ? 'Contrato de gravação de podcast' : 'Contrato de veiculação') : ST.pk === 'podcast' ? 'Proposta · Criativo Studio' : 'Proposta comercial · Pacotes') + '</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div><div class="pk-full">' + pv + '</div>' +
+    sheet.innerHTML = '<div class="sheet-box wide pk-sheet"><div class="sheet-head"><h2>' + (ST.pk === 'contrato' ? (ctrD().tipo === 'podcast' ? 'Contrato de gravação de podcast' : 'Contrato de veiculação') : ST.pk === 'podcast' ? 'Proposta · Criativo Studio' : 'Proposta · Espaço Publicitário') + '</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div><div class="pk-full">' + pv + '</div>' +
       '<div class="rv-acts"><button class="btn btn-primary" data-pk-dl>Baixar proposta (PDF)</button></div></div>';
     sheet.hidden = false; document.body.style.overflow = 'hidden';
   }
