@@ -144,6 +144,13 @@ html{overflow-x:hidden}
   <div class="grid g2" id="svcGrid"></div>
 </div></section>
 
+<section id="planos" style="display:none;background:linear-gradient(180deg,#000,#0b0907 50%,#000)"><div class="wrap">
+  <p class="eyebrow reveal">Plano mensal</p>
+  <h2 class="h2 reveal">Grave todo mês com desconto</h2>
+  <p class="lead reveal">Para quem quer presença constante: horário reservado no estúdio e valor menor que a tabela avulsa.</p>
+  <div class="grid g2" id="plGrid"></div>
+</div></section>
+
 <section id="comparar"><div class="wrap">
   <p class="eyebrow reveal">Comparativo</p>
   <h2 class="h2 reveal" id="cmpT"></h2>
@@ -275,6 +282,7 @@ html{overflow-x:hidden}
     var P0 = JSON.parse(JSON.stringify(PR_DEF));
     if (pr) {
       if (+pr.cut) P0.cut = +pr.cut;
+      P0.planos = pr.planos || [];
       if (pr.prods && pr.prods.length) P0.items = pr.prods.map(function (x) { return x.id === 'podcast' ? Object.assign({}, x, { p2: pr.p2 != null ? pr.p2 : x.p2, p4: pr.p4 != null ? pr.p4 : x.p4, incl: pr.incl || x.incl }) : x; });
       else { if (pr.p2 != null) P0.items[0].p2 = pr.p2; if (pr.p4 != null) P0.items[0].p4 = pr.p4; if (pr.incl) P0.items[0].incl = pr.incl; }
     }
@@ -292,6 +300,14 @@ html{overflow-x:hidden}
     document.getElementById('svcGrid').innerHTML = svcs.map(function (x) {
       var pz = show && (+x.p2 || +x.p4) ? '<span class="hrs"><span><small>2 horas</small>' + brl(x.p2) + '</span><span><small>4 horas</small>' + brl(x.p4) + '</span></span>' : '<b>Sob consulta</b>';
       return '<article class="card pk reveal"><div class="ic">' + svg(PR_IC[x.id] || 'film') + '</div><h3>' + esc(x.name) + '</h3><p>' + esc(x.sub || '') + '</p><ul>' + lines(x.incl).map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul><div class="price">' + pz + '<a href="#orcamento" data-svc="' + esc(x.name) + '">Pedir orçamento</a></div></article>';
+    }).join('');
+    var pls = (pr.planos || []).filter(function (x) { return x && x.name; });
+    document.getElementById('planos').style.display = pls.length ? '' : 'none';
+    document.getElementById('plGrid').innerHTML = pls.map(function (pl) {
+      var pd = svcs.filter(function (x) { return x.id === pl.svc; })[0] || svcs[0] || {}, h = +pl.h === 4 ? 4 : 2, eps = Math.max(1, +pl.eps || 1);
+      var base = (+(h === 4 ? pd.p4 : pd.p2) || 0) * eps + Math.max(0, +pl.cuts || 0) * (+pr.cut || 0), val = +pl.fixo > 0 ? +pl.fixo : Math.round(base * (1 - Math.max(0, Math.min(90, +pl.desc || 0)) / 100));
+      var pz = show && val > 0 ? brl(val) + ' <small style="color:var(--muted);font-weight:700">/mês</small>' : 'Sob consulta';
+      return '<article class="card pk hot reveal"><span class="tag">Mensal</span><h3>' + esc(pl.name) + '</h3><p class="for">' + eps + (eps > 1 ? ' gravações' : ' gravação') + ' de ' + h + 'h por mês · ' + esc(pd.name || '') + (+pl.cuts ? ' + ' + (+pl.cuts) + ' cortes' : '') + '</p><ul>' + lines(pl.items).map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul><div class="price"><b>' + pz + '</b><a href="#orcamento" data-svc="' + esc(pl.name) + '">Pedir orçamento</a></div></article>';
     }).join('');
     set('cmpT', L.compTitle); set('cmpL', L.compLead);
     var CM = { podcast: [1, 0, 0, 1, 'op'], programa: [1, 0, 0, 1, 'op'], midias: [0, 1, 1, 0, 0], plus: [1, 1, 1, 0, 1] };
@@ -316,7 +332,7 @@ html{overflow-x:hidden}
     var aps = [], exs = []; // os pacotes de anúncio (Espaço Publicitário) não aparecem na página pública
     document.getElementById('faqList').innerHTML = (L.faq || []).filter(function (x) { return x && x.q; }).map(function (x) { return '<details><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join('');
     document.getElementById('faq').style.display = (L.faq || []).length ? '' : 'none';
-    sel.innerHTML = '<option value="">Escolha um serviço</option>' + svcs.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + pk.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('') + aps.map(function (p) { return '<option>Anúncio ' + esc(p.name) + '</option>'; }).join('') + '<option>Outro / ainda não sei</option>';
+    sel.innerHTML = '<option value="">Escolha um serviço</option>' + svcs.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + pk.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('') + (pr.planos || []).filter(function (x) { return x && x.name; }).map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('') + aps.map(function (p) { return '<option>Anúncio ' + esc(p.name) + '</option>'; }).join('') + '<option>Outro / ainda não sei</option>';
   }
   // "Pedir orçamento": com o WhatsApp do comercial cadastrado (painel > Informações do site), todos os botões abrem o WhatsApp com a mensagem pronta; sem número, levam ao formulário
   var WA = '';

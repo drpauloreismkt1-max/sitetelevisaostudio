@@ -379,7 +379,7 @@ window.TVS_PANEL_START = function () {
       var c = ST.content;
       ST.pkD = { pacotes: pkClone(c.propPacotes || PK_DEF), podcast: pkClone(c.propPodcast || PC_DEF) };
       ST.pkD.podcast.contact = ST.pkD.pacotes.contact;
-      pcProds(ST.pkD.podcast);
+      pcProds(ST.pkD.podcast); pcPlanos(ST.pkD.podcast);
       ST.pkD.studio = Object.assign(pkClone(LP_DEF), pkClone(c.studioLp || {})); ST.pkD.studio.hero = Object.assign(pkClone(LP_DEF.hero), ST.pkD.studio.hero || {}); lpUp(ST.pkD.studio, LP_DEF);
       pkSpaces(ST.pkD.pacotes);
       if (!ST.pkD.pacotes.places || ST.pkD.pacotes.places.some(function (x) { return ['TV Principal', 'Vitrine Notícias', 'Rodapé da Matéria', 'Vitrine Ao vivo'].indexOf(x[0]) < 0; })) ST.pkD.pacotes.places = pkClone(PK_DEF.places);
@@ -409,6 +409,32 @@ window.TVS_PANEL_START = function () {
   function pcIncl(d, p) { return p.id === 'podcast' ? (d.incl || '') : (p.incl || ''); }
   function pcOn(d) { var all = pcProds(d), a = all.filter(function (p) { return p.on; }); return a.length ? a : [all[0]]; }
   function pcTit(p) { var w = String(p.name || '').trim().split(/\s+/); return w.length > 1 ? [w.slice(0, -1).join(' '), w[w.length - 1]] : ['', w[0] || '']; }
+  /* Planos mensais do CRIATIVO STUDIO: editáveis, com chave para a proposta e para a landing page */
+  var PL_DEF = { name: 'Studio Mensal', svc: 'podcast', eps: 4, h: 2, cuts: 16, desc: 15, fixo: 0, items: '4 gravações por mês\n16 cortes para as redes sociais\nHorário fixo reservado na agenda do estúdio\nDesconto sobre a tabela avulsa', prop: false, lp: false };
+  function pcPlanos(d) { if (!Array.isArray(d.planos)) d.planos = [pkClone(PL_DEF)]; return d.planos; }
+  function pcPlanCalc(d, pl) {
+    var prod = pcProds(d).find(function (x) { return x.id === pl.svc; }) || pcProds(d)[0], h = +pl.h === 4 ? 4 : 2, eps = Math.max(1, +pl.eps || 1);
+    var base = pcPv(d, prod, h) * eps + Math.max(0, +pl.cuts || 0) * (+d.cut || 0), desc = Math.max(0, Math.min(90, +pl.desc || 0));
+    var val = +pl.fixo > 0 ? +pl.fixo : Math.round(base * (1 - desc / 100));
+    return { prod: prod, h: h, eps: eps, base: base, val: val, econ: Math.max(0, base - val) };
+  }
+  function pcPlanTxt(d, pl) { var r = pcPlanCalc(d, pl); return 'Tabela avulsa: ' + brl(r.base) + ' · <b>Valor do plano: ' + brl(r.val) + '/mês</b>' + (r.econ ? ' · economia de ' + brl(r.econ) : '') + (+pl.fixo > 0 ? ' (valor fechado)' : ''); }
+  function pcPlanBox(D) {
+    var d = D.podcast, P = pcProds(d);
+    return '<div class="pk-box pc-pl"><h3>Plano mensal</h3><p class="pk-sub">Planos para o cliente gravar todo mês. O valor é calculado sozinho pela tabela de 2h/4h dos produtos, mais os cortes, menos o desconto. Se preferir, coloque um valor fechado. Use as chaves para escolher onde cada plano aparece.</p>' +
+      pcPlanos(d).map(function (pl, i) {
+        return '<div class="pc-it on"><div class="pc-bd" style="padding-top:12px">' +
+          '<div class="pc-tg"><label class="pk-sw2"><input type="checkbox" role="switch" data-pl-tog="' + i + '.prop"' + (pl.prop ? ' checked' : '') + '><i></i><em>' + (pl.prop ? 'Na proposta' : 'Fora da proposta') + '</em></label>' +
+          '<label class="pk-sw2"><input type="checkbox" role="switch" data-pl-tog="' + i + '.lp"' + (pl.lp ? ' checked' : '') + '><i></i><em>' + (pl.lp ? 'Na landing page' : 'Fora da landing page') + '</em></label></div>' +
+          pkIn('planos.' + i + '.name', 'Nome do plano') +
+          '<div class="pk-row"><label class="pk-f md"><span>Produto</span><select data-pk-k="planos.' + i + '.svc">' + P.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === pl.svc ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="pk-f sm"><span>Horas</span><select data-pk-k="planos.' + i + '.h" data-num><option value="2"' + (+pl.h !== 4 ? ' selected' : '') + '>2 horas</option><option value="4"' + (+pl.h === 4 ? ' selected' : '') + '>4 horas</option></select></label></div>' +
+          '<div class="pk-row">' + pkIn('planos.' + i + '.eps', 'Gravações por mês', { num: 1, step: 1, cls: 'sm' }) + pkIn('planos.' + i + '.cuts', 'Cortes por mês', { num: 1, step: 1, cls: 'sm' }) + pkIn('planos.' + i + '.desc', 'Desconto %', { num: 1, step: 5, cls: 'sm' }) + pkIn('planos.' + i + '.fixo', 'Valor fechado (0 = automático)', { money: 1, cls: 'md' }) + '</div>' +
+          '<p class="pc-pv" data-pl-v="' + i + '">' + pcPlanTxt(d, pl) + '</p>' +
+          pkIn('planos.' + i + '.items', 'O que inclui (um item por linha)', { ta: 1, rows: 4 }) +
+          '<button type="button" class="btn btn-ghost" data-pl-del="' + i + '">Remover este plano</button></div></div>';
+      }).join('') + '<button type="button" class="btn btn-ghost" data-pl-add style="margin-top:10px">+ Adicionar plano</button></div>';
+  }
   function pcProdBox(D) {
     var d = D.podcast;
     return '<div class="pk-box pc-pr"><h3>Produtos do Studio</h3><p class="pk-sub">Ligue os produtos que vão nesta proposta. Pode ser um só ou vários: cada produto ligado entra na proposta com o que está incluso e os valores, e o total soma todos.</p>' +
@@ -420,7 +446,7 @@ window.TVS_PANEL_START = function () {
             pkIn(pod ? 'incl' : 'prods.' + i + '.incl', 'O que está incluso (um item por linha)', { ta: 1, rows: 5 }) + '</div>' : '') + '</div>';
       }).join('') + '</div>';
   }
-  var PC_CSS = '<style>.pc-it{border:1px solid var(--line-2);border-radius:16px;margin-top:10px;background:var(--surface)}.pc-it.on{border-color:rgba(255,122,0,.55);background:linear-gradient(135deg,rgba(255,122,0,.10),rgba(255,61,0,.02))}.pc-hd{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}.pc-hd b{flex:1;font-size:16px}.pc-hd em{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}.pc-it.on .pc-hd em{color:var(--o1)}.pc-bd{padding:0 14px 14px}</style>';
+  var PC_CSS = '<style>.pc-pl .pk-f select{width:100%;min-height:46px;border-radius:12px;background:#000;color:inherit;border:1px solid #2e2e34;padding:0 12px;font:inherit;-webkit-appearance:none;appearance:none}.pc-tg{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:10px}.pc-pv{margin:6px 0 12px;font-size:13px;color:var(--muted);line-height:1.5}.pc-pv b{color:var(--o1)}.pc-it{border:1px solid var(--line-2);border-radius:16px;margin-top:10px;background:var(--surface)}.pc-it.on{border-color:rgba(255,122,0,.55);background:linear-gradient(135deg,rgba(255,122,0,.10),rgba(255,61,0,.02))}.pc-hd{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}.pc-hd b{flex:1;font-size:16px}.pc-hd em{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}.pc-it.on .pc-hd em{color:var(--o1)}.pc-bd{padding:0 14px 14px}</style>';
   function pcCalc(d) { var n = Math.max(4, Math.min(20, parseInt(d.cuts, 10) || 4)), h = Number(d.hours) === 4 ? 4 : 2, on = pcOn(d), g = on.reduce(function (s, x) { return s + pcPv(d, x, h); }, 0), ct = n * (Number(d.cut) || 0); return { n: n, g: g, ct: ct, tot: g + ct, h: h, on: on }; }
   function xe(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function wrapT(t, max) {
@@ -624,6 +650,18 @@ window.TVS_PANEL_START = function () {
     };
     var put = function (o, h) { if (y + h > LIM && y > 250) flush(); b += '<g transform="translate(0,' + y + ')">' + o + '</g>'; y += h; };
     on.forEach(function (p) { var r = block(p); put(r[0], r[1] + (one ? 0 : 20)); });
+    // planos mensais (opção à parte, não entram no investimento total)
+    (d.planos || []).filter(function (pl) { return pl.prop; }).forEach(function (pl, n) {
+      var r = pcPlanCalc(d, pl), its = String(pl.items || '').split('\n').filter(Boolean).slice(0, 5), o = '', yy = 0;
+      if (!n) { o += T(90, 0, 'PLANO MENSAL', 22, { c: '#ff7a00', w: 700, ls: 6 }) + T(90, 40, 'Para gravar todo mês, com desconto. É uma opção à parte do investimento abaixo.', 22, { c: '#8f9198' }); yy = 70; }
+      var hh = 170 + its.length * 40;
+      o += '<rect x="90" y="' + yy + '" width="' + (PW - 180) + '" height="' + hh + '" rx="28" fill="#1a0f06" stroke="url(#og)" stroke-width="3"/>' +
+        T(130, yy + 62, pl.name || 'Plano mensal', 40, { f: FT, w: 900 }) + T(130, yy + 102, r.eps + (r.eps > 1 ? ' gravações' : ' gravação') + ' de ' + r.h + 'h por mês (' + (r.prod.name || '') + ')' + (+pl.cuts ? ' + ' + pl.cuts + ' cortes' : ''), 23, { c: '#c9cbd1' }) +
+        T(PW - 130, yy + 70, brl(r.val), 52, { f: FT, w: 900, c: 'url(#og)', a: 'end' }) + T(PW - 130, yy + 104, '/mês' + (r.econ ? ' · economia de ' + brl(r.econ) : ''), 21, { c: r.econ ? '#3ecf8e' : '#8f9198', a: 'end', w: 700 });
+      its.forEach(function (it, j) { var iy = yy + 160 + j * 40; o += '<circle cx="138" cy="' + (iy - 8) + '" r="6" fill="#ff7a00"/>' + T(156, iy, wrapT(it, 64)[0], 24, { c: '#e6e6ea' }); });
+      put(o, yy + hh + 40);
+    });
+
     // cortes
     var c = T(90, 0, 'CORTES PARA REDES SOCIAIS', 22, { c: '#ff7a00', w: 700, ls: 6 }) + T(90, 70, k.n + ' cortes × ' + brl(d.cut) + ' = ' + brl(k.ct), 40, { f: FT, w: 900 });
     var bx = 90, bw = PW - 180, by = 120, fx = bx + bw * (k.n - 4) / 16, ob = wrapT(d.obs, 72);
@@ -714,7 +752,7 @@ window.TVS_PANEL_START = function () {
       }).join('') + '</div><button type="button" class="btn btn-ghost" data-pk-exadd>+ Adicionar serviço</button>' + pkIn('obs', 'Observação no fim da proposta', { ta: 1, rows: 2 }) + '</div>';
     } else {
       var k = pcCalc(D.podcast);
-      f += PC_CSS + pcProdBox(D);
+      f += PC_CSS + pcProdBox(D) + pcPlanBox(D);
       f += '<div class="pk-box"><h3>Tempo de gravação</h3><p class="pk-sub">Vale para todos os produtos ligados. Os valores de cada produto ficam na caixa “Produtos do Studio”.</p>' +
         '<div class="pk-seg"><span>Opção da proposta</span><label><input type="radio" name="pk-hours" data-pk-hours="2"' + (Number(D.podcast.hours) !== 4 ? ' checked' : '') + '> 2 horas</label><label><input type="radio" name="pk-hours" data-pk-hours="4"' + (Number(D.podcast.hours) === 4 ? ' checked' : '') + '> 4 horas</label></div></div>';
       f += '<div class="pk-box"><h3>Cortes para redes sociais</h3><div class="pk-row">' + pkIn('cut', 'Valor de cada corte', { money: 1, step: 5 }) +
@@ -739,6 +777,7 @@ window.TVS_PANEL_START = function () {
       var el = document.getElementById('pk-prev'); if (!el) return;
       el.innerHTML = pkPages(ST.pk).map(function (svg, i) { return '<img src="' + svgUrl(svg) + '" alt="Página ' + (i + 1) + ' da proposta">'; }).join('');
       var D = pkDraft().podcast, k = pcCalc(D), tt = document.querySelector('.pk-tot');
+      if (ST.pk === 'podcast') Array.prototype.forEach.call(document.querySelectorAll('[data-pl-v]'), function (el) { var pl = pcPlanos(D)[+el.getAttribute('data-pl-v')]; if (pl) el.innerHTML = pcPlanTxt(D, pl); });
       if (tt && ST.pk === 'podcast') tt.innerHTML = '<span>' + k.n + ' cortes × ' + brl(D.cut) + ' = <b>' + brl(k.ct) + '</b></span><span>Total da proposta: <b>' + brl(k.tot) + '</b></span>';
     }, 250);
     ST.pkDirty = true; var dt = document.querySelector('.pk-dirty'); if (dt) dt.hidden = false;
@@ -819,6 +858,8 @@ window.TVS_PANEL_START = function () {
     if ((t = e.target.closest('[data-lp-add]'))) { var L0 = pkDraft().studio, g = t.getAttribute('data-lp-add'); L0[g] = L0[g] || []; L0[g].push(g === 'services' ? { ic: 'film', name: 'Novo serviço', desc: '', items: '', price: 'Sob consulta' } : g === 'prod' ? { name: 'Novo pacote', for: '', items: '', price: 0, per: '/mês', hl: false } : { q: 'Nova pergunta', a: '' }); ST.pkDirty = true; render(); return; }
     if ((t = e.target.closest('[data-lp-del]'))) { if (!confirm('Remover este item da landing page?')) return; var pr = t.getAttribute('data-lp-del').split('.'); pkDraft().studio[pr[0]].splice(+pr[1], 1); ST.pkDirty = true; render(); return; }
     if ((t = e.target.closest('[data-lp-up]'))) { var pu = t.getAttribute('data-lp-up').split('.'), arr = pkDraft().studio[pu[0]], iu = +pu[1]; if (iu > 0) { var tmp = arr[iu - 1]; arr[iu - 1] = arr[iu]; arr[iu] = tmp; ST.pkDirty = true; render(); } return; }
+    if (e.target.closest('[data-pl-add]')) { var dP = pkDraft().podcast; pcPlanos(dP).push(Object.assign(pkClone(PL_DEF), { name: 'Novo plano' })); ST.pkDirty = true; var yA = window.scrollY; render(); window.scrollTo(0, yA); return; }
+    if ((t = e.target.closest('[data-pl-del]'))) { if (!confirm('Remover este plano mensal?')) return; pcPlanos(pkDraft().podcast).splice(+t.getAttribute('data-pl-del'), 1); ST.pkDirty = true; var yD = window.scrollY; render(); window.scrollTo(0, yD); return; }
     if (e.target.closest('[data-pk-exadd]')) { pkDraft().pacotes.extras.push(['Novo serviço', 0, '']); ST.pkDirty = true; render(); return; }
     if ((t = e.target.closest('[data-pk-exdel]'))) { pkDraft().pacotes.extras.splice(+t.getAttribute('data-pk-exdel'), 1); ST.pkDirty = true; render(); return; }
   }
@@ -868,6 +909,7 @@ window.TVS_PANEL_START = function () {
       };
       rd.readAsDataURL(f);
     }
+    if (t.hasAttribute('data-pl-tog')) { var pq = t.getAttribute('data-pl-tog').split('.'), plx = pcPlanos(pkDraft().podcast)[+pq[0]]; plx[pq[1]] = t.checked; var emx = t.parentNode.querySelector('em'); if (emx) emx.textContent = pq[1] === 'prop' ? (t.checked ? 'Na proposta' : 'Fora da proposta') : (t.checked ? 'Na landing page' : 'Fora da landing page'); ST.pkDirty = true; pkPreview(); return; }
     if (t.hasAttribute('data-pc-on')) { var pp = pcProds(pkDraft().podcast); pp[+t.getAttribute('data-pc-on')].on = t.checked; if (!pp.some(function (x) { return x.on; })) { pp[+t.getAttribute('data-pc-on')].on = true; toast('Deixe pelo menos um produto na proposta.', true); } ST.pkDirty = true; var y0 = window.scrollY; render(); window.scrollTo(0, y0); return; }
     if (t.hasAttribute('data-pk-hours')) { pkDraft().podcast.hours = Number(t.getAttribute('data-pk-hours')); pkPreview(); }
     if (t.getAttribute('data-pk-k') === 'cuts') { var D = pkDraft().podcast; D.cuts = Math.max(4, Math.min(20, parseInt(D.cuts, 10) || 4)); t.value = D.cuts; pkPreview(); }
