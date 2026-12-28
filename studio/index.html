@@ -356,10 +356,23 @@ html{overflow-x:hidden}
   var media = function (f) { if (!f) return ''; if (SEED[f]) return SEED[f]; if (/^uploads\//.test(f)) return '/' + f; return ''; };
   var ytId = function (u) { var m = String(u || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : ''; };
   var real = function (v, bad) { v = String(v || '').trim(); return v && !bad.test(v) ? v : ''; };
+  // iPhone: o vídeo de cada cartão já fica pré-carregado (só os dados iniciais), para abrir no toque direto na tela cheia do aparelho
+  var IPH = /iPhone|iPod/.test(navigator.userAgent);
+  function preBox() { var b = document.getElementById('preVids'); if (!b) { b = document.createElement('div'); b.id = 'preVids'; b.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:-9px;top:0'; document.body.appendChild(b); } return b; }
+  function iphPre() {
+    if (!IPH) return;
+    Array.prototype.forEach.call(document.querySelectorAll('a.shot[data-lb]'), function (a) {
+      var v = a.getAttribute('data-lb'); if (!v || v.indexOf('yt:') === 0 || a._pre) return;
+      var el = document.createElement('video'); el.preload = 'metadata'; el.controls = true; el.setAttribute('controlslist', 'nodownload');
+      if (a.hasAttribute('data-mute')) { el.muted = true; el.setAttribute('muted', ''); el.addEventListener('volumechange', function () { if (!el.muted) el.muted = true; }); }
+      el.style.display = 'none'; el.src = v; preBox().appendChild(el); a._pre = el;
+    });
+  }
   // prévia em movimento: vídeos enviados tocam sem som e os do YouTube mostram um trecho, só os que estão na tela (no máximo 3)
   function pvTag(y, f) { return y ? '<div class="ytpv" data-yt="' + y + '"></div>' : f ? '<video class="vpv" data-src="' + esc(f) + '" muted playsinline loop preload="none" aria-hidden="true"></video>' : ''; }
   var lpObs = null, lpVis = [];
   function pvBindLP() {
+    iphPre();
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (lpObs) lpObs.disconnect(); lpVis = [];
     var fr = document.querySelectorAll('.shot .m'); 
@@ -383,14 +396,15 @@ html{overflow-x:hidden}
     var a = e.target.closest && e.target.closest('a.shot[data-lb]'); if (!a) return;
     var v = a.getAttribute('data-lb'), mu = a.hasAttribute('data-mute'); if (!v) return;
     e.preventDefault();
-    var iph = /iPhone|iPod/.test(navigator.userAgent);
+    var iph = IPH;
     var box = document.createElement('div'); box.className = 'lb';
     box.innerHTML = '<button type="button" class="lb-x" aria-label="Fechar">✕</button><div class="lb-s">' + (v.indexOf('yt:') === 0
       ? '<iframe src="https://www.youtube.com/embed/' + esc(v.slice(3)) + '?autoplay=1&playsinline=' + (iph ? '0' : '1') + '&rel=0&modestbranding=1' + (mu ? '&mute=1' : '') + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="Vídeo"></iframe>'
-      : '<video src="' + esc(v) + '" controls' + (iph ? '' : ' autoplay playsinline') + (mu ? ' muted' : '') + ' controlslist="nodownload"></video>') + '</div>';
+      : (iph && a._pre ? '' : '<video src="' + esc(v) + '" controls' + (iph ? '' : ' autoplay playsinline') + (mu ? ' muted' : '') + ' controlslist="nodownload"></video>')) + '</div>';
     document.body.appendChild(box); document.body.style.overflow = 'hidden';
+    if (iph && a._pre) { a._pre.style.display = ''; try { a._pre.currentTime = 0; } catch (er) {} box.querySelector('.lb-s').appendChild(a._pre); }
     var vv = box.querySelector('video'); if (vv && mu) { vv.muted = true; vv.addEventListener('volumechange', function () { if (!vv.muted) vv.muted = true; }); }
-    var close = function () { if (!box.isConnected) return; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) {} box.remove(); document.body.style.overflow = ''; };
+    var close = function () { if (!box.isConnected) return; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) {} if (a._pre) { try { a._pre.pause(); } catch (er) {} a._pre.style.display = 'none'; preBox().appendChild(a._pre); } box.remove(); document.body.style.overflow = ''; };
     // abre já em tela cheia: no iPhone usa a tela cheia do próprio aparelho; nos outros, a tela cheia do navegador (se não der, o player já ocupa a tela toda)
     var fsTried = false, goFs = function () {
       if (fsTried) return; fsTried = true;
