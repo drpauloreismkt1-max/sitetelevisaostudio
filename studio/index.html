@@ -114,6 +114,7 @@ html{overflow-x:hidden}
 .loc-a{font-size:17px;font-weight:700;color:#fff;line-height:1.5}.loc-h{margin-top:10px;color:var(--muted)}.loc-n{margin-top:10px;color:#d6d7dc}
 .loc-b{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .loc-m{border-radius:22px;overflow:hidden;border:1px solid var(--line);min-height:280px;background:#0c0c0e}.loc-m iframe{width:100%;height:100%;min-height:280px;border:0;display:block;filter:grayscale(.2) contrast(1.05)}
+#estrutura.est-in{grid-column:1/-1;padding:18px 0 8px;background:none}#estrutura.est-in>.wrap{padding:0;max-width:none}#estrutura.est-in .rail{margin-left:-20px;margin-right:-20px}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -297,10 +298,14 @@ html{overflow-x:hidden}
     LP_PF = L.showPortfolio !== false; var pfS = document.getElementById('portfolio'); if (pfS && !LP_PF) pfS.style.display = 'none';
     set('heroTxt', hero.sub); set('svcT', L.svcTitle); set('svcL', L.svcLead); set('pkT', L.prodTitle); set('pkL', L.prodLead); set('orcT', L.orcTitle); set('orcL', L.orcLead);
     var svcs = pr.items.filter(function (x) { return x && x.name; });
+    var estN = document.getElementById('estrutura'); if (estN && estN.parentNode) estN.parentNode.removeChild(estN);
     document.getElementById('svcGrid').innerHTML = svcs.map(function (x) {
       var pz = show && (+x.p1 || +x.p2 || +x.p4) ? '<span class="hrs">' + (+x.p1 ? '<span><small>1 hora</small>' + brl(x.p1) + '</span>' : '') + '<span><small>2 horas</small>' + brl(x.p2) + '</span><span><small>4 horas</small>' + brl(x.p4) + '</span></span>' : '<b>Sob consulta</b>';
       return '<article class="card pk reveal"><div class="ic">' + svg(PR_IC[x.id] || 'film') + '</div><h3>' + esc(x.name) + '</h3><p>' + esc(x.sub || '') + '</p><ul>' + lines(x.incl).map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul><div class="price">' + pz + '<a href="#orcamento" data-svc="' + esc(x.name) + '">Pedir orçamento</a></div></article>';
     }).join('');
+    // "Conheça o estúdio" fica entre o primeiro produto (Grave seu Podcast) e o segundo (Grave seu Programa)
+    var gr = document.getElementById('svcGrid'), c1 = gr.children[0];
+    if (estN) { estN.classList.add('est-in'); if (c1 && c1.nextSibling) gr.insertBefore(estN, c1.nextSibling); else gr.appendChild(estN); }
     var pls = (pr.planos || []).filter(function (x) { return x && x.name; });
     document.getElementById('planos').style.display = pls.length ? '' : 'none';
     document.getElementById('plGrid').innerHTML = pls.map(function (pl) {
