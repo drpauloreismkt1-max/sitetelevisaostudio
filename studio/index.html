@@ -289,9 +289,15 @@ html{overflow-x:hidden}
       document.body.appendChild(fab); document.getElementById('mBar').style.display = 'none';
     }
     document.getElementById('ftInfo').innerHTML = esc(s.tagline || 'Produtora, estúdio de gravação e canal de TV.') + (addr ? '<br>' + esc(addr) : '') + (hours ? '<br>' + esc(hours) : '');
-    var st = ((c && c.studios) || []).filter(function (x) { return x.fileKind === 'image' && media(x.file); });
+    var st = ((c && c.studios) || []).filter(function (x) { return x.show !== 'portal' && ((x.source === 'upload' || !x.source) ? media(x.file) : x.url); });
     if (!st.length) st = [{ file: 'seed:st1', title: 'Set de podcast', space: 'Studio 1' }, { file: 'seed:st2', title: 'Chroma key', space: 'Studio 2' }];
-    document.getElementById('stRail').innerHTML = st.slice(0, 8).map(function (x) { return '<figure class="shot" style="margin:0"><div class="m"><img loading="lazy" src="' + esc(media(x.file)) + '" alt="' + esc(x.title || x.space || 'Estúdio') + '"></div><figcaption class="t"><small>' + esc(x.space || 'Estúdio') + '</small><b>' + esc(x.title || '') + '</b></figcaption></figure>'; }).join('');
+    document.getElementById('stRail').innerHTML = st.slice(0, 12).map(function (x) {
+      var cap = '<div class="t"><small>' + esc(x.space || 'Estúdio') + '</small><b>' + esc(x.title || '') + '</b></div>';
+      if (x.fileKind === 'image' && media(x.file)) return '<figure class="shot" style="margin:0"><div class="m"><img loading="lazy" src="' + esc(media(x.file)) + '" alt="' + esc(x.title || x.space || 'Estúdio') + '"></div>' + cap.replace('<div class="t">', '<figcaption class="t">').replace(/<\/div>$/, '</figcaption>') + '</figure>';
+      var y = ytId(x.url), href = y ? 'https://www.youtube.com/watch?v=' + y : (x.url || media(x.file)), cv = media(x.cover);
+      var m = y ? '<img loading="lazy" src="https://i.ytimg.com/vi/' + y + '/hqdefault.jpg" alt="">' : cv ? '<img loading="lazy" src="' + esc(cv) + '" alt="">' : media(x.file) ? '<video preload="metadata" muted playsinline src="' + esc(media(x.file)) + '#t=1"></video>' : '<img loading="lazy" src="/img/seed/st1.jpg" alt="">';
+      return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener"><div class="m">' + m + '<span class="play"><i></i></span></div>' + cap + '</a>';
+    }).join('');
     var tour = ((c && c.studios) || []).filter(function (x) { return x.fileKind === 'video' && media(x.file); })[0];
     var hv = document.getElementById('heroVid');
     if (tour && getComputedStyle(hv).display !== 'none' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { hv.src = media(tour.file); hv.play && hv.play().catch(function () {}); }

@@ -216,6 +216,7 @@ window.TVS_PANEL_START = function () {
         { type: 'media', name: 'file', accept: 'both', label: 'Foto ou vídeo', showIf: isUpload },
         { type: 'url', name: 'url', label: 'Link do vídeo', showIf: notUpload, hintFn: urlHint },
         { type: 'seg', name: 'orientation', label: 'Formato', opts: [['h', 'Horizontal'], ['v', 'Vertical'], ['sq', 'Quadrado']], def: 'h' },
+        { type: 'seg', name: 'show', label: 'Onde aparece', opts: [['both', 'Os dois'], ['lp', 'Landing page'], ['portal', 'Portal']], def: 'both' },
         { type: 'text', name: 'space', label: 'Qual espaço (opcional)', max: 40, ph: 'Ex.: Studio 1, Sala de podcast' },
         { type: 'text', name: 'title', label: 'Título (opcional)', max: 120 },
         { type: 'textarea', name: 'description', label: 'Descrição (opcional)', max: 500 },
@@ -3890,12 +3891,14 @@ window.TVS_PANEL_START = function () {
     if (it.by && ST.team && ST.team.length > 1 || it.by && !isOwner()) t.push('por ' + it.by);
     if (col === 'videos') t.push('<span class="tag">' + (it.category === 'estudio' ? 'Dia a dia' : 'Cliente') + '</span>');
     if (col === 'studios' && it.space) t.push('<span class="tag">' + esc(it.space) + '</span>');
+    if (col === 'studios') t.push('<span class="tag">' + (it.show === 'lp' ? 'Só na landing page' : it.show === 'portal' ? 'Só no portal' : 'Landing page e portal') + '</span>');
     t.push(it.source === 'upload' ? (it.fileKind === 'image' ? 'Foto' : 'Vídeo enviado') : label(SRC, it.source));
     if (col !== 'programs') t.push(it.orientation === 'v' ? 'vertical' : it.orientation === 'sq' ? 'quadrado' : 'horizontal');
     if (col === 'commercials') t.push(adPlacesTxt(it));
     if (col === 'news' && it.head) t.push('★ Manchete fixada');
     if (it.temp) t.push('só nesta sessão');
-    return t[0].indexOf('tag') > -1 ? t[0] + esc(t.slice(1).join(' · ')) : esc(t.join(' · '));
+    var tg = t.filter(function (x) { return x.indexOf('<span class="tag') === 0; }), rs = t.filter(function (x) { return x.indexOf('<span class="tag') !== 0; });
+    return tg.join('') + esc(rs.join(' · '));
   }
 
   /* ---------- Telas ---------- */
