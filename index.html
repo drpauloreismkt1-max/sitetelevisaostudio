@@ -234,6 +234,7 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .card.v .thumb{aspect-ratio:9/16}
 .card.sq .thumb{aspect-ratio:1/1}
 .thumb img,.thumb video{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.thumb:has(> video){background:radial-gradient(circle at 50% 45%,rgba(255,122,0,.28),transparent 60%),url(/img/symbol-tv.webp) center/34% no-repeat,#111}
 .card:hover .thumb img,.card:hover .thumb video{transform:scale(1.04)}
 .thumb .badge{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(0,0,0,.6);backdrop-filter:blur(6px)}
 .thumb .playmark{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:var(--orange);display:grid;place-items:center}
@@ -2104,6 +2105,24 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function url(v) { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; return /^https?:\/\/[^\s/]+\.[^\s]+/.test(v) ? v.slice(0, 500) : ''; }
   function detect(u) { var h = ''; try { h = new URL(u).hostname; } catch (e) {} return /youtu/.test(h) ? 'youtube' : /instagram/.test(h) ? 'instagram' : /tiktok/.test(h) ? 'tiktok' : 'link'; }
   function readData(f) { return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { res(URL.createObjectURL(f)); }; r.readAsDataURL(f); }); }
+  function autoCover(src) {
+    return new Promise(function (ok) {
+      var v = document.createElement('video'), done = false, fin = function (r) { if (done) return; done = true; try { v.removeAttribute('src'); v.load(); } catch (e) {} ok(r); };
+      v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous';
+      setTimeout(function () { fin(null); }, 12000);
+      v.addEventListener('error', function () { fin(null); });
+      v.addEventListener('loadedmetadata', function () { try { v.currentTime = Math.min(1, (v.duration || 2) / 3); } catch (e) { fin(null); } });
+      v.addEventListener('seeked', function () {
+        try {
+          var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return fin(null);
+          var sc = Math.min(1, 1280 / Math.max(w, h)), cv = document.createElement('canvas'); cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
+          cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+          cv.toBlob(function (bl) { fin(bl && bl.size > 2000 ? new File([bl], 'capa.jpg', { type: 'image/jpeg' }) : null); }, 'image/jpeg', 0.82);
+        } catch (e) { fin(null); }
+      });
+      v.src = src;
+    });
+  }
   function takeFile(f, allow) {
     if (!f || !f.size) return Promise.resolve(null);
     var kind = IMG.indexOf(f.type) > -1 ? 'image' : VID.indexOf(f.type) > -1 ? 'video' : '';
@@ -2322,6 +2341,11 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
               if (gen && typeof gen === 'object') it.coverGen = { style: String(gen.style || 'laranja'), title: text(gen.title, 80), sub: text(gen.sub, 70), sync: !!gen.sync };
               else delete it.coverGen;
             } else if (get('removeCover')) { delete it.cover; delete it.coverGen; }
+            else if (!it.cover && it.fileKind === 'video' && ['studios', 'videos', 'programs'].indexOf(col) > -1) {
+              // vídeo sem capa: tira uma imagem do próprio vídeo para servir de capa no portal e na landing page
+              var vf = get('file'), srcV = vf && vf.size ? URL.createObjectURL(vf) : (it.file && !it.temp ? '/' + String(it.file).replace(/^\//, '') : '');
+              if (srcV) return autoCover(srcV).then(function (pf) { if (vf && vf.size) URL.revokeObjectURL(srcV); return pf ? takeFile(pf, ['image']) : null; }).then(function (c2) { if (c2) it.cover = c2.path; }).catch(function () {});
+            }
           });
         }
         return jobs.then(function () {
