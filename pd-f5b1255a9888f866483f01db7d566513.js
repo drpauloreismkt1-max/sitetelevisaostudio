@@ -217,6 +217,7 @@ window.TVS_PANEL_START = function () {
         { type: 'url', name: 'url', label: 'Link do vídeo', showIf: notUpload, hintFn: urlHint },
         { type: 'seg', name: 'orientation', label: 'Formato', opts: [['h', 'Horizontal'], ['v', 'Vertical'], ['sq', 'Quadrado']], def: 'h' },
         { type: 'seg', name: 'show', label: 'Onde aparece', opts: [['both', 'Os dois'], ['lp', 'Landing page'], ['portal', 'Portal']], def: 'both' },
+        { type: 'seg', name: 'mute', label: 'Tirar o som do vídeo', opts: [['', 'Não'], ['portal', 'No portal'], ['lp', 'Na landing page'], ['both', 'Nos dois']], def: '', showIf: function (v) { return v.source !== 'upload' || ST.fileKind !== 'image'; } },
         { type: 'text', name: 'space', label: 'Qual espaço (opcional)', max: 40, ph: 'Ex.: Studio 1, Sala de podcast' },
         { type: 'text', name: 'title', label: 'Título (opcional)', max: 120 },
         { type: 'textarea', name: 'description', label: 'Descrição (opcional)', max: 500 },
@@ -4531,6 +4532,7 @@ window.TVS_PANEL_START = function () {
     if (it.by && ST.team && ST.team.length > 1 || it.by && !isOwner()) t.push('por ' + it.by);
     if (col === 'videos') t.push('<span class="tag">' + (it.category === 'estudio' ? 'Dia a dia' : 'Cliente') + '</span>');
     if (col === 'studios' && it.space) t.push('<span class="tag">' + esc(it.space) + '</span>');
+    if (col === 'studios' && it.mute) t.push('<span class="tag">Sem som ' + (it.mute === 'lp' ? 'na landing page' : it.mute === 'portal' ? 'no portal' : 'nos dois') + '</span>');
     if (col === 'studios') t.push('<span class="tag">' + (it.show === 'lp' ? 'Só na landing page' : it.show === 'portal' ? 'Só no portal' : 'Landing page e portal') + '</span>');
     t.push(it.source === 'upload' ? (it.fileKind === 'image' ? 'Foto' : 'Vídeo enviado') : label(SRC, it.source));
     if (col !== 'programs') t.push(it.orientation === 'v' ? 'vertical' : it.orientation === 'sq' ? 'quadrado' : 'horizontal');

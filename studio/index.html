@@ -115,6 +115,7 @@ html{overflow-x:hidden}
 .loc-b{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .loc-m{border-radius:22px;overflow:hidden;border:1px solid var(--line);min-height:280px;background:#0c0c0e}.loc-m iframe{width:100%;height:100%;min-height:280px;border:0;display:block;filter:grayscale(.2) contrast(1.05)}
 #estrutura.est-in{grid-column:1/-1;padding:18px 0 8px;background:none}#estrutura.est-in>.wrap{padding:0;max-width:none}#estrutura.est-in .rail{margin-left:-20px;margin-right:-20px}
+.lb{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:56px 12px 20px}.lb-s{width:min(1000px,100%);aspect-ratio:16/9;max-height:80vh}.lb-s video,.lb-s iframe{width:100%;height:100%;border:0;border-radius:14px;background:#000}.lb-x{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);color:#fff;font-size:18px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -377,6 +378,20 @@ html{overflow-x:hidden}
     }, { threshold: 0.6 });
     Array.prototype.forEach.call(fr, function (m) { if (m.querySelector('video.vpv, .ytpv')) lpObs.observe(m); });
   }
+  // player na própria página (com a opção de tocar sem som definida na aba Studios do painel)
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a.shot[data-lb]'); if (!a) return;
+    var v = a.getAttribute('data-lb'), mu = a.hasAttribute('data-mute'); if (!v) return;
+    e.preventDefault();
+    var box = document.createElement('div'); box.className = 'lb';
+    box.innerHTML = '<button type="button" class="lb-x" aria-label="Fechar">✕</button><div class="lb-s">' + (v.indexOf('yt:') === 0
+      ? '<iframe src="https://www.youtube.com/embed/' + esc(v.slice(3)) + '?autoplay=1&playsinline=1&rel=0&modestbranding=1' + (mu ? '&mute=1' : '') + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="Vídeo"></iframe>'
+      : '<video src="' + esc(v) + '" controls autoplay playsinline' + (mu ? ' muted' : '') + ' controlslist="nodownload"></video>') + '</div>';
+    document.body.appendChild(box); document.body.style.overflow = 'hidden';
+    var vv = box.querySelector('video'); if (vv && mu) { vv.muted = true; vv.addEventListener('volumechange', function () { if (!vv.muted) vv.muted = true; }); }
+    var close = function () { box.remove(); document.body.style.overflow = ''; };
+    box.addEventListener('click', function (ev) { if (ev.target === box || ev.target.closest('.lb-x')) close(); });
+  });
   function fill(c) {
     var s = (c && c.settings) || {};
     var wa = real(s.whatsapp, /^(11999990000|0+)$/).replace(/\D/g, '');
@@ -402,7 +417,8 @@ html{overflow-x:hidden}
       if (x.fileKind === 'image' && media(x.file)) return '<figure class="shot" style="margin:0"><div class="m"><img loading="lazy" src="' + esc(media(x.file)) + '" alt="' + esc(x.title || x.space || 'Estúdio') + '"></div>' + cap.replace('<div class="t">', '<figcaption class="t">').replace(/<\/div>$/, '</figcaption>') + '</figure>';
       var y = ytId(x.url), href = y ? 'https://www.youtube.com/watch?v=' + y : (x.url || media(x.file)), cv = media(x.cover);
       var m = y ? '<img loading="lazy" src="https://i.ytimg.com/vi/' + y + '/hqdefault.jpg" alt="">' : cv ? '<img loading="lazy" src="' + esc(cv) + '" alt="">' : media(x.file) ? '<video preload="metadata" muted playsinline src="' + esc(media(x.file)) + '#t=1"></video>' : '<img loading="lazy" src="/img/seed/st1.jpg" alt="">';
-      return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener"><div class="m">' + m + pvTag(y, y ? '' : media(x.file)) + '<span class="play"><i></i></span></div>' + cap + '</a>';
+      var mu = x.mute === 'lp' || x.mute === 'both' ? '1' : '';
+      return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener" data-lb="' + esc(y ? 'yt:' + y : media(x.file)) + '"' + (mu ? ' data-mute="1"' : '') + '><div class="m">' + m + pvTag(y, y ? '' : media(x.file)) + '<span class="play"><i></i></span></div>' + cap + '</a>';
     }).join('');
     pvBindLP();
     var tour = ((c && c.studios) || []).filter(function (x) { return x.fileKind === 'video' && media(x.file); })[0];
@@ -416,7 +432,7 @@ html{overflow-x:hidden}
     rail.innerHTML = pf.map(function (p) {
       var y = ytId(p.url), href = y ? 'https://www.youtube.com/watch?v=' + y : media(p.file);
       var pc = media(p.cover), m = (y ? '<img loading="lazy" src="https://i.ytimg.com/vi/' + y + '/hqdefault.jpg" alt="">' : pc ? '<img loading="lazy" src="' + esc(pc) + '" alt="">' : '<video preload="metadata" muted playsinline src="' + esc(media(p.file)) + '#t=1"></video>') + pvTag(y, y ? '' : media(p.file));
-      return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener"><div class="m">' + m + '<span class="play"><i></i></span></div><div class="t"><small>' + esc(p.cat || 'Programa') + '</small><b>' + esc(p.title) + '</b></div></a>';
+      return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener" data-lb="' + esc(y ? 'yt:' + y : media(p.file)) + '"><div class="m">' + m + '<span class="play"><i></i></span></div><div class="t"><small>' + esc(p.cat || 'Programa') + '</small><b>' + esc(p.title) + '</b></div></a>';
     }).join('');
     pvBindLP();
   }
