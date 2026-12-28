@@ -271,7 +271,15 @@ html{overflow-x:hidden}
     document.getElementById('faq').style.display = (L.faq || []).length ? '' : 'none';
     sel.innerHTML = '<option value="">Escolha um serviço</option>' + svcs.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + pk.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('') + aps.map(function (p) { return '<option>Anúncio ' + esc(p.name) + '</option>'; }).join('') + '<option>Outro / ainda não sei</option>';
   }
-  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-svc]'); if (a) sel.value = a.getAttribute('data-svc'); });
+  // "Pedir orçamento": com o WhatsApp do comercial cadastrado (painel > Informações do site), todos os botões abrem o WhatsApp com a mensagem pronta; sem número, levam ao formulário
+  var WA = '';
+  function waLink(svc) { return 'https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent('Olá! Vi a página do Studio da Televisão Studio e quero um orçamento' + (svc ? ' de ' + svc : '') + '.'); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-svc], a[href="#orcamento"]'); if (!a) return;
+    var svc = a.getAttribute('data-svc') || '';
+    if (WA) { e.preventDefault(); trk('whatsapp'); window.open(waLink(svc), '_blank', 'noopener'); return; }
+    if (svc) sel.value = svc;
+  });
   renderLP(null, null);
 
   // dados reais do portal: estúdio, portfólio, contatos
@@ -284,7 +292,9 @@ html{overflow-x:hidden}
     var wa = real(s.whatsapp, /^(11999990000|0+)$/).replace(/\D/g, '');
     var addr = real(s.address, /Paulista, 1000|exemplo/i), hours = real(s.hours, /^$/);
     if (wa) {
-      var link = 'https://wa.me/' + (wa.length <= 11 ? '55' : '') + wa + '?text=' + encodeURIComponent('Olá! Vi a página do Televisão Studio e quero um orçamento.');
+      WA = wa; var link = waLink('');
+      document.getElementById('orcamento').style.display = 'none';
+      Array.prototype.forEach.call(document.querySelectorAll('a[href="#orcamento"]'), function (x) { x.setAttribute('rel', 'noopener'); });
       var fab = document.createElement('a'); fab.className = 'fab'; fab.href = link; fab.target = '_blank'; fab.rel = 'noopener'; fab.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.1-4.7-4-4.9-4.2-.1-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>WhatsApp';
       document.body.appendChild(fab); document.getElementById('mBar').style.display = 'none';
     }
