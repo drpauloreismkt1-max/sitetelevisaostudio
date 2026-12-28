@@ -55,7 +55,7 @@ section{padding:64px 0}
 .card h3{font-size:18px;font-weight:800;margin-top:14px}.card p{color:var(--muted);font-size:14.5px;margin-top:6px}
 .card ul{margin:12px 0 0;padding:0;list-style:none;font-size:14px;color:#d6d7dc}.card li{padding:4px 0 4px 22px;position:relative}.card li:before{content:"";position:absolute;left:2px;top:11px;width:10px;height:6px;border-left:2px solid var(--o2);border-bottom:2px solid var(--o2);transform:rotate(-45deg)}
 .price{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.price b{font-size:14px;color:var(--o1)}.price a{font-size:13px;font-weight:800;color:var(--text);opacity:.85}
-.pk{display:flex;flex-direction:column}.hrs{display:flex;gap:16px}.hrs span{display:flex;flex-direction:column;font-weight:800;color:var(--o1);font-size:16px}.hrs small{font-size:11px;color:var(--muted);font-weight:700}@media(min-width:760px){.g2{grid-template-columns:repeat(2,minmax(0,1fr))}}.pk.hot{border-color:rgba(255,122,0,.7);box-shadow:0 0 0 1px rgba(255,122,0,.35),0 20px 60px -30px rgba(255,122,0,.6)}
+.pk{display:flex;flex-direction:column}.hrs{display:flex;gap:14px;flex-wrap:wrap}.hrs span{display:flex;flex-direction:column;font-weight:800;color:var(--o1);font-size:16px}.hrs small{font-size:11px;color:var(--muted);font-weight:700}@media(min-width:760px){.g2{grid-template-columns:repeat(2,minmax(0,1fr))}}.pk.hot{border-color:rgba(255,122,0,.7);box-shadow:0 0 0 1px rgba(255,122,0,.35),0 20px 60px -30px rgba(255,122,0,.6)}
 .pk .tag{position:absolute;top:16px;right:16px;padding:4px 10px;border-radius:999px;background:var(--orange);color:#160700;font-size:11px;font-weight:800}
 .pk h3{font:400 18px/1.2 var(--display);margin-top:4px}.pk .for{color:var(--muted);font-size:13.5px;margin-top:6px}.pk ul{flex:1}.pk .btn{margin-top:18px;width:100%}
 .steps{counter-reset:s}.step{counter-increment:s}.step:before{content:counter(s,decimal-leading-zero);display:block;font:400 26px/1 var(--display);background:var(--orange);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:10px}
@@ -283,8 +283,8 @@ html{overflow-x:hidden}
     if (pr) {
       if (+pr.cut) P0.cut = +pr.cut;
       P0.planos = pr.planos || [];
-      if (pr.prods && pr.prods.length) P0.items = pr.prods.map(function (x) { return x.id === 'podcast' ? Object.assign({}, x, { p2: pr.p2 != null ? pr.p2 : x.p2, p4: pr.p4 != null ? pr.p4 : x.p4, incl: pr.incl || x.incl }) : x; });
-      else { if (pr.p2 != null) P0.items[0].p2 = pr.p2; if (pr.p4 != null) P0.items[0].p4 = pr.p4; if (pr.incl) P0.items[0].incl = pr.incl; }
+      if (pr.prods && pr.prods.length) P0.items = pr.prods.map(function (x) { return x.id === 'podcast' ? Object.assign({}, x, { p1: pr.p1 != null ? pr.p1 : x.p1, p2: pr.p2 != null ? pr.p2 : x.p2, p4: pr.p4 != null ? pr.p4 : x.p4, incl: pr.incl || x.incl }) : x; });
+      else { if (pr.p1 != null) P0.items[0].p1 = pr.p1; if (pr.p2 != null) P0.items[0].p2 = pr.p2; if (pr.p4 != null) P0.items[0].p4 = pr.p4; if (pr.incl) P0.items[0].incl = pr.incl; }
     }
     pr = P0;
     var L = {}; for (var k in DEF) L[k] = (lp && lp[k] != null) ? lp[k] : DEF[k];
@@ -298,14 +298,14 @@ html{overflow-x:hidden}
     set('heroTxt', hero.sub); set('svcT', L.svcTitle); set('svcL', L.svcLead); set('pkT', L.prodTitle); set('pkL', L.prodLead); set('orcT', L.orcTitle); set('orcL', L.orcLead);
     var svcs = pr.items.filter(function (x) { return x && x.name; });
     document.getElementById('svcGrid').innerHTML = svcs.map(function (x) {
-      var pz = show && (+x.p2 || +x.p4) ? '<span class="hrs"><span><small>2 horas</small>' + brl(x.p2) + '</span><span><small>4 horas</small>' + brl(x.p4) + '</span></span>' : '<b>Sob consulta</b>';
+      var pz = show && (+x.p1 || +x.p2 || +x.p4) ? '<span class="hrs">' + (+x.p1 ? '<span><small>1 hora</small>' + brl(x.p1) + '</span>' : '') + '<span><small>2 horas</small>' + brl(x.p2) + '</span><span><small>4 horas</small>' + brl(x.p4) + '</span></span>' : '<b>Sob consulta</b>';
       return '<article class="card pk reveal"><div class="ic">' + svg(PR_IC[x.id] || 'film') + '</div><h3>' + esc(x.name) + '</h3><p>' + esc(x.sub || '') + '</p><ul>' + lines(x.incl).map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul><div class="price">' + pz + '<a href="#orcamento" data-svc="' + esc(x.name) + '">Pedir orçamento</a></div></article>';
     }).join('');
     var pls = (pr.planos || []).filter(function (x) { return x && x.name; });
     document.getElementById('planos').style.display = pls.length ? '' : 'none';
     document.getElementById('plGrid').innerHTML = pls.map(function (pl) {
-      var pd = svcs.filter(function (x) { return x.id === pl.svc; })[0] || svcs[0] || {}, h = +pl.h === 4 ? 4 : 2, eps = Math.max(1, +pl.eps || 1);
-      var base = (+(h === 4 ? pd.p4 : pd.p2) || 0) * eps + Math.max(0, +pl.cuts || 0) * (+pr.cut || 0), val = +pl.fixo > 0 ? +pl.fixo : Math.round(base * (1 - Math.max(0, Math.min(90, +pl.desc || 0)) / 100));
+      var pd = svcs.filter(function (x) { return x.id === pl.svc; })[0] || svcs[0] || {}, h = +pl.h === 4 ? 4 : +pl.h === 1 ? 1 : 2, eps = Math.max(1, +pl.eps || 1);
+      var base = (+pd['p' + h] || 0) * eps + Math.max(0, +pl.cuts || 0) * (+pr.cut || 0), val = +pl.fixo > 0 ? +pl.fixo : Math.round(base * (1 - Math.max(0, Math.min(90, +pl.desc || 0)) / 100));
       var pz = show && val > 0 ? brl(val) + ' <small style="color:var(--muted);font-weight:700">/mês</small>' : 'Sob consulta';
       return '<article class="card pk hot reveal"><span class="tag">Mensal</span><h3>' + esc(pl.name) + '</h3><p class="for">' + eps + (eps > 1 ? ' gravações' : ' gravação') + ' de ' + h + 'h por mês · ' + esc(pd.name || '') + (+pl.cuts ? ' + ' + (+pl.cuts) + ' cortes' : '') + '</p><ul>' + lines(pl.items).map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul><div class="price"><b>' + pz + '</b><a href="#orcamento" data-svc="' + esc(pl.name) + '">Pedir orçamento</a></div></article>';
     }).join('');
@@ -317,7 +317,7 @@ html{overflow-x:hidden}
     document.getElementById('cmpTab').innerHTML = '<thead><tr><th scope="col">Produto</th>' + cps.map(function (x) { return '<th scope="col">' + esc(x.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       '<tr><th scope="row">Para quem é</th>' + cps.map(function (x) { return '<td class="para">' + esc(para[x.id] || '') + '</td>'; }).join('') + '</tr>' +
       rowsC.map(function (r) { return '<tr><th scope="row">' + r[0] + '</th>' + cps.map(function (x) { return '<td>' + mark(CM[x.id][r[1]]) + '</td>'; }).join('') + '</tr>'; }).join('') +
-      (show ? '<tr><th scope="row">2 horas</th>' + cps.map(function (x) { return '<td class="pz">' + (+x.p2 ? brl(x.p2) : 'Sob consulta') + '</td>'; }).join('') + '</tr><tr><th scope="row">4 horas</th>' + cps.map(function (x) { return '<td class="pz">' + (+x.p4 ? brl(x.p4) : 'Sob consulta') + '</td>'; }).join('') + '</tr>' : '') + '</tbody>';
+      (show && cps.some(function (x) { return +x.p1; }) ? '<tr><th scope="row">1 hora</th>' + cps.map(function (x) { return '<td class="pz">' + (+x.p1 ? brl(x.p1) : '—') + '</td>'; }).join('') + '</tr>' : '') + (show ? '<tr><th scope="row">2 horas</th>' + cps.map(function (x) { return '<td class="pz">' + (+x.p2 ? brl(x.p2) : 'Sob consulta') + '</td>'; }).join('') + '</tr><tr><th scope="row">4 horas</th>' + cps.map(function (x) { return '<td class="pz">' + (+x.p4 ? brl(x.p4) : 'Sob consulta') + '</td>'; }).join('') + '</tr>' : '') + '</tbody>';
     document.getElementById('comparar').style.display = cps.length > 1 ? '' : 'none';
     set('locT', L.locTitle); set('locNote', L.locNote); document.getElementById('locNote').style.display = L.locNote ? '' : 'none';
     var cut = +pr.cut || 0, pk = [
