@@ -370,6 +370,8 @@ window.TVS_PANEL_START = function () {
     });
     (P.extras || []).forEach(function (x) { if (x[0] === 'Comercial na TV do Início (1 mês)') x[0] = 'Anúncio na TV Principal (1 mês)'; if (x[0] === 'Comercial em todos os espaços (1 mês)') x[0] = 'Anúncio nos 4 espaços publicitários (1 mês)'; });
   }
+  var LP_OLD = {"svcTitle": "Tudo o que sua marca precisa para aparecer bem em vídeo", "svcLead": "Escolha um serviço ou combine vários. Cada projeto recebe um orçamento sob medida.", "prodTitle": "Presença constante em vídeo, sem dor de cabeça", "prodLead": "Para quem quer publicar toda semana. A gente grava, edita e entrega pronto para postar.", "faq": [{"q": "Preciso levar equipamento?", "a": "Não. O estúdio já tem câmeras, microfones, iluminação, cenário e equipe técnica. Você só traz o conteúdo e a vontade de gravar."}, {"q": "Quanto tempo leva para receber o vídeo editado?", "a": "Depende do tamanho do projeto. Gravações simples, como podcast e cortes, costumam ser entregues em poucos dias. O prazo exato vem no orçamento."}, {"q": "Vocês fazem o roteiro?", "a": "Sim. Podemos criar o roteiro, a pauta e as perguntas da entrevista, ou trabalhar em cima do material que você já tem."}, {"q": "Atendem médicos e clínicas?", "a": "Sim. Os vídeos de saúde são produzidos respeitando as normas de publicidade médica do Conselho Federal de Medicina: conteúdo educativo, sem promessa de resultado e sem sensacionalismo."}, {"q": "Meu vídeo pode passar na TV?", "a": "Sim, nos pacotes que incluem exibição. O conteúdo entra na programação da Televisão Studio e pode ganhar matéria no portal de notícias."}, {"q": "Como funciona o pagamento?", "a": "Os valores e as condições de pagamento são combinados no orçamento, de acordo com o serviço escolhido."}], "hero.kick": "Produtora\nEstúdio de gravação\nCanal de TV", "hero.sub": "Podcast, entrevistas, comerciais e vídeos para redes sociais gravados num estúdio de verdade, com equipe de TV, e com a força de um portal de notícias e de um canal de televisão para divulgar."};
+  function lpUp(L, N) { Object.keys(LP_OLD).forEach(function (k) { var ks = k.split('.'), o = L, n = N; if (ks.length > 1) { o = L[ks[0]] || {}; n = N[ks[0]]; k = ks[1]; } if (o && JSON.stringify(o[k]) === JSON.stringify(LP_OLD[ks.join('.')])) o[k] = JSON.parse(JSON.stringify(n[k])); }); return L; }
   function pkClone(o) { return JSON.parse(JSON.stringify(o)); }
   function pkDraft() {
     if (!ST.pkD) {
@@ -377,7 +379,7 @@ window.TVS_PANEL_START = function () {
       ST.pkD = { pacotes: pkClone(c.propPacotes || PK_DEF), podcast: pkClone(c.propPodcast || PC_DEF) };
       ST.pkD.podcast.contact = ST.pkD.pacotes.contact;
       pcProds(ST.pkD.podcast);
-      ST.pkD.studio = Object.assign(pkClone(LP_DEF), pkClone(c.studioLp || {})); ST.pkD.studio.hero = Object.assign(pkClone(LP_DEF.hero), ST.pkD.studio.hero || {});
+      ST.pkD.studio = Object.assign(pkClone(LP_DEF), pkClone(c.studioLp || {})); ST.pkD.studio.hero = Object.assign(pkClone(LP_DEF.hero), ST.pkD.studio.hero || {}); lpUp(ST.pkD.studio, LP_DEF);
       pkSpaces(ST.pkD.pacotes);
       if (!ST.pkD.pacotes.places || ST.pkD.pacotes.places.some(function (x) { return ['TV Principal', 'Vitrine Notícias', 'Rodapé da Matéria', 'Vitrine Ao vivo'].indexOf(x[0]) < 0; })) ST.pkD.pacotes.places = pkClone(PK_DEF.places);
       spPk(ST.pkD.pacotes);
