@@ -78,7 +78,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--o2)}
 footer{padding:36px 0 120px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}footer .row{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between}footer a{color:var(--text)}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;align-items:center;gap:10px;padding:0 20px;height:56px;border-radius:999px;background:#25d366;color:#05240f;font-weight:800;box-shadow:0 14px 40px -12px rgba(37,211,102,.7)}.fab svg{width:24px;height:24px}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:39;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.85);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;gap:10px}.bar .btn{flex:1;min-height:48px}
-@media(min-width:720px){.bar{display:none}}
+@media(min-width:720px){.bar{display:none}}@media(max-width:719px){.fab{display:none!important}}
+.shr{flex:none;width:52px;min-height:52px;border-radius:16px;border:1px solid var(--line-2,rgba(255,255,255,.18));background:rgba(255,255,255,.06);color:#fff;display:grid;place-items:center;cursor:pointer}.shr svg{width:22px;height:22px}
+.toast-s{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;background:#17171a;color:#fff;border:1px solid rgba(255,255,255,.15);padding:12px 18px;border-radius:14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .exr{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px}.exr:last-child{border-bottom:0}.exr b{color:var(--o1);white-space:nowrap}.exr small{display:block;color:var(--muted);font-size:12.5px}
 .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}.reveal.in{opacity:1;transform:none}
 /* abertura no estilo da capa da proposta */
@@ -241,10 +243,10 @@ html{overflow-x:hidden}
 
 <footer><div class="wrap">
   <div class="row"><div><b style="color:var(--text)">Televisão Studio</b><br><span id="ftInfo">Produtora, estúdio de gravação e canal de TV.</span></div>
-  <div><a href="/">Portal de notícias</a> · <a href="#orcamento">Orçamento</a></div></div>
+  <div><a href="/">Portal de notícias</a> · <a href="#orcamento">Orçamento</a> · <a href="#" data-share>Compartilhar esta página</a></div></div>
 </div></footer>
 
-<div class="bar" id="mBar"><a class="btn btn-o" href="#orcamento">Pedir orçamento</a></div>
+<div class="bar" id="mBar"><button type="button" class="shr" data-share aria-label="Compartilhar esta página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><a class="btn btn-o" href="#orcamento">Pedir orçamento</a></div>
 
 <script>
 (function () {
@@ -424,6 +426,17 @@ html{overflow-x:hidden}
     document.addEventListener('fullscreenchange', function fc() { if (!document.fullscreenElement) { document.removeEventListener('fullscreenchange', fc); close(); } });
     box.addEventListener('click', function (ev) { if (ev.target === box || ev.target.closest('.lb-x')) close(); });
   });
+  // compartilhar a página (no celular abre o menu de compartilhar do aparelho; sem ele, copia o link)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-share]'); if (!b) return;
+    e.preventDefault();
+    var url = 'https://portaltelevisaostudio.com.br/studio/', title = 'Televisão Studio · Estúdio de gravação em Goiânia', text = 'Grave seu podcast, programa e conteúdos para as redes com qualidade de televisão.';
+    trk('share');
+    var msg = function (t) { var d = document.createElement('div'); d.className = 'toast-s'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); };
+    if (navigator.share) { navigator.share({ title: title, text: text, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { msg('Link copiado. É só colar e enviar.'); }, function () { window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank', 'noopener'); }); return; }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank', 'noopener');
+  });
   function fill(c) {
     var s = (c && c.settings) || {};
     var wa = real(s.whatsapp, /^(11999990000|0+)$/).replace(/\D/g, '');
@@ -433,7 +446,7 @@ html{overflow-x:hidden}
       document.getElementById('orcamento').style.display = 'none';
       Array.prototype.forEach.call(document.querySelectorAll('a[href="#orcamento"]'), function (x) { x.setAttribute('rel', 'noopener'); });
       var fab = document.createElement('a'); fab.className = 'fab'; fab.href = link; fab.target = '_blank'; fab.rel = 'noopener'; fab.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.1-4.7-4-4.9-4.2-.1-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>WhatsApp';
-      document.body.appendChild(fab); document.getElementById('mBar').style.display = 'none';
+      document.body.appendChild(fab);
     }
     var la = addr || 'Rua 10, nº 250, Qd. B-6, Lt. 5/9, 2º andar, Sala 202, Ed. Trade Center, Setor Oeste, Goiânia - GO, CEP 74120-020';
     var lq = encodeURIComponent(la.replace(/,?\s*Sala \d+/i, '').replace(/,?\s*\d+º andar/i, ''));
