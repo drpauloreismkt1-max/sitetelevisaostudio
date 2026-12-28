@@ -383,10 +383,11 @@ html{overflow-x:hidden}
     var a = e.target.closest && e.target.closest('a.shot[data-lb]'); if (!a) return;
     var v = a.getAttribute('data-lb'), mu = a.hasAttribute('data-mute'); if (!v) return;
     e.preventDefault();
+    var iph = /iPhone|iPod/.test(navigator.userAgent);
     var box = document.createElement('div'); box.className = 'lb';
     box.innerHTML = '<button type="button" class="lb-x" aria-label="Fechar">✕</button><div class="lb-s">' + (v.indexOf('yt:') === 0
-      ? '<iframe src="https://www.youtube.com/embed/' + esc(v.slice(3)) + '?autoplay=1&playsinline=1&rel=0&modestbranding=1' + (mu ? '&mute=1' : '') + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="Vídeo"></iframe>'
-      : '<video src="' + esc(v) + '" controls autoplay playsinline' + (mu ? ' muted' : '') + ' controlslist="nodownload"></video>') + '</div>';
+      ? '<iframe src="https://www.youtube.com/embed/' + esc(v.slice(3)) + '?autoplay=1&playsinline=' + (iph ? '0' : '1') + '&rel=0&modestbranding=1' + (mu ? '&mute=1' : '') + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="Vídeo"></iframe>'
+      : '<video src="' + esc(v) + '" controls' + (iph ? '' : ' autoplay playsinline') + (mu ? ' muted' : '') + ' controlslist="nodownload"></video>') + '</div>';
     document.body.appendChild(box); document.body.style.overflow = 'hidden';
     var vv = box.querySelector('video'); if (vv && mu) { vv.muted = true; vv.addEventListener('volumechange', function () { if (!vv.muted) vv.muted = true; }); }
     var close = function () { if (!box.isConnected) return; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) {} box.remove(); document.body.style.overflow = ''; };
@@ -399,10 +400,13 @@ html{overflow-x:hidden}
         if (rq) { var r = rq.call(el); if (r && r.catch) r.catch(function () {}); }
       } catch (er) {}
     };
-    if (vv) {
-      if (vv.webkitEnterFullscreen && !vv.requestFullscreen) { try { vv.webkitEnterFullscreen(); fsTried = true; } catch (er) {} vv.addEventListener('loadedmetadata', function () { if (!fsTried) goFs(); else if (!vv.webkitDisplayingFullscreen) { fsTried = false; goFs(); } }); vv.addEventListener('webkitendfullscreen', close); }
-      else goFs();
-    } else goFs();
+    if (vv && iph) {
+      // no iPhone, vídeo sem "playsinline" tocado no próprio toque abre direto no player de tela cheia do aparelho
+      vv.addEventListener('webkitendfullscreen', close);
+      try { var pp = vv.play(); if (pp && pp.catch) pp.catch(function () {}); } catch (er) {}
+      try { if (vv.webkitEnterFullscreen) vv.webkitEnterFullscreen(); } catch (er) {}
+    } else if (vv && vv.webkitEnterFullscreen && !vv.requestFullscreen) { vv.addEventListener('webkitendfullscreen', close); try { vv.play(); vv.webkitEnterFullscreen(); } catch (er) {} }
+    else goFs();
     document.addEventListener('fullscreenchange', function fc() { if (!document.fullscreenElement) { document.removeEventListener('fullscreenchange', fc); close(); } });
     box.addEventListener('click', function (ev) { if (ev.target === box || ev.target.closest('.lb-x')) close(); });
   });
