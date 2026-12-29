@@ -1631,7 +1631,7 @@ switch ($a) {
       foreach (($st['content']['news'] ?? []) as $n) {
         if ((int)($n['created'] ?? 0) < time() - 30 * 3600) continue;
         if (isset($A['rev'][$n['id'] ?? ''])) continue;
-        $rec[] = ['id' => $n['id'], 'publicada' => date('c', (int)$n['created']), 'ed' => $n['ed'] ?? '', 'departamento' => ($n['dep'] ?? '') === 'pr' ? 'Dr. Paulo Reis' : (($n['ed'] ?? '') === 'sertanejo' ? 'Sertanejo & Rodeio' : (($n['auto'] ?? '') === 'bm' ? 'Brasília e Mundo' : 'Redação')), 'plantao' => !empty($n['plantao']), 'title' => $n['title'] ?? '', 'description' => $n['description'] ?? '', 'body' => $n['body'] ?? '', 'url' => admUrl((string)$n['id'], (string)($n['title'] ?? ''))];
+        $rec[] = ['id' => $n['id'], 'publicada' => date('c', (int)$n['created']), 'ed' => $n['ed'] ?? '', 'departamento' => ($n['dep'] ?? '') === 'pr' ? 'Dr. Paulo Reis' : (($n['dep'] ?? '') === 'sb' ? 'Saúde & Bem-estar (revisão prioritária)' : (($n['dep'] ?? '') === 'dm2' ? 'DM2 em foco' : (($n['ed'] ?? '') === 'sertanejo' ? 'Sertanejo & Rodeio' : (($n['auto'] ?? '') === 'bm' ? 'Brasília e Mundo' : 'Redação')))), 'plantao' => !empty($n['plantao']), 'title' => $n['title'] ?? '', 'description' => $n['description'] ?? '', 'body' => $n['body'] ?? '', 'url' => admUrl((string)$n['id'], (string)($n['title'] ?? ''))];
         if (count($rec) >= 40) break;
       }
       $d0 = stRead('d-' . $now->format('Y-m-d')); $d1 = stRead('d-' . (clone $now)->modify('-1 day')->format('Y-m-d'));
