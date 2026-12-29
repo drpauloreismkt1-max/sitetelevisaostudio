@@ -8,7 +8,7 @@ if ($ed !== '' && isset(TVS_EDS[$ed])) $all = array_values(array_filter($all, fn
 $pages = max(1, (int)ceil(count($all) / $per)); if ($pg > $pages) $pg = $pages;
 $qs = fn($p) => '/noticias.php' . ($ed !== '' || $p > 1 ? '?' . http_build_query(array_filter(['ed' => $ed, 'p' => $p > 1 ? $p : null])) : '');
 $name = tvs_name();
-$title = ($ed !== '' ? TVS_EDS[$ed] . ' — ' : '') . 'Notícias de Goiás e do Brasil | ' . $name . ($pg > 1 ? ' — página ' . $pg : '');
+$title = ($ed !== '' ? TVS_EDS[$ed] . ' — ' : '') . 'Notícias de Goiás e do Brasil | TV Studio · ' . $name . ($pg > 1 ? ' — página ' . $pg : '');
 $desc = 'Últimas notícias de Goiânia, Aparecida, Goiás, Brasília e do mundo, com crédito às fontes. ' . $name . '.';
 tvs_head($title, $desc, tvs_site() . $qs($pg), tvs_site() . '/compartilhar.jpg', 'website', '', tvs_portal_on());
 

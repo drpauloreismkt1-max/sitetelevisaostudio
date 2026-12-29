@@ -40,7 +40,7 @@ $extra = '<meta property="article:published_time" content="' . h(tvs_iso($create
   '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>' .
   '<script type="application/ld+json">' . json_encode($crumbs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
 
-tvs_head($title . ' | ' . $name, $desc, $canon, $img, 'article', $extra);
+tvs_head($title . ' | TV Studio', $desc, $canon, $img, 'article', $extra);
 
 $paras = '';
 foreach (preg_split('/\n+/', (string)($n['body'] ?? '')) as $p) {
