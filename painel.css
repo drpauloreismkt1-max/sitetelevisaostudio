@@ -1313,3 +1313,11 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .dpt-b{flex:none;border:1px solid var(--line-2);background:var(--surface-2);color:var(--muted);font:700 13px var(--body);padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;min-height:36px}
 .dpt-b:hover{color:var(--text);border-color:rgba(255,122,0,.5)}
 .dpt-b.on{background:linear-gradient(135deg,#ffb300,#ff7a00 55%,#ff3d00);color:#111;border-color:transparent;box-shadow:0 4px 14px rgba(255,122,0,.35)}
+.sb-navbtn{position:relative;margin:6px 0 !important;background:linear-gradient(135deg,#067a4a,#19c37d 55%,#7cf0b9) !important;color:#fff !important;border:1px solid rgba(255,255,255,.25) !important}
+.sb-navbtn small{display:block;font-size:11px;font-weight:600;opacity:.88;line-height:1.1}
+.sb-navbtn>span:first-of-type{display:flex;flex-direction:column;align-items:flex-start;text-align:left;flex:1}
+.sb-navbtn svg{color:#fff !important;stroke:#fff !important;fill:none !important}
+.sb-navbtn[aria-current=page]{outline:2px solid #fff;outline-offset:2px}
+.sb-homebtn{background:linear-gradient(135deg,#067a4a,#19c37d 55%,#7cf0b9) !important;box-shadow:0 10px 30px rgba(25,195,125,.35) !important}
+.sb-homebtn .go{color:#067a4a !important}
+.sb-hero{background:radial-gradient(600px 260px at 100% 0,rgba(25,195,125,.32),transparent 70%),radial-gradient(500px 240px at 0 100%,rgba(255,122,0,.18),transparent 70%),var(--surface-1,#0d0d10) !important}
