@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/seo-base.php';
 
 $q = (string)($_GET['n'] ?? '');
+if (trim($q) === '') { header('Location: ' . tvs_site() . '/noticias.php', true, 301); exit; } // endereço sem matéria: leva à lista de notícias
 $n = $q !== '' ? tvs_find($q) : null;
 if (!$n) tvs_404((bool)preg_match('/(^|-)[a-f0-9]{12}$/', $q)); // endereço de matéria com código válido que não existe mais = retirada do ar (410)
 
