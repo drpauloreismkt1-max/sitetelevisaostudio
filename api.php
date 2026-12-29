@@ -1725,7 +1725,9 @@ switch ($a) {
     if ($pc) {
       $cr = ['cut' => $pc['cut'] ?? null, 'p1' => $pc['p1'] ?? null, 'p2' => $pc['p2'] ?? null, 'p4' => $pc['p4'] ?? null, 'incl' => (string)($pc['incl'] ?? ''), 'prods' => null];
       $cr['planos'] = array_values(array_map(fn($x) => ['name' => (string)($x['name'] ?? ''), 'svc' => (string)($x['svc'] ?? 'podcast'), 'eps' => (int)($x['eps'] ?? 1), 'h' => (int)($x['h'] ?? 2), 'cuts' => (int)($x['cuts'] ?? 0), 'desc' => (float)($x['desc'] ?? 0), 'fixo' => (float)($x['fixo'] ?? 0), 'items' => (string)($x['items'] ?? '')], array_filter((array)($pc['planos'] ?? []), fn($x) => is_array($x) && !empty($x['lp']))));
-      if (is_array($pc['prods'] ?? null)) $cr['prods'] = array_values(array_map(fn($x) => ['id' => (string)($x['id'] ?? ''), 'name' => (string)($x['name'] ?? ''), 'sub' => (string)($x['sub'] ?? ''), 'incl' => (string)($x['incl'] ?? ''), 'p1' => $x['p1'] ?? 0, 'p2' => $x['p2'] ?? 0, 'p4' => $x['p4'] ?? 0], array_filter((array)$pc['prods'], 'is_array')));
+      if (is_array($pc['prods'] ?? null)) $cr['prods'] = array_values(array_map(fn($x) => ['id' => (string)($x['id'] ?? ''), 'name' => (string)($x['name'] ?? ''), 'sub' => (string)($x['sub'] ?? ''), 'incl' => (string)($x['incl'] ?? ''), 'p1' => $x['p1'] ?? 0, 'p2' => $x['p2'] ?? 0, 'p4' => $x['p4'] ?? 0], array_filter((array)$pc['prods'], fn($x) => is_array($x) && (($x['id'] ?? '') !== 'videoaulas' || !empty($x['on'])))));
+      $vaOn = false; foreach ((array)($pc['prods'] ?? []) as $x) if (is_array($x) && ($x['id'] ?? '') === 'videoaulas' && !empty($x['on'])) $vaOn = true;
+      if (!$vaOn) $cr['planos'] = array_values(array_filter($cr['planos'], fn($x) => $x['svc'] !== 'videoaulas')); // Videoaulas desativado: produto e plano saem da landing page
     }
     out(['ok' => true, 'lp' => is_array($c['studioLp'] ?? null) ? $c['studioLp'] : null, 'criativo' => $cr]);
 
