@@ -1460,6 +1460,28 @@ switch ($a) {
 
 
   /* ---------- Agentes de IA: entregam rascunhos na fila do painel ---------- */
+  case 'arte_renomear':
+    // dá nome novo às capas SVG do portal já recoloridas, para o celular do leitor não mostrar a versão antiga guardada (cache)
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    $res = locked(function () {
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+      if (!is_array($st) || !isset($st['content'])) return ['err' => 'Estado indisponível.'];
+      $map = []; $n2 = 0;
+      foreach ($st['content']['news'] as &$n) {
+        $f = (string)($n['file'] ?? '');
+        if (!preg_match('~^uploads/(\d{4}-\d{2})/((?:au|sj|pr|dm|sb|fm|cu)[\w]*)-[a-f0-9]+\.svg$~', $f, $m) || !is_file(__DIR__ . '/' . $f)) continue;
+        $c = (string)file_get_contents(__DIR__ . '/' . $f); if (!str_contains($c, 'url(#f)')) continue; // só as que já estão na cor nova
+        if (!isset($map[$f])) { $nf = 'uploads/' . $m[1] . '/' . $m[2] . '-' . bin2hex(random_bytes(6)) . '.svg'; if (@file_put_contents(__DIR__ . '/' . $nf, $c) === false) continue; @chmod(__DIR__ . '/' . $nf, 0644); $map[$f] = $nf; $n2++; }
+        $n['file'] = $map[$f];
+      } unset($n);
+      foreach (($pb['news'] ?? []) as $i => $n) if (isset($map[$n['file'] ?? ''])) $pb['news'][$i]['file'] = $map[$n['file']];
+      wr('estado', $st); wr('publico', $pb); $rv = bump();
+      return ['n' => $n2, 'rev' => $rv];
+    });
+    if (!empty($res['err'])) fail($res['err'], 409);
+    out(['ok' => true, 'renomeadas' => $res['n'], 'rev' => $res['rev']]);
+
   case 'arte_refazer':
     // refaz, no mesmo arquivo, as capas SVG geradas pelo portal com a cor do departamento e apaga os JPG 1200×675 para a equipe de imagens gerar de novo (pedido do dono em 30/12/2026)
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
