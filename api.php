@@ -265,20 +265,52 @@ function autoSens(array $d): bool {
   return (bool)preg_match('/\b(crime|criminos|homic[ií]d|assassin|latroc[ií]n|feminic[ií]d|estupr|abuso sexual|tr[aá]fico|fac[cç][aã]o|pres[oa]s?\b|pris[aã]o|detid[oa]|flagrante|investiga|inqu[eé]rito|indiciad|den[uú]ncia|denunciad|acusad|acusa[cç]|r[eé]u\b|condenad|processad|processo (judicial|criminal)|a[cç][aã]o (civil|penal)|opera[cç][aã]o (policial|da pol[ií]cia)|pol[ií]cia (civil|federal|militar)|mandado|busca e apreens|corrup[cç]|propina|lavagem de dinheiro|fraude|golpe|furto|roubo|assalt|sequestr|tiroteio|baleado|esfaquead|agress|viol[eê]ncia|stf|stj|tribunal|juiz|ju[ií]za|julgament|liminar|minist[eé]rio p[uú]blico|mp-go|mpf|delegad|pf\b|cpi\b|improbidade|cassa[cç])/u', $t);
 }
 /** arte própria (sem foto): fundo da marca, editoria e título */
-function autoArte(string $title, string $tag, string $linha = '', string $pre = 'au'): string {
-  global $UP;
+/* ---------- Capas das matérias com a cor de cada departamento (aprovado pelo dono em 30/12/2026); a marca TELEVISÃO STUDIO continua laranja em todas ---------- */
+// dep => [fundo A, fundo B, brilho, faixa cor 1, faixa cor 2, texto da faixa]
+const ART_TEMAS = [
+  'rd'  => ['#221308', '#080605', '#ff7a00', '#ffb300', '#ff7a00', '#160700'],
+  'pl'  => ['#280806', '#0a0404', '#ff2d14', '#ff5a28', '#dc1414', '#ffffff'],
+  'bm'  => ['#0a1028', '#04060e', '#285adc', '#e9c46a', '#c9a227', '#0e0a00'],
+  'sj'  => ['#241408', '#0a0704', '#c87828', '#f0be6e', '#a05c1e', '#ffffff'],
+  'pr'  => ['#180e2c', '#07050e', '#8b6bff', '#beaaff', '#6e50f0', '#ffffff'],
+  'dm2' => ['#08162e', '#04070e', '#2f8cff', '#5fd3ff', '#0b4fd6', '#ffffff'],
+  'sb'  => ['#062218', '#040a08', '#19c37d', '#7cf0b9', '#067a4a', '#ffffff'],
+  'fm'  => ['#1e0824', '#0a0512', '#ff2d87', '#ff2d87', '#b43cff', '#ffffff'],
+  'cul' => ['#061e20', '#04090a', '#14b8a6', '#6ee7d2', '#0d8076', '#ffffff'],
+];
+/** departamento de uma matéria publicada (para a cor da capa) */
+function artDep(array $n): string {
+  if (!empty($n['plantao'])) return 'pl';
+  $d = (string)($n['dep'] ?? '');
+  if (in_array($d, ['pr', 'sj', 'dm2', 'sb', 'fm', 'cul'], true)) return $d;
+  if ($d === 'bm' || ($n['auto'] ?? '') === 'bm' || !empty($n['bm'])) return 'bm';
+  if (($n['ed'] ?? '') === 'sertanejo') return 'sj';
+  return 'rd';
+}
+/** SVG 1200×675 da capa: fundo, brilho, faixa e linha de rodapé na cor do departamento */
+function artSvg(string $title, string $tag, string $linha, string $dep): string {
+  $T = ART_TEMAS[$dep] ?? ART_TEMAS['rd'];
   $e = fn($t) => htmlspecialchars($t, ENT_QUOTES | ENT_XML1, 'UTF-8');
   $w = []; $l = '';
   foreach (preg_split('/\s+/u', trim($title)) as $p) { if (mb_strlen($l . ' ' . $p) > 26 && $l !== '') { $w[] = $l; $l = $p; } else $l = trim($l . ' ' . $p); }
   if ($l !== '') $w[] = $l; $w = array_slice($w, 0, 4);
   $y = 330 - (count($w) - 1) * 34; $t = '';
   foreach ($w as $i => $x) $t .= '<text x="70" y="' . ($y + $i * 70) . '" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="700" fill="#ffffff">' . $e($x) . '</text>';
-  $tw = max(220, 40 + mb_strlen($tag) * 17);
-  $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#221308"/><stop offset=".55" stop-color="#0d0b0a"/><stop offset="1" stop-color="#050505"/></linearGradient><radialGradient id="s" cx="1" cy="0" r="1"><stop offset="0" stop-color="#ff8a00" stop-opacity=".5"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></radialGradient></defs>' .
-    '<rect width="1200" height="675" fill="url(#g)"/><rect width="1200" height="675" fill="url(#s)"/><rect x="0" y="655" width="1200" height="20" fill="#ff7a00"/>' .
-    '<rect x="70" y="80" width="' . $tw . '" height="56" rx="28" fill="#ff7a00"/><text x="' . (70 + $tw / 2) . '" y="117" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" letter-spacing="2" fill="#160700">' . $e(mb_strtoupper($tag)) . '</text>' .
+  $tag = mb_strtoupper($tag); $tw = max(220, 40 + mb_strlen($tag) * 17);
+  $deco = $dep === 'sj' ? '<g opacity=".16" fill="none" stroke="' . $T[3] . '" stroke-width="10"><path d="M930 470c40-120 140-170 200-150"/><path d="M890 560c60-170 200-240 280-210"/><circle cx="1040" cy="190" r="70"/></g>' : '';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675"><defs>' .
+    '<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' . $T[0] . '"/><stop offset="1" stop-color="' . $T[1] . '"/></linearGradient>' .
+    '<radialGradient id="s" cx=".92" cy="0" r=".75"><stop offset="0" stop-color="' . $T[2] . '" stop-opacity=".62"/><stop offset="1" stop-color="' . $T[2] . '" stop-opacity="0"/></radialGradient>' .
+    '<linearGradient id="f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="' . $T[3] . '"/><stop offset="1" stop-color="' . $T[4] . '"/></linearGradient></defs>' .
+    '<rect width="1200" height="675" fill="url(#g)"/><rect width="1200" height="675" fill="url(#s)"/>' . $deco . '<rect x="0" y="655" width="1200" height="20" fill="url(#f)"/>' .
+    '<rect x="70" y="80" width="' . $tw . '" height="56" rx="28" fill="url(#f)"/><text x="' . (70 + $tw / 2) . '" y="117" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" letter-spacing="2" fill="' . $T[5] . '">' . $e($tag) . '</text>' .
     $t . ($linha !== '' ? '<text x="70" y="600" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#ffb300">' . $e(mb_substr($linha, 0, 60)) . '</text>' : '') .
-    '<text x="1130" y="625" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" letter-spacing="4" fill="#c9cbd1">TELEVISÃO STUDIO</text></svg>';
+    '<text x="1130" y="625" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" letter-spacing="4" fill="#ff9a1f">TELEVISÃO STUDIO</text></svg>';
+}
+function autoArte(string $title, string $tag, string $linha = '', string $pre = 'au', string $dep = ''): string {
+  global $UP;
+  if ($dep === '') $dep = ['Saúde & Bem-estar' => 'sb', 'Famosos & TV' => 'fm', 'DM2 em foco' => 'dm2', 'Dr. Paulo Reis' => 'pr', 'Saúde' => 'pr', 'Agenda Cultural' => 'cul', 'Cinema & Teatro' => 'cul'][$tag] ?? 'rd';
+  $svg = artSvg($title, $tag, $linha, $dep);
   $sub = date('Y-m'); if (!is_dir("$UP/$sub")) { @mkdir("$UP/$sub", 0755, true); @file_put_contents("$UP/$sub/index.html", ''); }
   $name = $pre . '-' . bin2hex(random_bytes(6)) . '.svg';
   if (file_put_contents("$UP/$sub/$name", $svg) === false) return '';
@@ -411,7 +443,7 @@ function autoRun(): void {
       }
       if (!$pick) continue;
       $d = $pick['d']; $nid = bin2hex(random_bytes(6)); $edN = AUTO_EDS[$d['ed']];
-      $file = autoArte((string)$d['title'], $edN);
+      $file = autoArte((string)$d['title'], $edN, '', 'au', $pl ? 'pl' : ($dep === 'bm' ? 'bm' : 'rd'));
       $body = semAvisoIA((string)$d['body']) . (!empty($d['sources']) ? "\nFontes: " . implode('; ', (array)$d['sources']) . '.' : '') . "\nTexto produzido com apoio de inteligência artificial e revisado pela redação da Televisão Studio.";
       $n = ['id' => $nid, 'created' => time(), 'ed' => $d['ed'], 'title' => $d['title'], 'description' => $d['description'] ?? '', 'body' => $body, 'plantao' => $pl, 'head' => false, 'author' => '', 'editor' => '', 'sponsored' => false,
         'video' => $d['video'] ?? '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'auto' => $dep] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
@@ -872,18 +904,7 @@ function sjAgenda(bool $all = false): array {
 /** arte própria da matéria (sem foto de artista): fundo da marca, selo e título */
 function sjArte(string $title, string $linha): string {
   global $UP;
-  $e = fn($t) => htmlspecialchars($t, ENT_QUOTES | ENT_XML1, 'UTF-8');
-  $w = []; $l = '';
-  foreach (preg_split('/\s+/u', trim($title)) as $p) { if (mb_strlen($l . ' ' . $p) > 26 && $l !== '') { $w[] = $l; $l = $p; } else $l = trim($l . ' ' . $p); }
-  if ($l !== '') $w[] = $l; $w = array_slice($w, 0, 4);
-  $y = 330 - (count($w) - 1) * 34; $t = '';
-  foreach ($w as $i => $x) $t .= '<text x="70" y="' . ($y + $i * 70) . '" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="700" fill="#ffffff">' . $e($x) . '</text>';
-  $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1606"/><stop offset=".55" stop-color="#0d0b0a"/><stop offset="1" stop-color="#050505"/></linearGradient><radialGradient id="s" cx="1" cy="0" r="1"><stop offset="0" stop-color="#ff8a00" stop-opacity=".55"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></radialGradient></defs>' .
-    '<rect width="1200" height="675" fill="url(#g)"/><rect width="1200" height="675" fill="url(#s)"/>' .
-    '<g opacity=".16" fill="none" stroke="#ffb300" stroke-width="10"><path d="M930 470c40-120 140-170 200-150"/><path d="M890 560c60-170 200-240 280-210"/><circle cx="1040" cy="190" r="70"/></g>' .
-    '<rect x="70" y="80" width="400" height="56" rx="28" fill="#ff7a00"/><text x="270" y="117" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" letter-spacing="2" fill="#160700">SERTANEJO &amp; RODEIO</text>' .
-    $t . ($linha !== '' ? '<text x="70" y="600" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#ffb300">' . $e(mb_substr($linha, 0, 60)) . '</text>' : '') .
-    '<text x="1130" y="625" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" letter-spacing="4" fill="#c9cbd1">TELEVISÃO STUDIO</text></svg>';
+  $svg = artSvg($title, 'Sertanejo & Rodeio', $linha, 'sj');
   $sub = date('Y-m'); if (!is_dir("$UP/$sub")) { @mkdir("$UP/$sub", 0755, true); @file_put_contents("$UP/$sub/index.html", ''); }
   $name = 'sj-' . bin2hex(random_bytes(6)) . '.svg';
   if (file_put_contents("$UP/$sub/$name", $svg) === false) return '';
@@ -1439,6 +1460,28 @@ switch ($a) {
 
 
   /* ---------- Agentes de IA: entregam rascunhos na fila do painel ---------- */
+  case 'arte_refazer':
+    // refaz, no mesmo arquivo, as capas SVG geradas pelo portal com a cor do departamento e apaga os JPG 1200×675 para a equipe de imagens gerar de novo (pedido do dono em 30/12/2026)
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    require_once __DIR__ . '/seo-base.php';
+    $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $svgs = 0; $jpgs = 0; $vistos = [];
+    foreach (($st['content']['news'] ?? []) as $n) {
+      $id = (string)($n['id'] ?? ''); if (!preg_match('/^[a-f0-9]{6,32}$/', $id) || isset($vistos[$id])) continue; $vistos[$id] = 1;
+      $f = (string)($n['file'] ?? ''); $dep = artDep($n);
+      if (preg_match('~^uploads/\d{4}-\d{2}/[\w-]+\.svg$~', $f) && is_file(__DIR__ . '/' . $f)) {
+        $old = (string)file_get_contents(__DIR__ . '/' . $f);
+        if (str_contains($old, 'TELEVISÃO STUDIO</text></svg>') && str_contains($old, 'viewBox="0 0 1200 675"')) { // só as capas feitas pelo portal
+          $linha = preg_match('~<text x="70" y="600"[^>]*>(.*?)</text>~s', $old, $m) ? html_entity_decode($m[1], ENT_QUOTES | ENT_XML1, 'UTF-8') : '';
+          $tag = preg_match('~<text x="[\d.]+" y="117"[^>]*>(.*?)</text>~s', $old, $m) ? html_entity_decode($m[1], ENT_QUOTES | ENT_XML1, 'UTF-8') : tvs_ed($n['ed'] ?? null);
+          if (@file_put_contents(__DIR__ . '/' . $f, artSvg((string)($n['title'] ?? ''), $tag, $linha, $dep)) !== false) $svgs++;
+        }
+      }
+      if (tvs_big_photo($n) === '') foreach (glob(__DIR__ . "/uploads/og/$id-*.jpg") ?: [] as $g) if (@unlink($g)) $jpgs++;
+    }
+    $rv = bump();
+    out(['ok' => true, 'capasRefeitas' => $svgs, 'jpgApagados' => $jpgs, 'rev' => $rv]);
+
   case 'og_pending':
   case 'og_upload':
     // equipe de imagens: matérias que ainda não têm o JPG 1200×675 e o envio dele
@@ -1449,7 +1492,8 @@ switch ($a) {
       $L = []; $P = rd('publico') ?: [];
       foreach (($P['news'] ?? []) as $n) {
         $id = (string)($n['id'] ?? ''); if (!preg_match('/^[a-f0-9]{6,32}$/', $id) || tvs_og_file($id) !== '' || tvs_big_photo($n) !== '') continue;
-        $L[] = ['id' => $id, 'title' => (string)($n['title'] ?? ''), 'editoria' => !empty($n['sponsored']) ? 'Publicidade' : tvs_ed($n['ed'] ?? null), 'foto' => tvs_news_photo($n) !== null ? tvs_site() . '/imagem.php?n=' . $id . '&foto=1' : ''];
+        $dpN = ['pl' => 'Plantão', 'sj' => 'Sertanejo & Rodeio', 'pr' => 'Dr. Paulo Reis', 'dm2' => 'DM2 em foco', 'sb' => 'Saúde & Bem-estar', 'fm' => 'Famosos & TV', 'cul' => 'Agenda Cultural'][artDep($n)] ?? '';
+        $L[] = ['id' => $id, 'title' => (string)($n['title'] ?? ''), 'editoria' => !empty($n['sponsored']) ? 'Publicidade' : ($dpN !== '' ? $dpN : tvs_ed($n['ed'] ?? null)), 'foto' => tvs_news_photo($n) !== null ? tvs_site() . '/imagem.php?n=' . $id . '&foto=1' : '', 'dep' => artDep($n)];
         if (count($L) >= 200) break;
       }
       out(['ok' => true, 'faltam' => $L]);

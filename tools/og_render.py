@@ -23,17 +23,40 @@ def font(name, size, cache={}):
         cache[name] = p
     return ImageFont.truetype(cache[name], size)
 
-def brand_bg():
-    im = Image.new('RGB', (W, H))
-    px = im.load()
-    for y in range(H):
-        for x in range(W):
-            t = (x / W + y / H) / 2
-            px[x, y] = (int(34 - 28 * t), int(19 - 15 * t), int(8 - 5 * t))
-    glow = Image.new('L', (W, H), 0)
-    ImageDraw.Draw(glow).ellipse((W * .92 - 650, -650, W * .92 + 650, 650), fill=150)
-    glow = glow.filter(ImageFilter.GaussianBlur(160))
-    im.paste(Image.new('RGB', (W, H), (255, 122, 0)), (0, 0), glow)
+# cor de cada departamento (aprovada pelo dono em 30/12/2026); a marca TELEVISÃO STUDIO continua laranja em todas
+# dep: (fundo A, fundo B, brilho, faixa cor 1, faixa cor 2, texto da faixa)
+TEMAS = {
+    'rd': ((34, 19, 8), (8, 6, 5), (255, 122, 0), (255, 179, 0), (255, 122, 0), (22, 7, 0)),
+    'pl': ((40, 8, 6), (10, 4, 4), (255, 45, 20), (255, 90, 40), (220, 20, 20), (255, 255, 255)),
+    'bm': ((10, 16, 40), (4, 6, 14), (40, 90, 220), (233, 196, 106), (201, 162, 39), (14, 10, 0)),
+    'sj': ((36, 20, 8), (10, 7, 4), (200, 120, 40), (240, 190, 110), (160, 92, 30), (255, 255, 255)),
+    'pr': ((24, 14, 44), (7, 5, 14), (139, 107, 255), (190, 170, 255), (110, 80, 240), (255, 255, 255)),
+    'dm2': ((8, 22, 46), (4, 7, 14), (47, 140, 255), (95, 211, 255), (11, 79, 214), (255, 255, 255)),
+    'sb': ((6, 34, 24), (4, 10, 8), (25, 195, 125), (124, 240, 185), (6, 122, 74), (255, 255, 255)),
+    'fm': ((30, 8, 36), (10, 5, 18), (255, 45, 135), (255, 45, 135), (180, 60, 255), (255, 255, 255)),
+    'cul': ((6, 30, 32), (4, 9, 10), (20, 184, 166), (110, 231, 210), (13, 128, 118), (255, 255, 255)),
+}
+
+def grad(w, h, c1, c2, horiz=True):
+    g = Image.new('RGB', (256, 1))
+    for i in range(256):
+        t = i / 255
+        g.putpixel((i, 0), tuple(int(c1[k] * (1 - t) + c2[k] * t) for k in range(3)))
+    return g.resize((w, h), Image.BILINEAR)
+
+def brand_bg(dep='rd'):
+    a, b, glow_c = TEMAS.get(dep, TEMAS['rd'])[:3]
+    # degradê na diagonal: monta pequeno e amplia (rápido)
+    sm = Image.new('RGB', (64, 36))
+    for y in range(36):
+        for x in range(64):
+            t = (x / 64 + y / 36) / 2
+            sm.putpixel((x, y), tuple(int(a[k] * (1 - t) + b[k] * t) for k in range(3)))
+    im = sm.resize((W, H), Image.BILINEAR)
+    glow = Image.new('L', (W // 4, H // 4), 0)
+    ImageDraw.Draw(glow).ellipse((W / 4 * .92 - 160, -160, W / 4 * .92 + 160, 160), fill=150)
+    glow = glow.filter(ImageFilter.GaussianBlur(40)).resize((W, H), Image.BILINEAR)
+    im.paste(Image.new('RGB', (W, H), glow_c), (0, 0), glow)
     return im
 
 def render(it, bg_cache={}):
@@ -51,16 +74,20 @@ def render(it, bg_cache={}):
             im.paste(Image.new('RGB', (W, H), (8, 6, 5)), (0, 0), shade.resize((W, H)))
         except Exception:
             im = None
+    dep = it.get('dep') if it.get('dep') in TEMAS else 'rd'
+    T = TEMAS[dep]
     if im is None:
-        if 'bg' not in bg_cache:
-            bg_cache['bg'] = brand_bg()
-        im = bg_cache['bg'].copy()
+        if dep not in bg_cache:
+            bg_cache[dep] = brand_bg(dep)
+        im = bg_cache[dep].copy()
     d = ImageDraw.Draw(im)
     fb, fm = 'Inter-ExtraBold.otf', 'Inter-SemiBold.otf'
     tag = (it.get('editoria') or 'Notícias').upper()
     ft = font(fb, 26); tw = d.textlength(tag, font=ft)
-    d.rounded_rectangle((64, 58, 64 + tw + 44, 114), radius=28, fill=(255, 122, 0))
-    d.text((86, 86), tag, font=ft, fill=(22, 7, 0), anchor='lm')
+    pw = int(tw + 44); pg = grad(pw, 56, T[3], T[4]); mk = Image.new('L', (pw, 56), 0)
+    ImageDraw.Draw(mk).rounded_rectangle((0, 0, pw - 1, 55), radius=28, fill=255)
+    im.paste(pg, (64, 58), mk)
+    d.text((86, 86), tag, font=ft, fill=T[5], anchor='lm')
     title = it['title'].strip(); size = 56 if len(title) <= 80 else 48; f = font(fb, size)
     lines, cur = [], ''
     for w in title.split():
@@ -77,7 +104,7 @@ def render(it, bg_cache={}):
         d.text((66, y0 + i * lh + 3), t, font=f, fill=(0, 0, 0), anchor='ls')
         d.text((64, y0 + i * lh), t, font=f, fill=(255, 255, 255), anchor='ls')
     d.text((64, H - 50), 'TELEVISÃO STUDIO · portaltelevisaostudio.com.br', font=font(fm, 22), fill=(255, 179, 0), anchor='ls')
-    d.rectangle((0, H - 14, W, H), fill=(255, 122, 0))
+    im.paste(grad(W, 14, T[3], T[4]), (0, H - 14))
     out = io.BytesIO(); im.save(out, 'JPEG', quality=84, optimize=False, progressive=True)
     return out.getvalue()
 
