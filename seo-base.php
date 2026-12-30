@@ -20,7 +20,7 @@ function tvs_pub(): array {
 }
 function tvs_settings(): array { $p = tvs_pub(); return is_array($p['settings'] ?? null) ? $p['settings'] : []; }
 function tvs_portal_on(): bool { return (tvs_settings()['portalOn'] ?? false) === true; }
-function tvs_site(): string { $h = $_SERVER['HTTP_HOST'] ?? 'portaltelevisaostudio.com.br'; $h = preg_replace('/[^a-z0-9.\-:]/i', '', $h); return 'https://' . $h; }
+function tvs_site(): string { $h = $_SERVER['HTTP_HOST'] ?? 'portaltelevisaostudio.com.br'; $h = preg_replace('/[^a-z0-9.\-:]/i', '', $h); $h = preg_replace('/^www\./i', '', $h); return 'https://' . $h; } // sem www: um endereço só para o Google
 function tvs_name(): string { $s = tvs_settings(); return trim((string)($s['siteName'] ?? '')) ?: 'Televisão Studio'; }
 function h(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
@@ -163,6 +163,7 @@ function tvs_iso(int $t): string { $d = new DateTime('@' . $t); $d->setTimezone(
 /* moldura das páginas (mesmo visual do portal) */
 function tvs_head(string $title, string $desc, string $canon, string $img, string $type = 'website', string $extra = '', bool $index = true): void {
   $name = tvs_name();
+  if (preg_match('/^www\./i', (string)($_SERVER['HTTP_HOST'] ?? ''))) { header('Location: ' . tvs_site() . ($_SERVER['REQUEST_URI'] ?? '/'), true, 301); exit; } // www leva ao endereço sem www
   header('Content-Type: text/html; charset=utf-8');
   header('Cache-Control: public, max-age=300');
   header("Content-Security-Policy: frame-ancestors 'self'");
@@ -173,7 +174,7 @@ function tvs_head(string $title, string $desc, string $canon, string $img, strin
     '<meta property="og:site_name" content="', h($name), '"><meta property="og:locale" content="pt_BR"><meta property="og:type" content="', h($type), '">',
     '<meta property="og:title" content="', h($title), '"><meta property="og:description" content="', h($desc), '"><meta property="og:url" content="', h($canon), '">',
     '<meta property="og:image" content="', h($img), '">', (str_contains($img, '/uploads/og/') || (str_contains($img, '/imagem.php') && !str_contains($img, 'foto=1')) ? '<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">' : ''), '<meta name="twitter:card" content="summary_large_image">',
-    '<link rel="icon" href="/logo.png"><meta name="theme-color" content="#0e0e10">', $extra,
+    '<link rel="icon" href="/logo.png"><meta name="theme-color" content="#0e0e10"><link rel="alternate" type="application/rss+xml" title="', h($name), ' — últimas notícias" href="/feed.php">', $extra,
     '<style>
 :root{--o1:#ffb300;--o2:#ff7a00;--o3:#ff3d00;--bg:#0b0b0d;--card:#151518;--line:#26262b;--tx:#f4f4f5;--mu:#a1a1aa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}

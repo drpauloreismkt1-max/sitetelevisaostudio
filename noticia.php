@@ -37,7 +37,8 @@ $crumbs = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'ite
   ['@type' => 'ListItem', 'position' => 1, 'name' => 'Início', 'item' => tvs_site() . '/'],
   ['@type' => 'ListItem', 'position' => 2, 'name' => 'Notícias', 'item' => tvs_site() . '/noticias.php'],
   ['@type' => 'ListItem', 'position' => 3, 'name' => mb_substr($title, 0, 80), 'item' => $canon]]];
-$extra = '<meta property="article:published_time" content="' . h(tvs_iso($created)) . '"><meta property="article:section" content="' . h($ed) . '">' .
+$autor = !empty($n['author']) ? (string)$n['author'] : 'Redação ' . $name;
+$extra = '<meta property="article:published_time" content="' . h(tvs_iso($created)) . '"><meta property="article:modified_time" content="' . h(tvs_iso(max($mod, $created))) . '"><meta property="og:updated_time" content="' . h(tvs_iso(max($mod, $created))) . '"><meta property="article:author" content="' . h($autor) . '"><meta name="author" content="' . h($autor) . '"><meta property="article:section" content="' . h($ed) . '">' .
   '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>' .
   '<script type="application/ld+json">' . json_encode($crumbs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
 
