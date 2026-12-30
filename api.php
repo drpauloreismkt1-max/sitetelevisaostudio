@@ -288,8 +288,8 @@ function autoArte(string $title, string $tag, string $linha = '', string $pre = 
 /** roda de tempos em tempos (puxado pelas visitas ao site): publica 1 rascunho por departamento quando chega a vez */
 /* ---------- Grade de publicação (aprovada pelo dono em 27/12/2026): cada departamento publica em horários fixos, como na TV.
    Plantão continua saindo na hora. Horário perdido pode ser recuperado mais tarde no mesmo dia (até 23h). ---------- */
-const GRADE_BASE = ['rd' => [7, 10, 13, 16, 19], 'bm' => [8, 12, 18], 'sj' => [9, 15, 20], 'pr' => [11, 17], 'dm2' => [14, 21], 'sb' => [9, 13, 20]];
-const GRADE_COL = ['rd' => 2, 'bm' => 3, 'sj' => 4, 'pr' => 5, 'dm2' => 6, 'sb' => 7]; // coluna do PLANO
+const GRADE_BASE = ['rd' => [7, 10, 13, 16, 19], 'bm' => [8, 12, 18], 'sj' => [9, 15, 20], 'pr' => [11, 17], 'dm2' => [14, 21], 'sb' => [9, 13, 20], 'fm' => [11, 16, 21]];
+const GRADE_COL = ['rd' => 2, 'bm' => 3, 'sj' => 4, 'pr' => 5, 'dm2' => 6, 'sb' => 7, 'fm' => 8]; // coluna do PLANO
 const GRADE_EDICOES = [[0, 9, 'Edição da Manhã'], [10, 13, 'Edição do Meio-dia'], [14, 17, 'Edição da Tarde'], [18, 23, 'Edição da Noite']];
 function gradeQuota(string $dep): int { try { $I = planoInfo(); return max(1, (int)($I['atual'][GRADE_COL[$dep]] ?? count(GRADE_BASE[$dep]))); } catch (Throwable $e) { return count(GRADE_BASE[$dep]); } }
 function gradeHoras(string $dep, ?int $n = null): array {
@@ -325,7 +325,7 @@ function gradeTick(): void {
     foreach ($vai as $x) {
       $n = $x['n']; if (isset($ids[(string)$n['id']])) continue; $n['created'] = time();
       $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
-      $dep = $x['dep']; $store = ['sj' => 'sjdep', 'dm2' => 'dm2dep', 'pr' => 'prdep', 'sb' => 'sbdep'][$dep] ?? null;
+      $dep = $x['dep']; $store = ['sj' => 'sjdep', 'dm2' => 'dm2dep', 'pr' => 'prdep', 'sb' => 'sbdep', 'fm' => 'fmdep'][$dep] ?? null;
       if ($store) { $P = rd($store) ?: []; if (isset($P['log'])) { array_unshift($P['log'], ['t' => time(), 'ag' => 0, 'm' => 'Entrou no ar no horário da grade (' . gradeHHMM((int)$x['slot']) . '): “' . mb_substr((string)$n['title'], 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80); }
         foreach (($P['pub'] ?? []) as $k => $q) if (($q['id'] ?? '') === $n['id']) { unset($P['pub'][$k]['agendada']); $P['pub'][$k]['noAr'] = time(); }
         if ($dep === 'pr') foreach (($P['pautas'] ?? []) as $k => $q) if (($q['news'] ?? '') === $n['id']) $P['pautas'][$k]['st'] = 'publicada';
@@ -481,11 +481,11 @@ function prFallback(): ?string {
 
 /* ---------- Plano de crescimento da publicação (aprovado pelo dono em 24/12/2026) ---------- */
 const PLANO_INICIO = '2026-12-24';
-const PLANO = [ // [a partir de, total por dia, Redação, Brasília e Mundo, Sertanejo, Dr. Paulo, DM2 em foco, Saúde & Bem-estar] — DM2 entrou em 26/12/2026 com 2 por dia, tirados da Redação; Saúde & Bem-estar entrou em 29/12/2026 com 3 por dia, somados ao total (aprovado pelo dono)
-  ['2026-12-24', 18, 5, 3, 3, 2, 2, 3],
-  ['2027-02-24', 28, 10, 5, 5, 3, 2, 3],
-  ['2027-04-24', 38, 16, 7, 6, 4, 2, 3],
-  ['2027-06-24', 48, 23, 10, 6, 4, 2, 3],
+const PLANO = [ // [a partir de, total por dia, Redação, Brasília e Mundo, Sertanejo, Dr. Paulo, DM2 em foco, Saúde & Bem-estar] — DM2 entrou em 26/12/2026 com 2 por dia, tirados da Redação; Saúde & Bem-estar entrou em 29/12/2026 e Famosos & TV em 30/12/2026, cada um com 3 por dia, somados ao total (aprovado pelo dono)
+  ['2026-12-24', 21, 5, 3, 3, 2, 2, 3, 3],
+  ['2027-02-24', 31, 10, 5, 5, 3, 2, 3, 3],
+  ['2027-04-24', 41, 16, 7, 6, 4, 2, 3, 3],
+  ['2027-06-24', 51, 23, 10, 6, 4, 2, 3, 3],
 ];
 function planoInfo(): array {
   $A = autoCfg(); $pl = $A['plano'] ?? []; $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
@@ -509,6 +509,12 @@ function planoAplicar(): void {
     $D = admdep(); admLog($D, 10, 'Novo departamento Saúde & Bem-estar: 3 matérias por dia, somadas ao plano (agora 18 por dia).'); wr('admdep', $D);
     @file_put_contents($GLOBALS['D'] . '/.migr-sb-1', (string)time());
   });
+  if (!file_exists($GLOBALS['D'] . '/.migr-fm-1')) locked(function () { // Famosos & TV (30/12/2026): 3 matérias por dia, somadas ao total do plano
+    if (file_exists($GLOBALS['D'] . '/.migr-fm-1')) return;
+    $M = fmdep(); $M['cfg']['perDay'] = 3; wr('fmdep', $M);
+    $D = admdep(); admLog($D, 10, 'Novo departamento Famosos & TV: 3 matérias por dia, somadas ao plano (agora 21 por dia), com aprovação de 2 advogados.'); wr('admdep', $D);
+    @file_put_contents($GLOBALS['D'] . '/.migr-fm-1', (string)time());
+  });
   $I = planoInfo(); if ($I['aplicada'] === $I['fase']) return;
   locked(function () use ($I) {
     $f = $I['atual'];
@@ -517,7 +523,8 @@ function planoAplicar(): void {
     $P = prdep(); $P['cfg']['perDay'] = $f[5]; wr('prdep', $P);
     $M = dm2dep(); $M['cfg']['perDay'] = $f[6]; wr('dm2dep', $M);
     $M = sbdep(); $M['cfg']['perDay'] = $f[7]; wr('sbdep', $M);
-    $D = admdep(); admLog($D, 10, 'Plano de publicação: fase de ' . $f[1] . ' matérias por dia aplicada (Redação ' . $f[2] . ', Brasília e Mundo ' . $f[3] . ', Sertanejo ' . $f[4] . ', Dr. Paulo ' . $f[5] . ', DM2 em foco ' . $f[6] . ', Saúde & Bem-estar ' . $f[7] . ').');
+    $M = fmdep(); $M['cfg']['perDay'] = $f[8]; wr('fmdep', $M);
+    $D = admdep(); admLog($D, 10, 'Plano de publicação: fase de ' . $f[1] . ' matérias por dia aplicada (Redação ' . $f[2] . ', Brasília e Mundo ' . $f[3] . ', Sertanejo ' . $f[4] . ', Dr. Paulo ' . $f[5] . ', DM2 em foco ' . $f[6] . ', Saúde & Bem-estar ' . $f[7] . ', Famosos & TV ' . $f[8] . ').');
     if ($I['fase'] > 0) admAlert($D, 'medio', 'Hoje a publicação subiu para ' . $f[1] . ' matérias por dia, como previsto no plano. Confira no Search Console se o portal segue crescendo.', 12);
     wr('admdep', $D);
   });
@@ -641,6 +648,51 @@ function sbConfere(string $title, string $desc, string $body, array $fontes): st
   if (preg_match('/\b\d+(,\d+)?\s?(mg|mcg|ml|ui|comprimidos?|gotas)\b/iu', $body)) return 'Recusada pela revisão de ética médica: a matéria não pode indicar dose de remédio.';
   return '';
 }
+/* ---------- Departamento Famosos & TV (30/12/2026): entretenimento só com fato oficial, sem vida íntima, aprovado por 2 advogados antes de publicar ---------- */
+const FM_SIGN = 'Redação Famosos & TV · Televisão Studio';
+const FM_AVISO = 'A Televisão Studio publica sobre famosos apenas informações divulgadas oficialmente pelos próprios artistas, assessorias, emissoras, plataformas e gravadoras. Não publicamos boatos nem a vida íntima de ninguém. Direito de resposta e correções: pelos canais de contato do portal.';
+const FM_TEMAS = ['Novelas', 'Reality shows', 'Música e lançamentos', 'Streaming e cinema', 'Famosos de Goiás', 'Prêmios e festivais', 'TV e bastidores oficiais', 'Agenda de shows e turnês'];
+/** sem boato, sem vida íntima, sem linguagem de fofoca (o portal recusa sozinho) */
+const FM_PROIBIDO = ['dizem que', 'fontes próximas', 'pessoas próximas', 'fonte próxima', 'segundo rumores', 'rumor', 'boato', 'fofoca', 'teria traído', 'traição', 'traiu', 'affair', 'caso extraconjugal', 'amante', 'suposto romance', 'supostamente', 'flagra', 'flagrado', 'flagrada', 'clima tenso', 'climão', 'treta', 'barraco', 'alfinet', 'indireta', 'nudes', 'vazad', 'vida íntima', 'vida sexual', 'detox', 'antes e depois', 'harmonização', 'peso', 'engordou', 'emagreceu', 'gordo', 'gorda', 'magreza', 'internad', 'diagnóstic', 'doença', 'gravidez', 'grávida', 'gestante', 'separação', 'separaram', 'divórcio', 'reatou', 'reataram', 'ficante', 'beijo', 'pegação', 'polêmica', 'polêmico', 'escândalo', 'chocante', 'detonou', 'humilhou', 'web não perdoa', 'internautas detonam', 'você não vai acreditar'];
+/** expressões que só entram se a matéria disser que foi anúncio oficial do próprio famoso (casamento, nascimento, gravidez etc.) */
+const FM_OFICIAL_OK = ['anunciou', 'anunciaram', 'divulgou', 'divulgaram', 'comunicado oficial', 'nota oficial', 'informou', 'confirmou em', 'confirmaram em', 'perfil oficial', 'assessoria'];
+function fmdep(): array {
+  $P = rd('fmdep') ?: [];
+  $P['cfg'] = ($P['cfg'] ?? []) + ['on' => true, 'perDay' => 3, 'start' => time()];
+  foreach (['done', 'pub', 'log'] as $k) $P[$k] = $P[$k] ?? [];
+  return $P;
+}
+function fmToday(array $P): int {
+  $tz = new DateTimeZone('America/Sao_Paulo'); $d = (new DateTime('now', $tz))->format('Y-m-d'); $n = 0;
+  foreach ($P['pub'] as $x) if ((new DateTime('@' . (int)$x['at']))->setTimezone($tz)->format('Y-m-d') === $d) $n++;
+  return $n;
+}
+function fmCan(array $P, bool $why = false) {
+  $r = true;
+  if (fmToday($P) >= (int)$P['cfg']['perDay']) $r = 'Limite de matérias de hoje atingido.';
+  elseif (!gradeLivre('fm', fmToday($P))) $r = gradeMotivo('fm', fmToday($P));
+  return $why ? $r : $r === true;
+}
+/** confere as regras jurídicas e editoriais antes de publicar; devolve o motivo da recusa ou '' */
+function fmConfere(string $title, string $desc, string $body, array $fontes, array $jur): string {
+  $hosts = [];
+  foreach ($fontes as $f) { $h = strtolower((string)parse_url($f['url'], PHP_URL_HOST)); $h = preg_replace('/^www\./', '', $h); $hosts[implode('.', array_slice(explode('.', $h), -3))] = 1;
+    if (preg_match('~(^|\.)(instagram|facebook|tiktok|x|twitter|threads)\.(com|net)$~', $h)) return 'Recusada: fonte de rede social não é aceita como link; use o site oficial, a nota da assessoria, da emissora, da plataforma ou da gravadora.'; }
+  if (count($hosts) < 2) return 'Recusada: são precisas pelo menos 2 fontes de instituições diferentes, com a oficial primeiro.';
+  $ok = 0; foreach ($jur as $j) if (preg_match('/^APROVADO\b/u', (string)($j['parecer'] ?? ''))) $ok++;
+  if (count($jur) < 2 || $ok < 2) return 'Recusada: a matéria precisa do parecer APROVADO dos 2 advogados (campo juridico).';
+  $txt = mb_strtolower($title . ' ' . $desc . ' ' . $body, 'UTF-8');
+  foreach (FM_PROIBIDO as $w) if (preg_match('/(?<![\p{L}])' . preg_quote($w, '/') . '/u', $txt)) { // começo de palavra: "amante" não pega "diamante"
+    $oficial = false; foreach (FM_OFICIAL_OK as $o) if (mb_strpos($txt, $o) !== false) $oficial = true;
+    if (in_array($w, ['gravidez', 'grávida', 'gestante', 'separação', 'separaram', 'divórcio', 'internad', 'doença', 'diagnóstic'], true) && $oficial) return 'Recusada pela revisão jurídica: o departamento não trata de gravidez, relacionamento ou saúde de famosos, mesmo quando anunciados (regra do dono: nada de vida íntima).';
+    return 'Recusada pela revisão jurídica: expressão proibida (“' . $w . '”). Sem boato, sem vida íntima e sem linguagem de fofoca.';
+  }
+  if (preg_match('/["“][^"”]{160,}["”]/u', $body)) return 'Recusada pela revisão jurídica: citação longa demais (direito autoral). Use no máximo uma citação curta.';
+  $pal = count(preg_split('/\s+/u', trim($body)));
+  if ($pal < 300) return 'Recusada: o texto precisa ter pelo menos 300 palavras (tem ' . $pal . ').';
+  return '';
+}
+
 /** kit de stories (marketing) de uma matéria: fica só no painel, separado da matéria */
 function kitLimpo($k): ?array {
   if (!is_array($k)) return null;
@@ -1631,7 +1683,7 @@ switch ($a) {
       foreach (($st['content']['news'] ?? []) as $n) {
         if ((int)($n['created'] ?? 0) < time() - 30 * 3600) continue;
         if (isset($A['rev'][$n['id'] ?? ''])) continue;
-        $rec[] = ['id' => $n['id'], 'publicada' => date('c', (int)$n['created']), 'ed' => $n['ed'] ?? '', 'departamento' => ($n['dep'] ?? '') === 'pr' ? 'Dr. Paulo Reis' : (($n['dep'] ?? '') === 'sb' ? 'Saúde & Bem-estar (revisão prioritária)' : (($n['dep'] ?? '') === 'dm2' ? 'DM2 em foco' : (($n['ed'] ?? '') === 'sertanejo' ? 'Sertanejo & Rodeio' : (($n['auto'] ?? '') === 'bm' ? 'Brasília e Mundo' : 'Redação')))), 'plantao' => !empty($n['plantao']), 'title' => $n['title'] ?? '', 'description' => $n['description'] ?? '', 'body' => $n['body'] ?? '', 'url' => admUrl((string)$n['id'], (string)($n['title'] ?? ''))];
+        $rec[] = ['id' => $n['id'], 'publicada' => date('c', (int)$n['created']), 'ed' => $n['ed'] ?? '', 'departamento' => ($n['dep'] ?? '') === 'pr' ? 'Dr. Paulo Reis' : (($n['dep'] ?? '') === 'sb' ? 'Saúde & Bem-estar (revisão prioritária)' : (($n['dep'] ?? '') === 'fm' ? 'Famosos & TV (revisão jurídica prioritária)' : (($n['dep'] ?? '') === 'dm2' ? 'DM2 em foco' : (($n['ed'] ?? '') === 'sertanejo' ? 'Sertanejo & Rodeio' : (($n['auto'] ?? '') === 'bm' ? 'Brasília e Mundo' : 'Redação'))))), 'plantao' => !empty($n['plantao']), 'title' => $n['title'] ?? '', 'description' => $n['description'] ?? '', 'body' => $n['body'] ?? '', 'url' => admUrl((string)$n['id'], (string)($n['title'] ?? ''))];
         if (count($rec) >= 40) break;
       }
       $d0 = stRead('d-' . $now->format('Y-m-d')); $d1 = stRead('d-' . (clone $now)->modify('-1 day')->format('Y-m-d'));
@@ -1644,7 +1696,7 @@ switch ($a) {
       $equipeHoje = ['observacao' => 'Ações de hoje dos colaboradores humanos no painel (o dono não entra). Downloads = kits de stories, artes da TV, roteiros em PDF, artes das matérias e propostas.', 'porPessoa' => $eq ?: new stdClass];
       out(['ok' => true, 'agora' => $now->format('c'), 'cfg' => $A['cfg'], 'pendentes' => $pend, 'revisar' => $rec, 'equipeHoje' => $equipeHoje,
         'operacao' => ['publicadasHoje' => $pubHoje, 'porEditoria' => $porEd, 'ultimaPublicacao' => $last ? date('c', $last) : null, 'rascunhosNaFila' => count($cx['drafts'] ?? []) + count($st['content']['drafts'] ?? []),
-          'redacaoHoje' => autoToday($AU, 'rd'), 'brasiliaHoje' => autoToday($AU, 'bm'), 'drPauloHoje' => prToday(prdep()), 'sertanejoHoje' => sjToday(sjdep()), 'dm2Hoje' => dm2Today(dm2dep()), 'saudeBemEstarHoje' => sbToday(sbdep()), 'agendaSertaneja' => count(sjAgenda()),
+          'redacaoHoje' => autoToday($AU, 'rd'), 'brasiliaHoje' => autoToday($AU, 'bm'), 'drPauloHoje' => prToday(prdep()), 'sertanejoHoje' => sjToday(sjdep()), 'dm2Hoje' => dm2Today(dm2dep()), 'saudeBemEstarHoje' => sbToday(sbdep()), 'famososTvHoje' => fmToday(fmdep()), 'agendaSertaneja' => count(sjAgenda()),
           'audiencia' => ['hoje' => ['visitas' => (int)($d0['pv'] ?? 0), 'visitantes' => (int)($d0['uv'] ?? 0)], 'ontem' => ['visitas' => (int)($d1['pv'] ?? 0), 'visitantes' => (int)($d1['uv'] ?? 0)], 'agora' => stLive()]],
         'servidor' => ['indexGravavel' => is_writable(__DIR__ . '/index.html'), 'pastaGravavel' => is_writable(__DIR__), 'sapi' => PHP_SAPI],'relatorioDeHojeFeito' => $relHoje, 'alertasAbertos' => count(array_filter($A['alertas'], fn($x) => empty($x['visto']))), 'log' => array_slice($A['log'], 0, 12)]);
     }
@@ -1925,7 +1977,7 @@ switch ($a) {
       out(['ok' => true, 'id' => $id['id']]);
     }
     if ($a === 'kit_set') {
-      $dep = in_array($in['dep'] ?? '', ['pr', 'dm2', 'sb'], true) ? $in['dep'] : fail('dep precisa ser pr, dm2 ou sb.');
+      $dep = in_array($in['dep'] ?? '', ['pr', 'dm2', 'sb', 'fm'], true) ? $in['dep'] : fail('dep precisa ser pr, dm2, sb ou fm.');
       $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $title = $tx($in['title'] ?? '', 140);
       $kit = kitLimpo($in['kit'] ?? null); if ($ext === '' || $title === '' || !$kit) fail('Faltam ext, title ou o kit (gancho e pelo menos 1 tela).');
       kitGravar($dep, $ext, $title, $kit, preg_replace('/[^a-f0-9]/', '', (string)($in['nid'] ?? '')));
@@ -2056,6 +2108,74 @@ switch ($a) {
     owner();
     locked(function () { $P = sbdep(); $P['cfg']['on'] = p('on', 1) === '1'; $P['cfg']['perDay'] = max(1, min(6, (int)p('perDay', 3))); wr('sbdep', $P); });
     out(['ok' => true]);
+  case 'fm_state':
+  case 'fm_publish':
+  case 'fm_note':
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    if ($a === 'fm_state') {
+      if (rd('fmdep') === null) locked(function () { if (rd('fmdep') !== null) return; wr('fmdep', fmdep()); });
+      planoAplicar(); $P = fmdep(); $now = new DateTime('now', new DateTimeZone('America/Sao_Paulo'));
+      $outras = []; foreach (array_slice((rd('publico') ?: [])['news'] ?? [], 0, 150) as $n) if (in_array($n['ed'] ?? '', ['entretenimento', 'sertanejo'], true) && ($n['dep'] ?? '') !== 'fm' && (int)($n['created'] ?? 0) > time() - 7 * 86400) $outras[] = (string)($n['title'] ?? '');
+      out(['ok' => true, 'cfg' => $P['cfg'], 'podePublicar' => fmCan($P), 'motivo' => fmCan($P, true), 'hoje' => fmToday($P), 'agora' => $now->format('Y-m-d H:i'), 'temas' => FM_TEMAS,
+        'feitos' => array_slice($P['done'], -600), 'recentes' => array_slice($P['pub'], 0, 60), 'entretenimentoDeOutrasEquipes' => array_slice($outras, 0, 40),
+        'regras' => 'Entretenimento só com fato divulgado oficialmente (artista, assessoria, emissora, plataforma, gravadora). Nada de vida íntima (relacionamentos, gravidez, saúde, corpo, família, finanças pessoais), nada de boato, nada de linguagem de fofoca. Pelo menos 2 fontes de instituições diferentes, sem link de rede social; parecer APROVADO dos 2 advogados no campo juridico; texto próprio de 350 a 700 palavras; sem foto de terceiros (o portal faz a arte). O portal recusa automaticamente o que não cumprir.']);
+    }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    $tx = fn($v, $n) => mb_substr(trim(strip_tags((string)$v)), 0, $n);
+    if ($a === 'fm_note') { $m = $tx($in['msg'] ?? '', 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $P = fmdep(); array_unshift($P['log'], ['t' => time(), 'ag' => max(0, min(12, (int)($in['ag'] ?? 0))), 'm' => $m]); $P['log'] = array_slice($P['log'], 0, 80); wr('fmdep', $P); }); out(['ok' => true]); }
+    // fm_publish
+    $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $title = $tx($in['title'] ?? '', 140); $desc = $tx($in['description'] ?? '', 300);
+    $body = mb_substr(trim(strip_tags(str_replace("\r", '', (string)($in['body'] ?? '')))), 0, 15000);
+    $fontes = [];
+    foreach (array_slice((array)($in['fontes'] ?? []), 0, 8) as $f) { if (!is_array($f)) continue; $u = (string)($f['url'] ?? ''); if (!preg_match('~^https://[^\s"<>]{4,400}$~', $u)) continue; $fontes[] = ['nome' => $tx($f['nome'] ?? '', 160) ?: parse_url($u, PHP_URL_HOST), 'url' => $u]; }
+    $tema = in_array($in['tema'] ?? '', FM_TEMAS, true) ? $in['tema'] : 'TV e bastidores oficiais';
+    if ($ext === '' || $title === '' || $body === '' || $desc === '' || !$fontes) fail('Faltam ext, title, description, body ou fontes (com url https).');
+    $jur = array_values(array_filter((array)($in['juridico'] ?? []), 'is_array')); $jur = array_map(fn($j) => ['adv' => (int)($j['adv'] ?? 0), 'parecer' => $tx($j['parecer'] ?? '', 300)], array_slice($jur, 0, 2));
+    $why = fmConfere($title, $desc, $body, $fontes, $jur); if ($why !== '') { locked(function () use ($why, $title) { $P = fmdep(); array_unshift($P['log'], ['t' => time(), 'ag' => 11, 'm' => $why . ' “' . mb_substr($title, 0, 70) . '”']); $P['log'] = array_slice($P['log'], 0, 80); wr('fmdep', $P); }); out(['ok' => false, 'recusada' => true, 'error' => $why], 422); }
+    $kit = kitLimpo($in['kit'] ?? null); if (!$kit) fail('Falta o kit de stories (gancho e pelo menos 1 tela).');
+    $rev = $tx($in['revisao'] ?? '', 400); if ($rev === '') fail('Falta o parecer da revisão final (campo revisao).');
+    $P0 = fmdep(); if (in_array($ext, $P0['done'], true)) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
+    $why = fmCan($P0, true); if ($why !== true) out(['ok' => false, 'limite' => true, 'error' => $why], 429);
+    if (empty($P0['cfg']['on'])) out(['ok' => false, 'desligado' => true, 'error' => 'Publicação do Famosos & TV desligada pelo dono.'], 409);
+    $file = autoArte($title, 'Famosos & TV');
+    $res = locked(function () use ($ext, $title, $desc, $body, $fontes, $file, $tema, $rev, $jur) {
+      $P = fmdep(); if (in_array($ext, $P['done'], true)) return ['dup' => true];
+      $why = fmCan($P, true); if ($why !== true) return ['lim' => $why];
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+      if (!is_array($st) || !isset($st['content'])) return ['err' => 'O painel do portal ainda não foi salvo nenhuma vez.'];
+      $nid = bin2hex(random_bytes(6));
+      $full = semAvisoIA($body) . "\n" . implode("\n", array_map(fn($f) => 'Fonte: ' . $f['nome'] . ' — ' . $f['url'], $fontes)) . "\nTexto produzido com apoio de inteligência artificial, checado e aprovado pela revisão jurídica e editorial da Televisão Studio.\n" . FM_AVISO;
+      $n = ['id' => $nid, 'created' => time(), 'ed' => 'entretenimento', 'title' => $title, 'description' => $desc, 'body' => $full, 'plantao' => false, 'head' => false, 'author' => FM_SIGN, 'editor' => '', 'sponsored' => false,
+        'video' => '', 'vfile' => '', 'vsrc' => 'link', 'source' => 'upload', 'dep' => 'fm', 'tags' => ['Famosos & TV', $tema], 'ext' => $ext] + ($file ? ['file' => $file, 'fileKind' => 'image'] : []);
+      $item = ['id' => $nid, 'title' => $title, 'ext' => $ext, 'at' => time(), 'tema' => $tema, 'fontes' => $fontes, 'rev' => $rev, 'jur' => $jur];
+      $slot = gradeJanela('fm', fmToday($P));
+      if ($slot !== null && $slot > time()) {
+        gradeAgendar('fm', $n, $slot);
+        $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
+        array_unshift($P['pub'], $item + ['agendada' => $slot]); $P['pub'] = array_slice($P['pub'], 0, 300);
+        array_unshift($P['log'], ['t' => time(), 'ag' => 11, 'm' => 'Aprovada pelos 2 advogados e pela revisão final; entra no ar às ' . gradeHHMM($slot) . ': “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80);
+        wr('fmdep', $P); return ['id' => $nid, 'agendada' => $slot];
+      }
+      $st['content']['news'] = array_merge([$n], $st['content']['news'] ?? []); $pb['news'] = array_merge([$n], $pb['news'] ?? []);
+      wr('estado', $st); wr('publico', $pb); $rv = bump();
+      $P['done'][] = $ext; $P['done'] = array_slice($P['done'], -1500);
+      array_unshift($P['pub'], $item); $P['pub'] = array_slice($P['pub'], 0, 300);
+      array_unshift($P['log'], ['t' => time(), 'ag' => 11, 'm' => 'Aprovada pelos 2 advogados e pela revisão final; publicada: “' . mb_substr($title, 0, 90) . '”']); $P['log'] = array_slice($P['log'], 0, 80);
+      wr('fmdep', $P); return ['id' => $nid, 'rev' => $rv];
+    });
+    if (!empty($res['dup'])) out(['ok' => false, 'duplicado' => true, 'error' => 'Esta matéria já foi publicada.']);
+    if (!empty($res['lim'])) out(['ok' => false, 'limite' => true, 'error' => $res['lim']], 429);
+    if (!empty($res['err'])) fail($res['err'], 409);
+    kitGravar('fm', $ext, $title, $kit, $res['id']);
+    out(['ok' => true, 'id' => $res['id'], 'agendada' => !empty($res['agendada']) ? gradeHHMM((int)$res['agendada']) : null, 'url' => admUrl($res['id'], $title)]);
+  case 'fm_get':
+    $uu = me(); if (($uu['role'] ?? '') !== 'owner') $GLOBALS['SO_EQUIPE'] = true; $P = fmdep();
+    out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => FM_SIGN, 'aviso' => FM_AVISO, 'temas' => FM_TEMAS, 'hoje' => fmToday($P), 'podePublicar' => fmCan($P), 'motivo' => fmCan($P, true), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log']]);
+  case 'fm_cfg':
+    owner();
+    locked(function () { $P = fmdep(); $P['cfg']['on'] = p('on', 1) === '1'; $P['cfg']['perDay'] = max(1, min(6, (int)p('perDay', 3))); wr('fmdep', $P); });
+    out(['ok' => true]);
   case 'dm2_get':
     $uu = me(); if (($uu['role'] ?? '') !== 'owner') $GLOBALS['SO_EQUIPE'] = true; $P = dm2dep();
     out(['ok' => true, 'cfg' => $P['cfg'], 'sign' => DM2_SIGN, 'aviso' => DM2_AVISO, 'hoje' => dm2Today($P), 'podePublicar' => dm2Can($P), 'motivo' => dm2Can($P, true), 'pub' => array_slice($P['pub'], 0, 60), 'log' => $P['log']]);
@@ -2069,7 +2189,7 @@ switch ($a) {
     foreach ($L as &$x) $x['url'] = !empty($x['nid']) ? admUrl((string)$x['nid'], (string)$x['titulo']) : ''; unset($x);
     out(['ok' => true, 'hoje' => (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'), 'pautas' => array_slice($L, 0, 30)]);
   case 'kit_list':
-    me(); $dep = in_array(p('dep', 10), ['pr', 'dm2', 'sb'], true) ? p('dep', 10) : 'dm2';
+    me(); $dep = in_array(p('dep', 10), ['pr', 'dm2', 'sb', 'fm'], true) ? p('dep', 10) : 'dm2';
     $K = array_values(array_filter(rd('kits') ?: [], fn($x) => ($x['dep'] ?? '') === $dep));
     usort($K, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0)); $K = array_slice($K, 0, 60);
     $news = (rd('publico') ?: [])['news'] ?? []; $byId = []; $byExt = []; $byTit = [];
@@ -2502,21 +2622,21 @@ switch ($a) {
     $dia = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['d'] ?? '')) ? (string)$_POST['d'] : $hoje; if ($dia > $hoje) $dia = $hoje;
     $ini = (new DateTime($dia, $tz))->getTimestamp(); $fim = $ini + 86400;
     $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $news = $st['content']['news'] ?? [];
-    $DEPS = ['rd' => 'Redação', 'bm' => 'Brasília e Mundo', 'sj' => 'Sertanejo & Rodeio', 'pr' => 'Dr. Paulo Reis', 'dm2' => 'DM2 em foco', 'sb' => 'Saúde & Bem-estar', 'cul' => 'Agenda Cultural', 'pl' => 'Plantão', 'pub' => 'Matérias publicitárias'];
+    $DEPS = ['rd' => 'Redação', 'bm' => 'Brasília e Mundo', 'sj' => 'Sertanejo & Rodeio', 'pr' => 'Dr. Paulo Reis', 'dm2' => 'DM2 em foco', 'sb' => 'Saúde & Bem-estar', 'fm' => 'Famosos & TV', 'cul' => 'Agenda Cultural', 'pl' => 'Plantão', 'pub' => 'Matérias publicitárias'];
     $fase = PLANO[0]; foreach (PLANO as $f) if ($dia >= $f[0]) $fase = $f; // meta da fase do plano em vigor naquele dia
-    $meta = ['rd' => $fase[2], 'bm' => $fase[3], 'sj' => $fase[4], 'pr' => $fase[5], 'dm2' => $fase[6], 'sb' => $dia >= '2026-12-29' ? $fase[7] : 0]; if ($dia < '2026-12-26') { $meta['rd'] += $meta['dm2']; $meta['dm2'] = 0; }
+    $meta = ['rd' => $fase[2], 'bm' => $fase[3], 'sj' => $fase[4], 'pr' => $fase[5], 'dm2' => $fase[6], 'sb' => $dia >= '2026-12-29' ? $fase[7] : 0, 'fm' => $dia >= '2026-12-30' ? ($fase[8] ?? 0) : 0]; if ($dia < '2026-12-26') { $meta['rd'] += $meta['dm2']; $meta['dm2'] = 0; }
     $G = []; foreach ($DEPS as $k => $nm) $G[$k] = ['nome' => $nm, 'meta' => $meta[$k] ?? null, 'itens' => []]; $primeira = null;
     foreach ($news as $n) {
       $c = (int)($n['created'] ?? 0); if ($primeira === null || ($c > 0 && $c < $primeira)) $primeira = $c;
       if ($c < $ini || $c >= $fim) continue;
-      $dep = !empty($n['sponsored']) ? 'pub' : (!empty($n['plantao']) ? 'pl' : (in_array($n['dep'] ?? '', ['pr', 'sj', 'dm2', 'sb', 'cul'], true) ? $n['dep'] : ((($n['auto'] ?? '') === 'bm' || ($n['dep'] ?? '') === 'bm' || !empty($n['bm'])) ? 'bm' : (($n['ed'] ?? '') === 'sertanejo' ? 'sj' : 'rd'))));
+      $dep = !empty($n['sponsored']) ? 'pub' : (!empty($n['plantao']) ? 'pl' : (in_array($n['dep'] ?? '', ['pr', 'sj', 'dm2', 'sb', 'fm', 'cul'], true) ? $n['dep'] : ((($n['auto'] ?? '') === 'bm' || ($n['dep'] ?? '') === 'bm' || !empty($n['bm'])) ? 'bm' : (($n['ed'] ?? '') === 'sertanejo' ? 'sj' : 'rd'))));
       $sl = strtr(mb_strtolower((string)($n['title'] ?? ''), 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','é'=>'e','ê'=>'e','í'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ü'=>'u','ç'=>'c']);
       $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
       $G[$dep]['itens'][] = ['t' => (string)($n['title'] ?? ''), 'at' => $c, 'ed' => (string)($n['ed'] ?? ''), 'edicao' => gradeEdicao($c), 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . ($n['id'] ?? '')];
     }
     $tot = 0; $totMeta = 0; $feitoGrade = true;
     foreach ($G as $k => &$g) { usort($g['itens'], fn($a, $b) => $a['at'] <=> $b['at']); $g['n'] = count($g['itens']); $tot += $g['n']; if ($g['meta'] !== null) { $totMeta += $g['meta']; if ($g['n'] < $g['meta']) $feitoGrade = false; } } unset($g);
-    $nGrade = 0; foreach (['rd', 'bm', 'sj', 'pr', 'dm2', 'sb'] as $k) $nGrade += min($G[$k]['n'], (int)$G[$k]['meta']);
+    $nGrade = 0; foreach (['rd', 'bm', 'sj', 'pr', 'dm2', 'sb', 'fm'] as $k) $nGrade += min($G[$k]['n'], (int)$G[$k]['meta']);
     $fechado = $dia < $hoje || $feitoGrade || gradeHora() >= 23;
     $ult = 0; foreach ($G as $g) foreach ($g['itens'] as $x) $ult = max($ult, $x['at']);
     out(['ok' => true, 'dia' => $dia, 'hoje' => $hoje, 'desde' => $primeira ? (new DateTime('@' . $primeira))->setTimezone($tz)->format('Y-m-d') : $hoje, 'fechado' => $fechado,
@@ -2540,11 +2660,11 @@ switch ($a) {
   case 'grade_info':
     me();
     $tz = new DateTimeZone('America/Sao_Paulo'); $AU = autoCfg();
-    $feitas = ['rd' => autoToday($AU, 'rd'), 'bm' => autoToday($AU, 'bm'), 'sj' => sjToday(sjdep()), 'pr' => prToday(prdep()), 'dm2' => dm2Today(dm2dep()), 'sb' => sbToday(sbdep())];
+    $feitas = ['rd' => autoToday($AU, 'rd'), 'bm' => autoToday($AU, 'bm'), 'sj' => sjToday(sjdep()), 'pr' => prToday(prdep()), 'dm2' => dm2Today(dm2dep()), 'sb' => sbToday(sbdep()), 'fm' => fmToday(fmdep())];
     $hoje = (new DateTime('now', $tz))->format('Y-m-d'); $eHoje = fn($t) => (new DateTime('@' . (int)$t))->setTimezone($tz)->format('Y-m-d') === $hoje;
     $itens = []; // o que já ocupa os horários de hoje, em ordem: no ar, agendada, em revisão ou esperando o dono
     foreach (['rd', 'bm'] as $dep) { $L = []; foreach (array_reverse($AU['pub']) as $x) if (($x['dep'] ?? '') === $dep && empty($x['pl']) && $eHoje($x['at'])) $L[] = ['t' => $x['title'] ?? '', 'st' => 'noar', 'at' => (int)$x['at']]; $itens[$dep] = $L; }
-    foreach (['sj' => sjdep(), 'dm2' => dm2dep(), 'pr' => prdep(), 'sb' => sbdep()] as $dep => $P) { $L = [];
+    foreach (['sj' => sjdep(), 'dm2' => dm2dep(), 'pr' => prdep(), 'sb' => sbdep(), 'fm' => fmdep()] as $dep => $P) { $L = [];
       foreach (array_reverse($P['pub'] ?? []) as $x) { if (!$eHoje($x['at'] ?? 0)) continue;
         $s = !empty($x['adm']) ? 'revisao' : (!empty($x['espera']) || !empty($x['fila']) ? 'espera' : (!empty($x['agendada']) ? 'agendada' : 'noar'));
         $L[] = ['t' => $x['title'] ?? '', 'st' => $s, 'at' => (int)($x['noAr'] ?? $x['at']), 'slot' => (int)($x['agendada'] ?? $x['slot'] ?? 0)]; }
