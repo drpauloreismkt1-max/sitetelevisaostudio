@@ -132,7 +132,7 @@ window.TVS_PANEL_START = function () {
         { type: 'text', name: 'linkText', label: 'Nome do botão do link (opcional)', max: 30, ph: 'Saiba mais', hint: 'Se deixar em branco, o botão fica “Saiba mais”.' },
         { type: 'chktext', name: 'wa', chk: 'useWa', chkDef: '1', defFn: waPadrao, label: 'WhatsApp', inputType: 'tel', ph: '(62) 99999-9999', hint: 'Já vem com o WhatsApp do portal. Em anúncio de cliente, troque pelo número dele. Desmarque a caixinha para não mostrar o botão.' },
         { type: 'text', name: 'waText', label: 'Nome do botão do WhatsApp (opcional)', max: 30, ph: 'Chamar no WhatsApp', hint: 'Se deixar em branco, o botão fica “Chamar no WhatsApp”.' },
-        { type: 'check', name: 'portal', label: 'Postar também nos stories do portal' },
+        { type: 'check', name: 'portal', label: 'Mostrar também na home do portal (bloco “Stories do Studio”, abaixo da TV)' },
         { type: 'check', name: 'renew', label: 'Republicar agora (volta para o início e conta o prazo de novo)', editOnly: true }
       ]
     },
