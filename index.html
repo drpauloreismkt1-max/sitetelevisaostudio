@@ -2282,6 +2282,78 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           pacotes: pdx.pacotes.slice(0, 8).map(function (x) { return { id: text(x.id, 20) || id(), estilo: ['destaque', 'escuro', 'prata'].indexOf(x.estilo) > -1 ? x.estilo : 'escuro', selo: text(x.selo, 30), nome: text(x.nome, 60), desc: text(x.desc, 240), itens: text(x.itens, 600), preco: text(x.preco, 30), periodo: text(x.periodo, 40) }; }).filter(function (x) { return x.nome; }) };
         save(); return out({ msg: 'Participação salva.' });
       }
+      if (a === 'camp_save' || a === 'camp_acao' || a === 'central_cfg' || a === 'adv_espacos') { // CENTRAL DE MÍDIA: conteúdo dos clientes nos espaços comprados
+        c.campanhas = c.campanhas || []; c.advertisers = c.advertisers || [];
+        var CM_ESP = ['tv', 'news', 'art', 'live', 'materia', 'st_portal', 'st_studio', 'st_lp', 'carrossel'];
+        var dts = function (d, fim) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); if (!m) return 0; return Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3], fim ? 23 : 0, fim ? 59 : 0, fim ? 59 : 0) / 1000) + 3 * 3600; };
+        var fimDe = function (ini, dur) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ini), d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)), q = /^(\d+)([dm])$/.exec(dur || '1m') || [0, 1, 'm']; if (q[2] === 'd') d.setUTCDate(d.getUTCDate() + +q[1] - 1); else { var dia = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + +q[1]); d.setUTCDate(Math.min(dia, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); d.setUTCDate(d.getUTCDate() - 1); } return d.toISOString().slice(0, 10); };
+        var achaCol = function (col, iid) { return (c[col] || []).filter(function (x) { return x.id === iid; })[0]; };
+        var tira = function (cp, key, col) { var iid = cp.items && cp.items[key]; if (iid) c[col] = (c[col] || []).filter(function (x) { return x.id !== iid; }); if (cp.items) delete cp.items[key]; };
+        var poe = function (cp, key, col, campos) { c[col] = c[col] || []; var it = cp.items[key] ? achaCol(col, cp.items[key]) : null; if (!it) { it = { id: id(), created: now() }; c[col].unshift(it); cp.items[key] = it.id; } Object.assign(it, campos, { camp: cp.id, ini: cp.iniTs, fim: cp.fimTs, advId: cp.advId }); return it; };
+        var tiraTudo = function (cp) { tira(cp, 'com', 'commercials'); tira(cp, 'mat', 'news'); tira(cp, 'stp', 'stories'); tira(cp, 'lps', 'lpstories'); tira(cp, 'car', 'carrossel'); };
+        var aplica = function (cp) {
+          cp.items = cp.items || {}; var E = cp.spaces || [], tem = function (k) { return E.indexOf(k) > -1; };
+          var lk = cp.useLink && cp.link ? cp.link : '', wl = cp.useWa && cp.wa ? 'https://wa.me/' + cp.wa : '';
+          var base = { source: 'upload', file: cp.file, fileKind: cp.fileKind, title: cp.title, useLink: cp.useLink, link: cp.link, linkText: cp.linkText, useWa: cp.useWa, wa: cp.wa, waText: cp.waText };
+          if (tem('tv') || tem('news') || tem('art') || tem('live')) {
+            var co = { source: 'upload', file: cp.file, fileKind: cp.fileKind, orientation: cp.ori === 'v' ? 'v' : 'h', title: cp.title, description: cp.caption, link: lk || wl, pl_tv: tem('tv') ? '1' : '', pl_news: tem('news') ? '1' : '', pl_art: tem('art') ? '1' : '', pl_live: tem('live') ? '1' : '' };
+            if (cp.meses) { co.ctStart = cp.ini; co.ctMonths = cp.meses; }
+            var ci = poe(cp, 'com', 'commercials', co); if (!cp.meses) { delete ci.ctStart; delete ci.ctMonths; } delete ci.paused;
+          } else tira(cp, 'com', 'commercials');
+          if (tem('materia')) {
+            var mt = { ed: cp.mtEd || 'cidade', title: cp.mtTitle || cp.title, description: cp.mtDesc || cp.caption, body: cp.mtBody || '', sponsored: true, author: 'Televisão Studio', plantao: false, head: false };
+            if (cp.fileKind === 'image') { mt.file = cp.file; mt.fileKind = 'image'; mt.source = 'upload'; } else if (cp.fileKind === 'video') { mt.vfile = cp.file; mt.vsrc = 'upload'; }
+            if (cp.meses) { mt.ctStart = cp.ini; mt.ctMonths = cp.meses; }
+            poe(cp, 'mat', 'news', mt);
+          } else tira(cp, 'mat', 'news');
+          if (tem('st_portal')) poe(cp, 'stp', 'stories', Object.assign({}, base, { caption: cp.caption, duration: 0, expires: cp.fimTs, orientation: 'v' })); else tira(cp, 'stp', 'stories');
+          if (tem('st_studio') || tem('st_lp')) poe(cp, 'lps', 'lpstories', Object.assign({}, base, { caption: cp.caption, duration: 0, expires: cp.fimTs, orientation: 'v', portal: tem('st_studio'), soHome: tem('st_studio') && !tem('st_lp') })); else tira(cp, 'lps', 'lpstories');
+          if (tem('carrossel')) poe(cp, 'car', 'carrossel', { tipo: 'midia', source: 'upload', file: cp.file, fileKind: cp.fileKind, title: cp.title, description: cp.caption }); else tira(cp, 'car', 'carrossel');
+        };
+        var acha = function (cid) { return c.campanhas.filter(function (x) { return x.id === cid; })[0]; };
+        if (a === 'central_cfg') { c.centralCfg = Object.assign({}, c.centralCfg || {}, { aprovacao: get('aprovacao') === '1' }); save(); refresh(); return out({ msg: c.centralCfg.aprovacao ? 'Aprovação do dono ligada: publicações dos colaboradores esperam a sua aprovação.' : 'Aprovação do dono desligada.' }); }
+        if (a === 'adv_espacos') { var av = c.advertisers.filter(function (x) { return x.id === get('advId'); })[0]; if (!av) fail('Cliente não encontrado.'); var le = []; try { le = JSON.parse(get('espacos') || '[]'); } catch (e) {} av.espacos = le.filter(function (k) { return CM_ESP.indexOf(k) > -1; }); save(); refresh(); return out({ msg: 'Espaços comprados salvos.' }); }
+        if (a === 'camp_acao') {
+          var cq = acha(get('id')); if (!cq) fail('Publicação não encontrada.'); var op = get('op');
+          if (op === 'pausar') { tiraTudo(cq); cq.status = 'pausada'; }
+          else if (op === 'retomar' || op === 'aprovar') { cq.status = 'ativa'; aplica(cq); }
+          else if (op === 'recusar') { tiraTudo(cq); cq.status = 'recusada'; cq.motivo = text(get('motivo'), 200); }
+          else if (op === 'tirar') { tiraTudo(cq); cq.status = 'encerrada'; cq.encerrada = now(); }
+          else if (op === 'excluir') { tiraTudo(cq); c.campanhas = c.campanhas.filter(function (x) { return x !== cq; }); }
+          else if (op === 'renovar') { var qm = /^(\d+)([dm])$/.exec(get('mais') || '') ; if (!qm) fail('Escolha por quanto tempo renovar.'); var nd = new Date(Date.UTC(+cq.fim.slice(0, 4), +cq.fim.slice(5, 7) - 1, +cq.fim.slice(8, 10) + 1)).toISOString().slice(0, 10); cq.fim = fimDe(nd, get('mais')); if (qm[2] === 'm' && cq.meses) cq.meses += +qm[1]; else cq.meses = 0; cq.fimTs = dts(cq.fim, true); cq.renovada = now(); if (cq.status !== 'pausada' && cq.status !== 'pendente') { cq.status = 'ativa'; aplica(cq); } }
+          else if (op === 'nao_renovar') cq.naoRenovar = true;
+          else fail('Ação inválida.');
+          save(); refresh(); return out({ msg: { pausar: 'Publicação pausada: saiu do ar.', retomar: 'Publicação de volta ao ar.', aprovar: 'Aprovada e publicada.', recusar: 'Publicação recusada.', tirar: 'Publicação tirada do ar.', excluir: 'Publicação apagada.', renovar: 'Renovada até ' + (cq.fim || '').split('-').reverse().join('/') + '.', nao_renovar: 'Combinado: sai do ar sozinha no vencimento.' }[op] });
+        }
+        // camp_save
+        var cp = get('id') ? acha(get('id')) : null; if (get('id') && !cp) fail('Publicação não encontrada.');
+        var advId = get('advId');
+        if (advId === '__novo') { var nn = text(get('novoNome'), 80); if (!nn) fail('Escreva o nome do cliente novo.'); var na = { id: id(), created: now(), name: nn, phone: text(get('novoFone'), 30), espacos: [] }; c.advertisers.unshift(na); advId = na.id; }
+        if (!c.advertisers.some(function (x) { return x.id === advId; })) fail('Escolha o cliente.');
+        var esp = []; try { esp = JSON.parse(get('spaces') || '[]'); } catch (e) {} esp = esp.filter(function (k) { return CM_ESP.indexOf(k) > -1; });
+        if (!esp.length) fail('Marque pelo menos um espaço comercial.');
+        var ini = String(get('ini') || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(ini)) fail('Escolha a data de início.');
+        var dur = /^(\d+)([dm])$/.test(get('dur') || '') ? get('dur') : '1m';
+        var cf = get('file'), soMat = esp.length === 1 && esp[0] === 'materia';
+        var jobsC = (cf && cf.size && /^video\//.test(cf.type || '') && (esp.indexOf('st_studio') > -1 || esp.indexOf('st_lp') > -1) ? vidSeg(cf) : Promise.resolve(0)).then(function (sec) {
+          if (sec > 182) fail('O vídeo tem ' + Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s. Nos stories da landing page o máximo é 3 minutos.');
+          return takeFile(cf, ['image', 'video']);
+        }).then(function (up) {
+          var novo = !cp; if (!cp) { cp = { id: id(), created: now(), items: {} }; c.campanhas.unshift(cp); }
+          if (up) { cp.file = up.path; cp.fileKind = up.kind; }
+          if (!cp.file && !soMat) { if (novo) c.campanhas.shift(); fail('Envie o vídeo ou a foto do cliente.'); }
+          cp.advId = advId; cp.title = text(get('title'), 80); cp.caption = text(get('caption'), 160); cp.ori = get('ori') === 'v' ? 'v' : 'h';
+          stBotoes(cp, get);
+          cp.spaces = esp; cp.ini = ini; cp.dur = dur; cp.fim = fimDe(ini, dur); cp.iniTs = dts(ini); cp.fimTs = dts(cp.fim, true); cp.meses = /m$/.test(dur) ? parseInt(dur, 10) : 0;
+          cp.mtTitle = text(get('mtTitle'), 140); cp.mtDesc = text(get('mtDesc'), 300); cp.mtBody = String(get('mtBody') || '').slice(0, 20000); cp.mtEd = text(get('mtEd'), 30) || 'cidade';
+          if (esp.indexOf('materia') > -1 && (!cp.mtTitle || cp.mtBody.trim().length < 80)) fail('Matéria publicitária: escreva o título e o texto da matéria (pelo menos algumas linhas).');
+          cp.autor = text(get('autor'), 60); cp.upd = now(); delete cp.naoRenovar;
+          if (get('pend') === '1' && cp.status !== 'ativa') { cp.status = 'pendente'; tiraTudo(cp); }
+          else { cp.status = 'ativa'; aplica(cp); }
+          save(); refresh(); return out({ msg: cp.status === 'pendente' ? 'Enviada para a aprovação do dono.' : 'Publicado nos espaços marcados.', id: cp.id });
+        });
+        return jobsC;
+      }
       if (a === 'car_cfg') { // CARROSSEL da landing page: ligar/desligar e título
         c.carrosselCfg = { on: get('on') === '1', titulo: text(get('titulo'), 90) || 'GRAVE SEUS SONHOS E FORTALEÇA SUA MARCA!' };
         save(); return out({ msg: c.carrosselCfg.on ? 'Carrossel ligado: já aparece na landing page.' : 'Carrossel desligado: saiu da landing page.' });
@@ -2703,7 +2775,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           if (!/^[a-zA-Z0-9._@-]{3,40}$/.test(us)) fail('O usuário deve ter de 3 a 40 letras ou números, sem espaços nem acentos.');
           if (DB.team.some(function (u) { return u.user.toLowerCase() === us.toLowerCase(); })) fail('Já existe alguém com esse usuário. Escolha outro.');
           if (!ok(get('pass'))) fail('A senha provisória precisa ter 10 caracteres ou mais, com letras e números.');
-          var pf0 = ['admin', 'editor', 'comercial', 'producao', 'moderador', 'stories'].indexOf(get('perfil')) > -1 ? get('perfil') : 'editor';
+          var pf0 = ['admin', 'editor', 'comercial', 'producao', 'moderador', 'stories', 'midia'].indexOf(get('perfil')) > -1 ? get('perfil') : 'editor';
           DB.team.push({ id: id(), user: us, name: nm, role: 'admin', perfil: pf0, email: text(get('email'), 120), phone: text(get('phone'), 30), active: true, created: now(), lastLogin: null, mustChange: true });
           save(); return out({ msg: 'Acesso criado para ' + nm + '.' });
         }
@@ -2715,7 +2787,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           if (get('active') === '0' || get('active') === '1') { U.active = get('active') === '1'; save(); return out({ msg: U.active ? 'Acesso de ' + U.name + ' reativado.' : 'Acesso de ' + U.name + ' pausado. A pessoa não entra no painel até você reativar.' }); }
           if (get('name')) U.name = text(get('name'), 60);
           U.email = text(get('email'), 120); U.phone = text(get('phone'), 30);
-          if (['admin', 'editor', 'comercial', 'producao', 'moderador', 'stories'].indexOf(get('perfil')) > -1) U.perfil = get('perfil');
+          if (['admin', 'editor', 'comercial', 'producao', 'moderador', 'stories', 'midia'].indexOf(get('perfil')) > -1) U.perfil = get('perfil');
           try { var pp = JSON.parse(get('perms') || 'null'); if (Array.isArray(pp)) U.perms = pp.filter(function (x) { return typeof x === 'string' && x !== 'team'; }).slice(0, 40); } catch (e) {}
           save(); return out({ msg: 'Acesso de ' + U.name + ' atualizado.' });
         }
@@ -2875,6 +2947,9 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     publicContent: function () {
       var c = DB.content, t = now();
       var p = {}; Object.keys(c).forEach(function (k) { p[k] = Array.isArray(c[k]) ? c[k].slice() : Object.assign({}, c[k]); });
+      var noPeriodo = function (x) { return !x || !x.camp || ((!x.ini || x.ini <= t) && (!x.fim || x.fim >= t)); }; /* Central de Mídia: só no ar dentro do período contratado */
+      ['commercials', 'stories', 'lpstories', 'carrossel'].forEach(function (k) { if (Array.isArray(p[k])) p[k] = p[k].filter(noPeriodo); });
+      delete p.campanhas; delete p.centralCfg;
       p.lpstories = (p.lpstories || []).filter(function (s) { return s.file && (!s.expires || s.expires > t); });
       p.stories = (p.stories || []).filter(function (s) { return String(s.id || '').indexOf('lp-') !== 0; }); /* os stories do Studio têm bloco próprio na home, abaixo da TV */
       p.stories = p.stories.filter(function (s) { return !s.expires || s.expires > t; });
@@ -2920,7 +2995,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = 'e798132215', PAINEL_CSS_V = '115d34395a', painelSt = 0, painelCb = [];
+  var PAINEL_V = '970d29ca48', PAINEL_CSS_V = 'da97919ee1', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {
@@ -3391,6 +3466,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     cancelAnimationFrame(sv.raf);
     var s = SL[sv.i]; if (!s) return closeStories();
     seen[s.id] = 1; store('tvs_seen', seen);
+    if (s.camp) adCount(s.id, 'st', 'v'); /* Central de Mídia: exibição do story do cliente */
     var bars = viewer.querySelectorAll('.sv-bars i');
     bars.forEach(function (b, j) { b.style.width = j < sv.i ? '100%' : '0'; });
     viewer.querySelector('.sv-head small').textContent = ago(s.created);
@@ -3443,6 +3519,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (sv.paused) { sv.start = performance.now() - sv.elapsed; sv.paused = false; }
   });
   viewer.addEventListener('click', function (e) {
+    var bcl = e.target.closest('.sv-btns a'); if (bcl) { var sc = SL[sv.i]; if (sc && sc.camp) adCount(sc.id, 'st', 'c'); }
     var sn = e.target.closest('[data-story-news]');
     if (sn) { var nid = sn.getAttribute('data-story-news'); closeStories(); if (typeof openNews === 'function') openNews(nid); return; }
     if (e.target.closest('[data-svclose]')) return closeStories();

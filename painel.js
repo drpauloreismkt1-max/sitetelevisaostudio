@@ -857,6 +857,278 @@ window.TVS_PANEL_START = function () {
     var fd = new FormData(f); fd.append('action', 'team_add');
     submitBtn(f, api(fd).then(function (j) { ST.cred = cred; ST.cred.kind = 'new'; return j; }));
   });
+  /* =================== CENTRAL DE MÍDIA: conteúdo dos clientes nos espaços comprados =================== */
+  var CM_ESP = [
+    ['tv', 'Comercial na TV', 'Página Início, dentro da TV grande do topo', 'h'],
+    ['news', 'Vitrine Notícias', 'Página Notícias, entre a manchete e “Mais notícias”', 'h'],
+    ['art', 'Rodapé da Matéria', 'No fim de todas as matérias do portal', 'h'],
+    ['live', 'Vitrine Ao vivo', 'Página Ao vivo, abaixo da grade do STUDIO+', 'h'],
+    ['materia', 'Matéria publicitária', 'Matéria do cliente com a etiqueta “Publicidade”', 'h'],
+    ['st_portal', 'Stories do portal', 'Bolinhas no topo da página Início', 'v'],
+    ['st_studio', 'Stories do Studio', 'Cartões logo abaixo da TV da página Início', 'v'],
+    ['st_lp', 'Stories da landing page', 'Bolinhas acima de Produtos, na landing page', 'v'],
+    ['carrossel', 'Carrossel', 'Landing page, depois de “Conheça o estúdio”', 'q']
+  ];
+  var CM_DUR = [['7d', '1 semana'], ['15d', '15 dias'], ['1m', '1 mês'], ['2m', '2 meses'], ['3m', '3 meses'], ['6m', '6 meses'], ['12m', '1 ano']];
+  var CM_ED = [['cidade', 'Cidade'], ['economia', 'Economia'], ['saude', 'Saúde'], ['entretenimento', 'Entretenimento'], ['esportes', 'Esportes'], ['politica', 'Política']];
+  ST.cm = ST.cm || { v: 'inicio', adv: '', d: null };
+  function cmEspNome(k) { var e = CM_ESP.filter(function (x) { return x[0] === k; })[0]; return e ? e[1] : k; }
+  function cmHoje() { return Math.floor(Date.now() / 1000); }
+  function cmSt(cp) { /* situação da publicação */
+    var t = cmHoje();
+    if (cp.status === 'pendente') return ['pend', 'Esperando aprovação'];
+    if (cp.status === 'recusada') return ['off', 'Recusada'];
+    if (cp.status === 'pausada') return ['pause', 'Pausada'];
+    if (cp.status === 'encerrada') return ['off', 'Tirada do ar'];
+    if (cp.fimTs && cp.fimTs < t) return ['off', 'Encerrada em ' + ctBR(cp.fim)];
+    if (cp.iniTs && cp.iniTs > t) return ['agen', 'Agendada para ' + ctBR(cp.ini)];
+    var l = Math.ceil((cp.fimTs - t) / 86400);
+    return l <= 5 ? ['soon', l <= 1 ? 'Vence ' + (l === 1 ? 'amanhã' : 'hoje') : 'Vence em ' + l + ' dias'] : ['ok', 'No ar até ' + ctBR(cp.fim)];
+  }
+  function cmAdv(id) { return (ST.content.advertisers || []).filter(function (x) { return x.id === id; })[0]; }
+  function cmCamps() { return ST.content.campanhas || []; }
+  function cmMidia(cp, cls) {
+    var f = cp.fileTmp || (cp.file ? fileUrl(cp.file) : '');
+    if (!f) return '<span class="cm-noimg">Sem mídia</span>';
+    return (cp.fileKindTmp || cp.fileKind) === 'video' ? '<video class="' + (cls || '') + '" src="' + esc(f) + '#t=0.5" muted playsinline preload="metadata"></video>' : '<img class="' + (cls || '') + '" src="' + esc(f) + '" alt="">';
+  }
+  function fileUrl(p) { return /^(https?:|blob:|data:|\/)/.test(p) ? p : '/' + p; }
+  function cmStats(cp) { /* exibições e cliques de cada espaço da publicação */
+    var S = adStats(), it = cp.items || {}, r = {}, add = function (k, o) { if (!o) return; r[k] = r[k] || { v: 0, c: 0 }; r[k].v += o.v || 0; r[k].c += o.c || 0; };
+    if (it.com && S[it.com]) ['tv', 'news', 'art', 'live'].forEach(function (k) { add(k, S[it.com][k]); });
+    if (it.stp && S[it.stp]) add('st_portal', S[it.stp].st);
+    if (it.lps && S[it.lps]) { add('st_studio', S[it.lps].st); add('st_lp', S[it.lps].lp); }
+    if (it.car && S[it.car]) add('carrossel', S[it.car].car);
+    return r;
+  }
+  function cmHomeBtn() { /* botão em destaque na Visão geral */
+    var C0 = cmCamps(), no = C0.filter(function (x) { return cmSt(x)[0] === 'ok' || cmSt(x)[0] === 'soon'; }).length, ve = C0.filter(function (x) { return cmSt(x)[0] === 'soon'; }).length, pe = C0.filter(function (x) { return x.status === 'pendente'; }).length;
+    return '<button type="button" class="cm-homebtn" data-tab-go="central"><span class="cm-hb-ic">' + ico('ads') + '</span><span style="flex:1"><b>CENTRAL DE MÍDIA</b><small>Publique o conteúdo dos clientes nos espaços que eles compraram</small></span>' +
+      '<span class="cm-hb-n">' + no + '<small>no ar</small></span>' + (ve ? '<span class="cm-hb-n warn">' + ve + '<small>vencendo</small></span>' : '') + (pe ? '<span class="cm-hb-n warn">' + pe + '<small>aprovar</small></span>' : '') + '</button>';
+  }
+  function renderCentral() {
+    var v = ST.cm.v, C0 = cmCamps(), cfg = ST.content.centralCfg || {};
+    var nav = [['inicio', 'Início'], ['novo', '+ Nova publicação'], ['clientes', 'Clientes'], ['agenda', 'Agenda dos espaços']];
+    var h = '<section class="cm-hero"><span class="cm-kick">' + ico('ads') + 'Espaços comerciais</span><h1>CENTRAL DE MÍDIA</h1><p>Tudo o que os clientes compraram, num lugar só: escolha o cliente, marque os espaços, envie o vídeo ou a foto e pronto. Sai do ar sozinho no fim do período.</p></section>' +
+      '<div class="cm-tabs">' + nav.map(function (n) { return '<button type="button" data-cm-v="' + n[0] + '"' + (v === n[0] || (v === 'cliente' && n[0] === 'clientes') ? ' aria-pressed="true"' : '') + (n[0] === 'novo' ? ' class="cm-new"' : '') + '>' + n[1] + '</button>'; }).join('') + '</div>';
+    if (v === 'novo') return h + cmForm();
+    if (v === 'clientes') return h + cmClientes();
+    if (v === 'cliente') return h + cmCliente(ST.cm.adv);
+    if (v === 'agenda') return h + cmAgenda();
+    /* início */
+    var s = { ok: 0, agen: 0, soon: 0, pend: 0 }; C0.forEach(function (x) { var k = cmSt(x)[0]; if (k in s) s[k]++; });
+    h += '<div class="cm-stats"><div><b>' + (s.ok + s.soon) + '</b><span>no ar</span></div><div><b>' + s.agen + '</b><span>agendadas</span></div><div' + (s.soon ? ' class="warn"' : '') + '><b>' + s.soon + '</b><span>vencendo em até 5 dias</span></div><div' + (s.pend ? ' class="warn"' : '') + '><b>' + s.pend + '</b><span>esperando aprovação</span></div></div>';
+    var pend = C0.filter(function (x) { return x.status === 'pendente'; });
+    if (pend.length) h += '<section class="cm-sec"><h2>Esperando aprovação</h2>' + pend.map(function (x) { return cmCard(x, true); }).join('') + '</section>';
+    var venc = C0.filter(function (x) { return cmSt(x)[0] === 'soon'; });
+    if (venc.length) h += '<section class="cm-sec"><h2>Vencendo nos próximos dias</h2>' + venc.map(function (x) { return cmCard(x); }).join('') + '</section>';
+    var ativos = C0.filter(function (x) { var k = cmSt(x)[0]; return k === 'ok' || k === 'agen' || k === 'pause'; });
+    h += '<section class="cm-sec"><h2>No ar e agendadas</h2>' + (ativos.length ? ativos.map(function (x) { return cmCard(x); }).join('') : '<p class="muted">Nenhuma publicação ainda. Toque em <b>+ Nova publicação</b> para começar.</p>') + '</section>';
+    h += cmAntigos();
+    if (isOwner() && !ST.viewAs) h += '<section class="cm-sec"><h2>Configurações</h2><label class="car-sw"><input type="checkbox" data-cm-aprov' + (cfg.aprovacao ? ' checked' : '') + '><span class="car-tg" aria-hidden="true"></span><span><b>Aprovação do dono ' + (cfg.aprovacao ? 'ligada' : 'desligada') + '</b><small>' + (cfg.aprovacao ? 'O que os colaboradores publicarem espera a sua aprovação antes de ir ao ar.' : 'O que os colaboradores publicarem vai direto ao ar.') + '</small></span></label>' +
+      '<p class="hint">Para dar acesso só à Central a um colaborador: Equipe → Adicionar pessoa → perfil <b>Central de Mídia</b>.</p></section>';
+    return h;
+  }
+  function cmCard(cp, aprovar) {
+    var a = cmAdv(cp.advId), st = cmSt(cp), S = cmStats(cp), tv = 0, tc = 0; Object.keys(S).forEach(function (k) { tv += S[k].v; tc += S[k].c; });
+    var acts = '';
+    if (aprovar && isOwner() && !ST.viewAs) acts = '<button class="btn btn-primary" data-cm-op="aprovar" data-id="' + esc(cp.id) + '">Aprovar e publicar</button><button class="btn btn-ghost danger-btn" data-cm-op="recusar" data-id="' + esc(cp.id) + '">Recusar</button>';
+    else {
+      acts = '<button class="btn btn-ghost" data-cm-edit="' + esc(cp.id) + '">' + ico('edit') + ' Editar</button>';
+      if (st[0] === 'ok' || st[0] === 'soon' || st[0] === 'agen') acts += '<button class="btn btn-ghost" data-cm-op="pausar" data-id="' + esc(cp.id) + '">Pausar</button>';
+      if (st[0] === 'pause') acts += '<button class="btn btn-ghost" data-cm-op="retomar" data-id="' + esc(cp.id) + '">Voltar ao ar</button>';
+      if (st[0] === 'soon' || st[0] === 'off' && cp.status !== 'recusada') acts += '<span class="cm-ren"><select data-cm-mais="' + esc(cp.id) + '">' + CM_DUR.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === '1m' ? ' selected' : '') + '>+ ' + d[1] + '</option>'; }).join('') + '</select><button class="btn btn-primary" data-cm-op="renovar" data-id="' + esc(cp.id) + '">Renovar</button></span>';
+      if (st[0] === 'soon' && !cp.naoRenovar) acts += '<button class="btn btn-ghost" data-cm-op="nao_renovar" data-id="' + esc(cp.id) + '">Tirar do ar no vencimento</button>';
+      if (st[0] !== 'off') acts += '<button class="btn btn-ghost danger-btn" data-cm-op="tirar" data-id="' + esc(cp.id) + '">Tirar do ar</button>';
+    }
+    return '<article class="cm-card cm-' + st[0] + '"><div class="cm-th">' + cmMidia(cp) + '</div><div class="cm-bd">' +
+      '<div class="cm-top"><button type="button" class="cm-cli" data-cm-cli="' + esc(cp.advId) + '">' + esc(a ? a.name : 'Cliente') + '</button><span class="cm-st">' + esc(st[1]) + '</span></div>' +
+      '<b class="cm-tt">' + esc(cp.title || cp.mtTitle || 'Sem título') + '</b>' +
+      '<div class="cm-esp">' + (cp.spaces || []).map(function (k) { return '<span>' + esc(cmEspNome(k)) + '</span>'; }).join('') + '</div>' +
+      '<small class="cm-per">' + ctBR(cp.ini) + ' a ' + ctBR(cp.fim) + (cp.naoRenovar ? ' · sai do ar no vencimento' : '') + ' · ' + tv + ' exibições · ' + tc + ' cliques</small>' +
+      '<div class="cm-acts">' + acts + '</div></div></article>';
+  }
+  function cmAntigos() { /* anúncios publicados antes da Central, organizados por cliente */
+    var c = ST.content, lista = [];
+    (c.commercials || []).filter(function (x) { return !x.camp; }).forEach(function (x) { lista.push([x, 'Comercial', 'commercials']); });
+    (c.stories || []).filter(function (x) { return !x.camp && !x.newsId && (!x.expires || x.expires > cmHoje()); }).forEach(function (x) { lista.push([x, 'Story do portal', 'stories']); });
+    (c.lpstories || []).filter(function (x) { return !x.camp && (!x.expires || x.expires > cmHoje()); }).forEach(function (x) { lista.push([x, x.portal ? 'Stories do Studio e landing page' : 'Story da landing page', 'lpstories']); });
+    (c.carrossel || []).filter(function (x) { return !x.camp; }).forEach(function (x) { lista.push([x, 'Carrossel', 'carrossel']); });
+    (c.news || []).filter(function (x) { return x.sponsored && !x.camp; }).forEach(function (x) { lista.push([x, 'Matéria publicitária', 'news']); });
+    if (!lista.length) return '';
+    var grupos = {}; lista.forEach(function (l) { var a = cmAdv(l[0].advId); var k = a ? a.name : 'Sem cliente definido'; (grupos[k] = grupos[k] || []).push(l); });
+    var aba = { commercials: 'commercials', stories: 'stories', lpstories: 'lpstories', carrossel: 'pacotes', news: 'news' };
+    return '<section class="cm-sec"><h2>Anúncios publicados antes da Central</h2><p class="hint">Continuam no ar como estão. Toque para abrir na aba de origem.</p>' + Object.keys(grupos).sort().map(function (g) {
+      return '<details class="cm-old"><summary><b>' + esc(g) + '</b><span>' + grupos[g].length + '</span></summary>' + grupos[g].map(function (l) { return '<button type="button" class="cm-old-it" data-tab-go="' + aba[l[2]] + '"><span>' + esc(l[1]) + '</span><b>' + esc(l[0].title || l[0].caption || 'Sem título') + '</b></button>'; }).join('') + '</details>';
+    }).join('') + '</section>';
+  }
+  function cmClientes() {
+    var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    if (!A.length) return '<p class="muted">Nenhum cliente cadastrado ainda. Em <b>+ Nova publicação</b> você cadastra o primeiro.</p>';
+    return '<div class="cm-cls">' + A.map(function (a) {
+      var cs = cmCamps().filter(function (x) { return x.advId === a.id; }), no = cs.filter(function (x) { var k = cmSt(x)[0]; return k === 'ok' || k === 'soon'; }).length, ve = cs.filter(function (x) { return cmSt(x)[0] === 'soon'; }).length;
+      return '<button type="button" class="cm-cl" data-cm-cli="' + esc(a.id) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span class="cm-cl-n"><b>' + esc(a.name) + '</b><small>' + ((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Espaços comprados: não informado') + '</small></span><span class="cm-cl-k">' + no + ' no ar' + (ve ? ' · <i>' + ve + ' vencendo</i>' : '') + '</span></button>';
+    }).join('') + '</div>';
+  }
+  function cmCliente(id) {
+    var a = cmAdv(id); if (!a) return '<p class="muted">Cliente não encontrado.</p>';
+    var cs = cmCamps().filter(function (x) { return x.advId === id; }), at = cs.filter(function (x) { return cmSt(x)[0] !== 'off'; }), hi = cs.filter(function (x) { return cmSt(x)[0] === 'off'; });
+    var esp = a.espacos || [];
+    var h = '<div class="cm-cli-h"><span class="avatar">' + esc(initials(a.name)) + '</span><div><h2>' + esc(a.name) + '</h2><small>' + esc([a.contact, a.phone, a.email].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small></div><button class="btn btn-primary" data-cm-nova="' + esc(id) + '">+ Publicar para este cliente</button></div>';
+    h += '<section class="cm-sec"><h2>Espaços que este cliente comprou</h2><p class="hint">Marque os espaços do contrato. Em cada nova publicação para ele, essas caixinhas já vêm marcadas.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-advesp="' + e[0] + '"' + (esp.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + '</small></span></label>'; }).join('') + '</div><button class="btn btn-ghost" data-cm-advsave="' + esc(id) + '">Salvar espaços comprados</button></section>';
+    /* relatório */
+    var tot = {}, tv = 0, tc = 0; cs.forEach(function (cp) { var S = cmStats(cp); Object.keys(S).forEach(function (k) { tot[k] = tot[k] || { v: 0, c: 0 }; tot[k].v += S[k].v; tot[k].c += S[k].c; tv += S[k].v; tc += S[k].c; }); });
+    var rel = 'Relatório de mídia · Televisão Studio\nCliente: ' + a.name + '\nAté ' + ctBR(ctToday()) + '\n\n' + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return '• ' + cmEspNome(k) + ': ' + tot[k].v + ' exibições, ' + tot[k].c + ' cliques'; }).join('\n') : 'Ainda sem exibições registradas.') + '\n\nTotal: ' + tv + ' exibições e ' + tc + ' cliques.\nObrigado pela parceria!';
+    var fone = String(a.phone || '').replace(/\D/g, ''); if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
+    h += '<section class="cm-sec"><h2>Relatório do cliente</h2><div class="cm-rel">' + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return '<div><span>' + esc(cmEspNome(k)) + '</span><b>' + tot[k].v + '</b><small>exibições</small><b>' + tot[k].c + '</b><small>cliques</small></div>'; }).join('') : '<p class="muted">Ainda sem exibições registradas.</p>') + '</div>' +
+      '<p class="hint">Contamos as exibições e os toques dos visitantes nos comerciais, stories e carrossel publicados pela Central.</p>' +
+      '<a class="btn btn-primary" href="https://wa.me/' + (fone.length >= 12 ? fone : '') + '?text=' + encodeURIComponent(rel) + '" target="_blank" rel="noopener">' + ico('share') + ' Enviar relatório pelo WhatsApp</a></section>';
+    h += '<section class="cm-sec"><h2>Publicações ativas</h2>' + (at.length ? at.map(function (x) { return cmCard(x, x.status === 'pendente'); }).join('') : '<p class="muted">Nada no ar agora.</p>') + '</section>';
+    h += '<section class="cm-sec"><h2>Histórico</h2>' + (hi.length ? hi.map(function (x) { return cmCard(x); }).join('') : '<p class="muted">Ainda sem publicações encerradas.</p>') + '</section>';
+    return h;
+  }
+  function cmAgenda() {
+    var t = cmHoje();
+    return '<p class="hint" style="margin-bottom:12px">Quem está em cada espaço e até quando. “Livre” é espaço disponível para vender.</p>' + CM_ESP.map(function (e) {
+      var cs = cmCamps().filter(function (x) { var k = cmSt(x)[0]; return (x.spaces || []).indexOf(e[0]) > -1 && (k === 'ok' || k === 'soon' || k === 'agen' || k === 'pause'); }).sort(function (x, y) { return (x.iniTs || 0) - (y.iniTs || 0); });
+      return '<section class="cm-ag"><div class="cm-ag-h"><b>' + e[1] + '</b><small>' + e[2] + '</small>' + (cs.filter(function (x) { return x.iniTs <= t; }).length ? '' : '<span class="cm-livre">Livre agora</span>') + '</div>' +
+        (cs.length ? cs.map(function (x) { var a = cmAdv(x.advId), st = cmSt(x); return '<div class="cm-ag-it cm-' + st[0] + '"><b>' + esc(a ? a.name : 'Cliente') + '</b><span>' + ctBR(x.ini) + ' a ' + ctBR(x.fim) + '</span><small>' + esc(st[1]) + '</small></div>'; }).join('') : '<p class="muted" style="margin:6px 0 0">Nenhum cliente neste espaço.</p>') + '</section>';
+    }).join('');
+  }
+  /* ---------- formulário: nova publicação / editar ---------- */
+  function cmForm() {
+    var d = ST.cm.d || (ST.cm.d = { advId: '', spaces: [], title: '', caption: '', ini: ctToday(), dur: '1m', useLink: false, link: '', linkText: '', useWa: true, wa: waPadrao(), waText: '', mtTitle: '', mtDesc: '', mtBody: '', mtEd: 'cidade', ori: '' });
+    var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    var temMat = d.spaces.indexOf('materia') > -1;
+    var h = '<form class="cm-form" id="cmForm" autocomplete="off">' + (d.id ? '<p class="cm-editing">Editando a publicação de <b>' + esc((cmAdv(d.advId) || {}).name || '') + '</b>. <button type="button" class="lnk" data-cm-cancel>Cancelar edição</button></p>' : '') +
+      '<section class="cm-step"><h2><span>1</span>Cliente</h2><select name="advId" data-cm-f="advId"><option value="">Escolha o cliente…</option>' + A.map(function (a) { return '<option value="' + esc(a.id) + '"' + (d.advId === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '<option value="__novo"' + (d.advId === '__novo' ? ' selected' : '') + '>+ Cadastrar cliente novo</option></select>' +
+      (d.advId === '__novo' ? '<div class="two"><div class="field"><label>Nome do cliente</label><input data-cm-f="novoNome" value="' + esc(d.novoNome || '') + '" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div><div class="field"><label>WhatsApp do cliente (opcional)</label><input data-cm-f="novoFone" value="' + esc(d.novoFone || '') + '" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div></div>' : '') + '</section>' +
+      '<section class="cm-step"><h2><span>2</span>Onde vai aparecer</h2><p class="hint">Marque só os espaços que o cliente comprou: um, dois ou todos.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-esp="' + e[0] + '"' + (d.spaces.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + (e[3] === 'v' ? ' · vídeo em pé' : e[3] === 'h' ? ' · vídeo deitado' : ' · quadrado') + '</small></span></label>'; }).join('') + '</div>' +
+      '<div class="cm-sel-b"><button type="button" class="lnk" data-cm-todos>Marcar todos</button> · <button type="button" class="lnk" data-cm-nenhum>Desmarcar todos</button></div></section>' +
+      '<section class="cm-step"><h2><span>3</span>Conteúdo do cliente</h2>' +
+      '<div class="cm-up"><div class="cm-up-prev">' + cmMidia(d) + '</div><div><label class="btn btn-primary cm-up-btn">' + ico('plus') + (d.file || d.fileTmp ? ' Trocar vídeo ou foto' : ' Escolher vídeo ou foto') + '<input type="file" accept="image/*,video/*" data-cm-file hidden></label><p class="hint">' + (d.fileName ? esc(d.fileName) + ' · ' + d.fileMB + ' MB' + (d.durS ? ' · ' + Math.floor(d.durS / 60) + ' min ' + Math.round(d.durS % 60) + ' s' : '') + (d.ori ? ' · ' + (d.ori === 'v' ? 'em pé' : 'deitado') : '') : 'Vídeo (MP4 ou MOV) ou foto (JPG ou PNG).') + '</p></div></div>' +
+      '<div class="field"><label>Título (aparece em destaque)</label><input data-cm-f="title" maxlength="80" value="' + esc(d.title) + '" placeholder="Ex.: Promoção de verão da Loja Bela Vista"></div>' +
+      '<div class="field"><label>Frase curta / legenda (opcional)</label><input data-cm-f="caption" maxlength="160" value="' + esc(d.caption) + '"></div>' +
+      '<div class="field ck-field"><label>Link do site</label><div class="ck-row"><label class="ck-box"><input type="checkbox" data-cm-f="useLink"' + (d.useLink ? ' checked' : '') + '><span></span></label><input data-cm-f="link" inputmode="url" value="' + esc(d.link) + '" placeholder="https://..."></div></div>' +
+      '<div class="field"><label>Nome do botão do link (opcional)</label><input data-cm-f="linkText" maxlength="30" value="' + esc(d.linkText) + '" placeholder="Saiba mais"></div>' +
+      '<div class="field ck-field"><label>WhatsApp do cliente</label><div class="ck-row"><label class="ck-box"><input type="checkbox" data-cm-f="useWa"' + (d.useWa ? ' checked' : '') + '><span></span></label><input data-cm-f="wa" inputmode="tel" value="' + esc(d.wa) + '" placeholder="(62) 99999-9999"></div><p class="hint">Já vem com o WhatsApp do cliente (ou do portal). Desmarque para não ter botão de WhatsApp.</p></div>' +
+      '<div class="field"><label>Nome do botão do WhatsApp (opcional)</label><input data-cm-f="waText" maxlength="30" value="' + esc(d.waText) + '" placeholder="Chamar no WhatsApp"></div>' +
+      (temMat ? '<div class="cm-mat"><b>Matéria publicitária</b><div class="field"><label>Título da matéria</label><input data-cm-f="mtTitle" maxlength="140" value="' + esc(d.mtTitle) + '"></div><div class="field"><label>Linha fina</label><input data-cm-f="mtDesc" maxlength="300" value="' + esc(d.mtDesc) + '"></div><div class="field"><label>Texto da matéria</label><textarea data-cm-f="mtBody" rows="8">' + esc(d.mtBody) + '</textarea></div><div class="field"><label>Editoria</label><select data-cm-f="mtEd">' + CM_ED.map(function (x) { return '<option value="' + x[0] + '"' + (d.mtEd === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div></div>' : '') +
+      '</section>' +
+      '<section class="cm-step"><h2><span>4</span>Período contratado</h2><div class="two"><div class="field"><label>Começa em</label><input type="date" data-cm-f="ini" value="' + esc(d.ini) + '"></div><div class="field"><label>Duração</label><select data-cm-f="dur">' + CM_DUR.map(function (x) { return '<option value="' + x[0] + '"' + (d.dur === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div></div><p class="hint" id="cmFim">' + cmFimTxt(d) + '</p></section>' +
+      '<section class="cm-step"><h2><span>5</span>Conferência e prévia</h2><div id="cmCheck">' + cmCheckHtml(d) + '</div><div class="cm-prevs" id="cmPrev">' + cmPrevHtml(d) + '</div></section>' +
+      '<button type="submit" class="btn btn-primary cm-pub">' + (cmPrecisaAprov() ? 'Enviar para a aprovação do dono' : d.id ? 'Salvar e publicar' : 'Publicar nos espaços marcados') + '</button></form>';
+    return h;
+  }
+  function cmPrecisaAprov() { return !!(ST.content.centralCfg && ST.content.centralCfg.aprovacao) && !isOwner(); }
+  function cmFimCalc(ini, dur) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ini || '')) return '';
+    var q = /^(\d+)([dm])$/.exec(dur || '1m') || [0, 1, 'm'];
+    return q[2] === 'd' ? ctAdd(ini, +q[1] - 1) : ctEnd(ini, +q[1]);
+  }
+  function cmFimTxt(d) { var f = cmFimCalc(d.ini, d.dur); return f ? 'No ar de <b>' + ctBR(d.ini) + '</b> até <b>' + ctBR(f) + '</b>. Depois sai sozinho. Você recebe o aviso aqui 5 dias antes, com o botão Renovar.' : 'Escolha a data de início.'; }
+  function cmChecks(d) { /* conferência automática do material */
+    var e = [], w = [], E = d.spaces, tem = function (k) { return E.indexOf(k) > -1; }, vert = ['st_portal', 'st_studio', 'st_lp'].some(tem), hor = ['tv', 'news', 'art', 'live'].some(tem);
+    if (!d.advId) e.push('Escolha o cliente.');
+    if (d.advId === '__novo' && !String(d.novoNome || '').trim()) e.push('Escreva o nome do cliente novo.');
+    if (!E.length) e.push('Marque pelo menos um espaço.');
+    var soMat = E.length === 1 && tem('materia');
+    if (!soMat && !d.file && !d.fileTmp) e.push('Envie o vídeo ou a foto do cliente.');
+    if (d.useLink && !/^(https?:\/\/)?[^\s/]+\.[^\s]+/.test(d.link || '')) e.push('Escreva o link do site ou desmarque a caixinha do link.');
+    var wd = String(d.wa || '').replace(/\D/g, ''); if (d.useWa && !(wd.length >= 10 && wd.length <= 13)) e.push('Escreva o WhatsApp com DDD ou desmarque a caixinha do WhatsApp.');
+    if (tem('materia') && (!String(d.mtTitle || '').trim() || String(d.mtBody || '').trim().length < 80)) e.push('Matéria publicitária: escreva o título e o texto (pelo menos algumas linhas).');
+    if (d.durS && (tem('st_studio') || tem('st_lp')) && d.durS > 182) e.push('O vídeo tem mais de 3 minutos: nos stories da landing page o máximo é 3 minutos.');
+    if (d.ori === 'h' && vert) w.push('O vídeo está deitado. Nos stories ele aparece melhor em pé (como no celular).');
+    if (d.ori === 'v' && hor) w.push('O vídeo está em pé. Na TV e nas vitrines ele aparece melhor deitado.');
+    if (d.ori === 'v' && hor && vert) w.push('Dica: para TV e stories ao mesmo tempo, o ideal é ter uma versão deitada e outra em pé.');
+    if (d.fileMB > 100) w.push('Arquivo grande (' + d.fileMB + ' MB): o envio pode demorar. Depois a Equipe de vídeo deixa ele leve sozinha.');
+    if (tem('tv') && d.durS > 90) w.push('Comercial na TV com mais de 1 min 30 s. O comum é de 15 a 60 segundos.');
+    if (!String(d.title || '').trim()) w.push('Sem título: o título aparece em destaque nos stories e no carrossel.');
+    return { e: e, w: w };
+  }
+  function cmCheckHtml(d) {
+    var r = cmChecks(d);
+    if (!r.e.length && !r.w.length) return '<p class="cm-okc">✓ Tudo certo para publicar.</p>';
+    return (r.e.length ? '<ul class="cm-err">' + r.e.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + (r.w.length ? '<ul class="cm-warn">' + r.w.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
+  }
+  function cmPrevHtml(d) { /* prévia de cada espaço marcado */
+    if (!d.spaces.length) return '<p class="muted">Marque os espaços para ver a prévia.</p>';
+    var m = cmMidia(d), tt = esc(d.title || 'Título do anúncio'), bt = (d.useLink ? '<i class="pv-b">' + esc(d.linkText || 'Saiba mais') + '</i>' : '') + (d.useWa ? '<i class="pv-b wa">' + esc(d.waText || 'Chamar no WhatsApp') + '</i>' : '');
+    return d.spaces.map(function (k) {
+      var n = esc(cmEspNome(k)), inner;
+      if (k === 'tv') inner = '<div class="pv-tv"><div>' + m + '</div></div>';
+      else if (k === 'news' || k === 'art' || k === 'live') inner = '<div class="pv-ad"><div class="pv-ad-m">' + m + '</div><span>Publicidade · ' + tt + '</span></div>';
+      else if (k === 'materia') inner = '<div class="pv-mat"><div class="pv-ad-m">' + m + '</div><em>Publicidade</em><b>' + esc(d.mtTitle || d.title || 'Título da matéria') + '</b></div>';
+      else if (k === 'carrossel') inner = '<div class="pv-car"><div>' + m + '</div><b>' + tt + '</b></div>';
+      else inner = '<div class="pv-st"><div class="pv-st-m">' + m + '<span class="pv-st-c"><b>' + tt + '</b>' + bt + '</span></div></div>';
+      return '<figure class="cm-pv"><figcaption>' + n + '</figcaption>' + inner + '</figure>';
+    }).join('');
+  }
+  function cmLer() { /* lê o formulário para o rascunho */
+    var d = ST.cm.d, f = document.getElementById('cmForm'); if (!f || !d) return d;
+    f.querySelectorAll('[data-cm-f]').forEach(function (el) { var k = el.getAttribute('data-cm-f'); d[k] = el.type === 'checkbox' ? el.checked : el.value; });
+    d.spaces = [].slice.call(f.querySelectorAll('[data-cm-esp]:checked')).map(function (x) { return x.getAttribute('data-cm-esp'); });
+    return d;
+  }
+  function cmAtualiza() { var d = cmLer(); if (!d) return; var c1 = document.getElementById('cmCheck'), p1 = document.getElementById('cmPrev'), f1 = document.getElementById('cmFim'); if (c1) c1.innerHTML = cmCheckHtml(d); if (p1) p1.innerHTML = cmPrevHtml(d); if (f1) f1.innerHTML = cmFimTxt(d); }
+  function cmAdvPadrao(d) { /* ao escolher o cliente: espaços comprados e WhatsApp dele */
+    var a = cmAdv(d.advId); if (!a) return;
+    if (!d.id && (a.espacos || []).length) d.spaces = a.espacos.slice();
+    var fn = String(a.phone || '').replace(/\D/g, ''); if (fn.length >= 10) d.wa = a.phone;
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    if (t.hasAttribute('data-cm-aprov')) { api({ action: 'central_cfg', aprovacao: t.checked ? '1' : '0' }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); return; }
+    if (!t.closest('#cmForm')) return;
+    if (t.hasAttribute('data-cm-file')) {
+      var fl = t.files && t.files[0]; if (!fl) return; var d = cmLer();
+      if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {}
+      d.fileObj = fl; d.fileTmp = URL.createObjectURL(fl); d.fileKindTmp = /^video\//.test(fl.type) ? 'video' : 'image'; d.fileName = fl.name; d.fileMB = Math.round(fl.size / 1048576 * 10) / 10; d.durS = 0; d.ori = '';
+      if (d.fileKindTmp === 'video') { var v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = function () { d.durS = isFinite(v.duration) ? v.duration : 0; d.ori = v.videoHeight > v.videoWidth ? 'v' : 'h'; render(); }; v.src = d.fileTmp; }
+      else { var im = new Image(); im.onload = function () { d.ori = im.naturalHeight > im.naturalWidth * 1.05 ? 'v' : 'h'; render(); }; im.src = d.fileTmp; }
+      render(); return;
+    }
+    if (t.getAttribute('data-cm-f') === 'advId') { var d2 = cmLer(); cmAdvPadrao(d2); render(); return; }
+    if (t.hasAttribute('data-cm-esp')) { var d3 = cmLer(); var tinha = !!document.querySelector('.cm-mat'); if ((d3.spaces.indexOf('materia') > -1) !== tinha) { render(); return; } }
+    cmAtualiza();
+  });
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#cmForm') && e.target.hasAttribute('data-cm-f')) cmAtualiza(); });
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (!f || f.id !== 'cmForm') return; e.preventDefault();
+    var d = cmLer(), r = cmChecks(d);
+    if (r.e.length) { toast(r.e[0], true); var c1 = document.getElementById('cmCheck'); if (c1) c1.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    var fd = new FormData(); fd.append('action', 'camp_save');
+    ['id', 'advId', 'novoNome', 'novoFone', 'title', 'caption', 'link', 'linkText', 'wa', 'waText', 'ini', 'dur', 'mtTitle', 'mtDesc', 'mtBody', 'mtEd', 'ori'].forEach(function (k) { if (d[k] != null) fd.append(k, d[k]); });
+    if (d.useLink) fd.append('useLink', '1'); if (d.useWa) fd.append('useWa', '1');
+    fd.append('spaces', JSON.stringify(d.spaces)); if (d.fileObj) fd.append('file', d.fileObj);
+    if (cmPrecisaAprov()) fd.append('pend', '1');
+    fd.append('autor', String(ST.account.name || ST.account.user || ''));
+    submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cm-v],[data-cm-cli],[data-cm-nova],[data-cm-edit],[data-cm-op],[data-cm-todos],[data-cm-nenhum],[data-cm-cancel],[data-cm-advsave]'); if (!b) return;
+    if (b.hasAttribute('data-cm-v')) { var nv = b.getAttribute('data-cm-v'); if (nv === 'novo' && ST.cm.d && ST.cm.d.id) ST.cm.d = null; ST.cm.v = nv; render(); window.scrollTo(0, 0); return; }
+    if (b.hasAttribute('data-cm-cli')) { ST.cm.adv = b.getAttribute('data-cm-cli'); ST.cm.v = 'cliente'; render(); window.scrollTo(0, 0); return; }
+    if (b.hasAttribute('data-cm-nova')) { ST.cm.d = null; ST.cm.v = 'novo'; render(); var d0 = ST.cm.d; d0.advId = b.getAttribute('data-cm-nova'); cmAdvPadrao(d0); render(); window.scrollTo(0, 0); return; }
+    if (b.hasAttribute('data-cm-cancel')) { ST.cm.d = null; ST.cm.v = 'inicio'; render(); return; }
+    if (b.hasAttribute('data-cm-todos') || b.hasAttribute('data-cm-nenhum')) { var on = b.hasAttribute('data-cm-todos'); document.querySelectorAll('#cmForm [data-cm-esp]').forEach(function (x) { x.checked = on; }); var dd = cmLer(); if ((dd.spaces.indexOf('materia') > -1) !== !!document.querySelector('.cm-mat')) render(); else cmAtualiza(); return; }
+    if (b.hasAttribute('data-cm-edit')) {
+      var cp = cmCamps().filter(function (x) { return x.id === b.getAttribute('data-cm-edit'); })[0]; if (!cp) return;
+      ST.cm.d = { id: cp.id, advId: cp.advId, spaces: (cp.spaces || []).slice(), title: cp.title || '', caption: cp.caption || '', ini: cp.ini, dur: cp.dur || '1m', useLink: !!cp.useLink, link: cp.link || '', linkText: cp.linkText || '', useWa: !!cp.useWa, wa: cp.wa ? String(cp.wa).replace(/^55/, '') : '', waText: cp.waText || '', mtTitle: cp.mtTitle || '', mtDesc: cp.mtDesc || '', mtBody: cp.mtBody || '', mtEd: cp.mtEd || 'cidade', file: cp.file, fileKind: cp.fileKind, ori: cp.ori || '' };
+      ST.cm.v = 'novo'; render(); window.scrollTo(0, 0); return;
+    }
+    if (b.hasAttribute('data-cm-advsave')) {
+      var le = [].slice.call(document.querySelectorAll('[data-cm-advesp]:checked')).map(function (x) { return x.getAttribute('data-cm-advesp'); });
+      api({ action: 'adv_espacos', advId: b.getAttribute('data-cm-advsave'), espacos: JSON.stringify(le) }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); return;
+    }
+    if (b.hasAttribute('data-cm-op')) {
+      var op = b.getAttribute('data-cm-op'), idc = b.getAttribute('data-id'), extra = {};
+      if ((op === 'tirar' || op === 'recusar') && !armed(b)) return;
+      if (op === 'recusar') { var mo = window.prompt('Motivo da recusa (opcional):', ''); if (mo === null) return; extra.motivo = mo; }
+      if (op === 'renovar') { var sel = document.querySelector('[data-cm-mais="' + idc + '"]'); extra.mais = sel ? sel.value : '1m'; }
+      api(Object.assign({ action: 'camp_acao', id: idc, op: op }, extra)).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); });
+    }
+  });
   function renderPacotes() {
     var D = pkDraft(), w = ST.pk, h = ''; if (D.pacotes && D.pacotes.sp && D.pacotes.sp.on) spLogo();
     h += '<div class="work-head"><h1>Pacotes</h1></div><p class="work-lead">Monte e baixe as propostas comerciais da Televisão Studio. Todos os valores e textos são editáveis, e a prévia da proposta muda na hora. Toque em “Salvar alterações” para guardar.</p>' +
@@ -1371,7 +1643,7 @@ window.TVS_PANEL_START = function () {
   var TM_GROUPS = [
     ['Conteúdo do portal', ['news', 'stories', 'highlights', 'programs', 'videos', 'studios', 'socials']],
     ['Redação e ao vivo', ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo']],
-    ['Comercial', ['anunciantes', 'pacotes', 'lpstories', 'metrics']],
+    ['Comercial', ['central', 'anunciantes', 'pacotes', 'lpstories', 'metrics']],
     ['Produção', ['producao']],
     ['Gestão', ['administracao', 'messages', 'settings', 'assistente', 'resumo']]
   ];
@@ -1379,8 +1651,9 @@ window.TVS_PANEL_START = function () {
   var TM_PROF = {
     admin: { n: 'Administrador', d: 'Acessa todas as áreas, menos a Equipe e o Resumo (o Resumo só com liberação do dono).', p: TM_ALL.filter(function (x) { return x !== 'resumo'; }), c: 'a' },
     editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
-    comercial: { n: 'Comercial', d: 'Anunciantes, propostas e pacotes, e Dashboard.', p: ['anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
+    comercial: { n: 'Comercial', d: 'Central de Mídia, anunciantes, propostas e pacotes, e Dashboard.', p: ['central', 'anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
     producao: { n: 'Produção', d: 'Roteiros, programas, vídeos, stories e studios.', p: ['producao', 'programs', 'videos', 'stories', 'studios', 'assistente'], c: 'p' },
+    midia: { n: 'Central de Mídia', d: 'Só a Central de Mídia: publica o conteúdo dos clientes nos espaços comprados.', p: ['central'], c: 'c' },
     stories: { n: 'Stories', d: 'Só a página de Stories da landing page: grava e publica stories.', p: ['lpstories'], c: 'p' },
     moderador: { n: 'Moderador', d: 'Comentários e enquete do Ao vivo, e mensagens do site.', p: ['aovivo', 'messages'], c: 'm' }
   };
@@ -4077,7 +4350,7 @@ window.TVS_PANEL_START = function () {
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['resumo', 'Resumo', 'news'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['saude', 'Saúde & Bem-estar', 'cross'], ['famosos', 'Famosos & TV', 'star'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['central', 'Central de Mídia', 'ads'], ['resumo', 'Resumo', 'news'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['saude', 'Saúde & Bem-estar', 'cross'], ['famosos', 'Famosos & TV', 'star'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['lpstories', 'Stories da landing page', 'story'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['institucional', 'Quem somos e Política', 'news'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -4088,6 +4361,7 @@ window.TVS_PANEL_START = function () {
     if (ST.account.mustChange) { nav.innerHTML = ''; return; }
     nav.innerHTML = TABS.filter(tabAllowed).map(function (t) {
       if (t[0] === 'sep') return '<span class="sep"></span>';
+      if (t[0] === 'central') return '<button data-tab="central" class="cm-navbtn"' + (ST.tab === 'central' ? ' aria-current="page"' : '') + '>' + ico('ads') + '<span>CENTRAL DE MÍDIA<small>Conteúdo dos clientes</small></span></button>';
       if (t[0] === 'sertanejo') return '<button data-tab="sertanejo" class="sj-navbtn"' + (ST.tab === 'sertanejo' ? ' aria-current="page"' : '') + '>' + ico('star') + '<span>Sertanejo &amp; Rodeio<small>Departamento de eventos</small></span><span class="pr-nav24">8</span></button>';
       if (t[0] === 'prtv') return '<button data-tab="prtv" class="prtv-navbtn"' + (ST.tab === 'prtv' ? ' aria-current="page"' : '') + '>' + ico('tv') + '<span>Paulo Reis TV<small>Parceria · vídeos na Home</small></span></button>';
       if (t[0] === 'gastro') return '<button data-tab="gastro" class="gu-navbtn"' + (ST.tab === 'gastro' ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5s1 4 3 4v9"/></svg><span>Guia Gastronômico<small>TOP 10 · restaurantes · contratos</small></span><span class="pr-nav24">7</span></button>';
@@ -4270,6 +4544,7 @@ window.TVS_PANEL_START = function () {
     var live = c.stories.filter(function (s) { return !s.expires || s.expires > Date.now() / 1000; }).length;
     var tile = function (tab, n, t, d) { if (!tabAllowed([tab])) return ''; return '<button class="shortcut" data-tab-go="' + tab + '"><div class="ico">' + ico((TABS.filter(function (x) { return x[0] === tab; })[0] || [])[2] || (COLS[tab] ? COLS[tab].icon : 'gear')) + '</div><span class="count">' + n + '</span><div><h3>' + t + '</h3><p>' + d + '</p></div></button>'; };
     return (ST.host === 'servidor' ? '' : DEMO_NOTE) + '<div class="work-head"><h1>Olá, ' + esc(String(ST.account.name || ST.account.user || '').split(' ')[0]) + '</h1><button class="btn btn-ghost" data-demo-site>Ver o site</button></div>' +
+      (tabAllowed(['central']) ? cmHomeBtn() : '') +
       (tabAllowed(['metrics']) ? '<button type="button" class="ds-homebtn" data-tab-go="metrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span style="flex:1"><b>Dashboard · Métricas</b><small>Pessoas no site agora, acessos por dia, mês e ano, conteúdo e mídia kit</small></span><span class="go">Abrir</span></button>' : '') +
       (isOwner() ? planoCard() : '') +
       (tabAllowed(['administracao']) ? (function () { if (window.TVS_SRV && window.TVS_SRV.on()) admLoad(); var ab = ADD.d ? ADD.d.alertas.filter(function (x) { return !x.visto; }).length : 0; return '<button type="button" class="sj-homebtn" data-tab-go="administracao">' + ico('shield') + '<span style="flex:1"><b>Departamento Administração</b><small>15 agentes · jornalistas, advogados e administradores revisando tudo 24h' + (ab ? ' · <b style="display:inline;color:#160700">' + ab + ' alerta' + (ab > 1 ? 's' : '') + ' novo' + (ab > 1 ? 's' : '') + '</b>' : '') + '</small></span><span class="go" style="flex:0 0 auto;padding:8px 14px;border-radius:999px;background:#160700;color:#ffcf4a;font-weight:800">Abrir</span></button>'; })() : '') +
@@ -4538,9 +4813,10 @@ window.TVS_PANEL_START = function () {
     if (ST.account.mustChange) { work.innerHTML = renderFirstAccess(); bindTab(); return; }
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
-    if (t === 'inicio' && !tabAllowed(['news']) && !tabAllowed(['pacotes']) && tabAllowed(['lpstories'])) t = ST.tab = 'lpstories'; // colaborador só dos Stories cai direto na página dele
+    if (t === 'inicio' && !tabAllowed(['news']) && !tabAllowed(['pacotes']) && tabAllowed(['lpstories'])) t = ST.tab = 'lpstories';
+    if (t === 'inicio' && !tabAllowed(['news']) && !tabAllowed(['pacotes']) && !tabAllowed(['lpstories']) && tabAllowed(['central'])) t = ST.tab = 'central'; // colaborador só dos Stories cai direto na página dele
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = t === 'lpstories' ? lpsPage() : COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'saude' ? renderSb() : t === 'famosos' ? renderFm() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = t === 'central' ? renderCentral() : t === 'lpstories' ? lpsPage() : COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'saude' ? renderSb() : t === 'famosos' ? renderFm() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (GRD_TAB[t]) { var gs = gradeStrip(GRD_TAB[t]), fh = work.querySelector(':scope > [class*="hero"], :scope > .work-head'); if (gs) { if (fh) fh.insertAdjacentHTML('afterend', gs); else work.insertAdjacentHTML('afterbegin', gs); } }
     dptBar(t);
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
