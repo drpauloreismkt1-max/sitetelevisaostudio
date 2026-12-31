@@ -81,6 +81,13 @@ def main():
                 if not rr.get('ok'):
                     sys.exit('Erro ao enviar parte %d de %s: %s' % (i, v['path'], rr))
         rr = api('vid_trocar', {'path': v['path']})
+        if rr.get('ok'):
+            dims = probe(dst, 'width,height').split(',')
+            try:
+                w, h = int(dims[0]), int(dims[1])
+                api('vid_orient', {'path': rr['novo'], 'orient': 'v' if h > w else 'h'})
+            except Exception:
+                pass
         print('  %s -> %s: %.1f MB -> %.1f MB (%s trocas)' % (v['path'], rr.get('novo'), v['bytes'] / 1048576,
                                                               tam / 1048576, rr.get('trocas')) if rr.get('ok') else '  ERRO %s' % rr)
 

@@ -358,6 +358,17 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .stage.ig{aspect-ratio:auto;width:min(100%,420px);height:min(82vh,760px)}
 .stage .wm{position:absolute;right:12px;top:12px;width:44px;opacity:.55;mix-blend-mode:screen;pointer-events:none}
 .modal-info{width:min(100%,1100px);margin-top:14px}
+@media (max-width:760px){
+.modal.vfull{padding:0}
+.modal.vfull .stage.v{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;aspect-ratio:auto;border-radius:0;z-index:1}
+.modal.vfull .stage.v video{object-fit:contain}
+.modal.vfull .modal-close{z-index:4;background:rgba(0,0,0,.55)}
+.modal.vfull .tv-arrow{z-index:4}
+.modal.vfull .modal-info{position:fixed;left:16px;right:72px;top:calc(16px + env(safe-area-inset-top,0px));margin:0;z-index:3;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.modal.vfull .modal-info p{display:none}
+.modal.vfull .modal-info a{pointer-events:auto}
+}
+
 .modal-info h3{font:800 18px/1.3 var(--body)}
 .modal-info p{color:var(--muted);font-size:14px;margin-top:4px}
 
@@ -3198,6 +3209,11 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       ((it.title || it.description || ytFora) ? '<div class="modal-info">' + (it.title ? '<h3>' + esc(it.title) + '</h3>' : '') + (it.description ? '<p>' + esc(it.description) + '</p>' : '') + (ytFora ? '<p style="margin-top:10px"><a class="btn btn-ghost" href="' + esc(ytFora) + '" target="_blank" rel="noopener">O vídeo não abriu? Assistir no YouTube</a></p>' : '') + '</div>' : '');
     player.hidden = false;
     body.style.overflow = 'hidden';
+    // vídeo enviado: confere o formato real (vertical ou horizontal) e, no celular, o vertical ocupa a tela toda
+    var pvid = player.querySelector('.stage > video'), stg = player.querySelector('.stage');
+    var ajusta = function (vert) { stg.classList.toggle('v', vert); player.classList.toggle('vfull', vert); };
+    player.classList.toggle('vfull', !!(stg && stg.classList.contains('v')));
+    if (pvid && k === 'video') pvid.addEventListener('loadedmetadata', function () { if (pvid.videoWidth && pvid.videoHeight) ajusta(pvid.videoHeight > pvid.videoWidth * 1.05); });
     var mv = player.querySelector('video[data-mute]'); if (mv) { mv.muted = true; mv.addEventListener('volumechange', function () { if (!mv.muted) mv.muted = true; }); }
     main.querySelectorAll('video.hl-media').forEach(function (v) { v.pause(); });
     player.querySelector('.modal-close').focus();
@@ -3205,7 +3221,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function closePlayer() {
     var was = !player.hidden;
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
-    player.hidden = true; player.innerHTML = ''; body.style.overflow = '';
+    player.hidden = true; player.innerHTML = ''; player.classList.remove('vfull'); body.style.overflow = '';
     if (was && route() === 'inicio') hlBind();
   }
   player.addEventListener('click', function (e) {

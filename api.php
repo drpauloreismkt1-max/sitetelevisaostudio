@@ -1472,6 +1472,7 @@ switch ($a) {
 
   /* ---------- Agentes de IA: entregam rascunhos na fila do painel ---------- */
   case 'vid_pendentes':
+  case 'vid_orient':
   case 'vid_chunk':
   case 'vid_trocar':
     // Equipe de vídeo: troca vídeos pesados (iPhone/câmera) por versões leves .mp4 que abrem rápido. O original fica guardado.
@@ -1485,6 +1486,18 @@ switch ($a) {
       $L = []; foreach (array_keys($achou) as $f) { $fp = __DIR__ . '/' . $f; if (!is_file($fp)) continue; $L[] = ['path' => $f, 'bytes' => filesize($fp), 'url' => 'https://portaltelevisaostudio.com.br/' . $f]; }
       $ff = function_exists('shell_exec') ? trim((string)@shell_exec('command -v ffmpeg 2>/dev/null')) : '';
       out(['ok' => true, 'pendentes' => $L, 'ffmpegNoServidor' => $ff !== '']);
+    }
+    if ($a === 'vid_orient') {
+      // marca vertical/horizontal conforme as medidas reais do vídeo (o celular às vezes grava a informação errada)
+      $f = (string)($_POST['path'] ?? ''); $o = (string)($_POST['orient'] ?? '');
+      if (!preg_match('~^uploads/\d{4}-\d{2}/[a-f0-9]{16,40}(-w)?\.(mov|mp4|m4v|webm)$~i', $f) || !in_array($o, ['v', 'h'], true)) fail('Dados inválidos.');
+      $res = locked(function () use ($f, $o) {
+        $n = 0; $marca = function ($o2) use (&$marca, $f, $o, &$n) { if (!is_array($o2)) return $o2; if (($o2['file'] ?? null) === $f && ($o2['fileKind'] ?? '') === 'video' && ($o2['orientation'] ?? '') !== $o) { $o2['orientation'] = $o; $n++; } foreach ($o2 as $k2 => $v) if (is_array($v)) $o2[$k2] = $marca($v); return $o2; };
+        $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); if (is_array($st) && isset($st['content'])) { $st['content'] = $marca($st['content']); wr('estado', $st); }
+        $pb = rd('publico') ?: []; if ($pb) { $pb = $marca($pb); wr('publico', $pb); }
+        return ['n' => $n, 'rev' => $n ? bump() : 0];
+      });
+      out(['ok' => true, 'marcados' => $res['n']]);
     }
     $orig = (string)($_POST['path'] ?? '');
     if (!preg_match($vidRx, $orig) || !is_file(__DIR__ . '/' . $orig)) fail('Vídeo original não encontrado.');
