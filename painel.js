@@ -910,10 +910,11 @@ window.TVS_PANEL_START = function () {
   }
   function renderCentral() {
     var v = ST.cm.v, C0 = cmCamps(), cfg = ST.content.centralCfg || {};
-    var nav = [['inicio', 'Início'], ['novo', '+ Nova publicação'], ['clientes', 'Clientes'], ['agenda', 'Agenda dos espaços']];
+    var nav = [['inicio', 'Início'], ['novo', '+ Nova publicação'], ['contrato', 'Contrato'], ['clientes', 'Clientes'], ['agenda', 'Agenda dos espaços']];
     var h = '<section class="cm-hero"><span class="cm-kick">' + ico('ads') + 'Espaços comerciais</span><h1>CENTRAL DE MÍDIA</h1><p>Tudo o que os clientes compraram, num lugar só: escolha o cliente, marque os espaços, envie o vídeo ou a foto e pronto. Sai do ar sozinho no fim do período.</p></section>' +
       '<div class="cm-tabs">' + nav.map(function (n) { return '<button type="button" data-cm-v="' + n[0] + '"' + (v === n[0] || (v === 'cliente' && n[0] === 'clientes') ? ' aria-pressed="true"' : '') + (n[0] === 'novo' ? ' class="cm-new"' : '') + '>' + n[1] + '</button>'; }).join('') + '</div>';
     if (v === 'novo') return h + cmForm();
+    if (v === 'contrato') return h + cmContrato();
     if (v === 'clientes') return h + cmClientes();
     if (v === 'cliente') return h + cmCliente(ST.cm.adv);
     if (v === 'agenda') return h + cmAgenda();
@@ -964,6 +965,22 @@ window.TVS_PANEL_START = function () {
       return '<details class="cm-old"><summary><b>' + esc(g) + '</b><span>' + grupos[g].length + '</span></summary>' + grupos[g].map(function (l) { return '<button type="button" class="cm-old-it" data-tab-go="' + aba[l[2]] + '"><span>' + esc(l[1]) + '</span><b>' + esc(l[0].title || l[0].caption || 'Sem título') + '</b></button>'; }).join('') + '</details>';
     }).join('') + '</section>';
   }
+  function cmContrato() { /* o mesmo contrato de Pacotes → Contrato, só de veiculação, com os espaços da Central */
+    ST.pk = 'contrato'; var D = ctrD(); if (D.tipo === 'podcast') ctrNovo('');
+    var f = ctrPanel().replace(/<div class="pk-seg ctr-tipo">[\s\S]*?<\/div>/, ''), pv = pkPages('contrato').map(function (svg, i) { return '<img src="' + svgUrl(svg) + '" alt="Página ' + (i + 1) + ' do contrato">'; }).join('');
+    return '<div class="cm-ctr-h"><p class="hint">Escolha o cliente: nome, contato, endereço e os espaços que ele comprou entram sozinhos. Ao baixar ou enviar pelo WhatsApp, o contrato fica salvo na ficha dele (Clientes).</p><button type="button" class="btn btn-ghost" data-cm-ctrnovo="">+ Começar contrato novo</button></div>' +
+      '<div class="pk-acts"><button class="btn btn-primary" data-pk-dl>Baixar contrato (PDF)</button><button class="btn btn-wa" data-ctr-wa>Enviar pelo WhatsApp</button><button class="btn btn-ghost" data-pk-view>Ver contrato</button><button class="btn btn-ghost" data-pk-save>Salvar alterações</button><span class="pk-dirty"' + (ST.pkDirty ? '' : ' hidden') + '>Alterações não salvas</span></div>' +
+      '<div class="pk-wrap"><form class="pk-form" onsubmit="return false">' + f + '</form><div class="pk-prev" id="pk-prev">' + pv + '</div></div>';
+  }
+  function cmContratosCli(id) {
+    var L = (ST.content.contratos || []).filter(function (x) { return x.advId === id; });
+    return '<section class="cm-sec"><h2>Contratos</h2><button type="button" class="cm-novocli" data-cm-ctrnovo="' + esc(id) + '">+ Novo contrato para este cliente</button>' + (L.length ? L.map(function (x) {
+      var esp = ctrEspOk(x), v = x.tipo === 'podcast' ? ctrPcCalc(x).tot : x.modo !== 'pacote' && esp.length ? ctrSomaEsp(x) : +x.valor || 0;
+      return '<article class="cm-ctr"><div><b>Contrato Nº ' + esc(x.numero) + '</b><small>' + (x.tipo === 'podcast' ? 'Gravação de podcast · total ' + ctrMoney(v) : ctBR(x.inicio) + ' a ' + ctBR(ctEnd(x.inicio, +x.meses || 1)) + ' · ' + ctrMoney(v) + ' por mês') + ' · salvo em ' + fmtDate(x.criado) + '</small>' +
+        (esp.length ? '<div class="cm-esp">' + esp.map(function (k) { return '<span>' + esc(cmEspNome(k)) + '</span>'; }).join('') + '</div>' : '') + '</div>' +
+        '<div class="cm-acts"><button class="btn btn-primary" data-cm-ctrdl="' + esc(x.numero) + '">Baixar PDF</button><button class="btn btn-wa" data-cm-ctrwa="' + esc(x.numero) + '">Enviar pelo WhatsApp</button><button class="btn btn-ghost" data-cm-ctrab="' + esc(x.numero) + '">Abrir e editar</button></div></article>';
+    }).join('') : '<p class="muted">Nenhum contrato salvo ainda.</p>') + '</section>';
+  }
   function cmClientes() {
     var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
     var topo = ST.cm.novoCli ? cmNovoCliForm() : '<button type="button" class="cm-novocli" data-cm-cliabre>' + '+ Cadastrar cliente</button>';
@@ -983,6 +1000,7 @@ window.TVS_PANEL_START = function () {
     var tot = {}, tv = 0, tc = 0; cs.forEach(function (cp) { var S = cmStats(cp); Object.keys(S).forEach(function (k) { tot[k] = tot[k] || { v: 0, c: 0 }; tot[k].v += S[k].v; tot[k].c += S[k].c; tv += S[k].v; tc += S[k].c; }); });
     var rel = 'Relatório de mídia · Televisão Studio\nCliente: ' + a.name + '\nAté ' + ctBR(ctToday()) + '\n\n' + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return '• ' + cmEspNome(k) + ': ' + tot[k].v + ' exibições, ' + tot[k].c + ' cliques'; }).join('\n') : 'Ainda sem exibições registradas.') + '\n\nTotal: ' + tv + ' exibições e ' + tc + ' cliques.\nObrigado pela parceria!';
     var fone = String(a.phone || '').replace(/\D/g, ''); if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
+    h += cmContratosCli(id);
     h += '<section class="cm-sec"><h2>Relatório do cliente</h2><div class="cm-rel">' + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return '<div><span>' + esc(cmEspNome(k)) + '</span><b>' + tot[k].v + '</b><small>exibições</small><b>' + tot[k].c + '</b><small>cliques</small></div>'; }).join('') : '<p class="muted">Ainda sem exibições registradas.</p>') + '</div>' +
       '<p class="hint">Contamos as exibições e os toques dos visitantes nos comerciais, stories e carrossel publicados pela Central.</p>' +
       '<a class="btn btn-primary" href="https://wa.me/' + (fone.length >= 12 ? fone : '') + '?text=' + encodeURIComponent(rel) + '" target="_blank" rel="noopener">' + ico('share') + ' Enviar relatório pelo WhatsApp</a></section>';
@@ -1137,6 +1155,14 @@ window.TVS_PANEL_START = function () {
     submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
   });
   document.addEventListener('click', function (e) {
+    var cq0 = e.target.closest && e.target.closest('[data-cm-ctrnovo],[data-cm-ctrdl],[data-cm-ctrwa],[data-cm-ctrab]');
+    if (cq0) {
+      if (cq0.hasAttribute('data-cm-ctrnovo')) { ST.pk = 'contrato'; ctrNovo(cq0.getAttribute('data-cm-ctrnovo')); ST.cm.v = 'contrato'; render(); window.scrollTo(0, 0); return; }
+      var nu = cq0.getAttribute('data-cm-ctrdl') || cq0.getAttribute('data-cm-ctrwa') || cq0.getAttribute('data-cm-ctrab'), hx = (ST.content.contratos || []).filter(function (x) { return x.numero === nu; })[0]; if (!hx) return;
+      if (cq0.hasAttribute('data-cm-ctrdl')) { ctrBaixar(pkClone(hx), cq0); return; }
+      if (cq0.hasAttribute('data-cm-ctrwa')) { ctrWa(hx, cq0); return; }
+      ST.pk = 'contrato'; pkDraft().contrato = pkClone(hx); CTR_WA = null; ST.cm.v = 'contrato'; render(); window.scrollTo(0, 0); toast('Contrato Nº ' + nu + ' aberto.'); return;
+    }
     var tq = e.target.closest && e.target.closest('[data-cm-trocar]');
     if (tq) { var dq = cmLer(); if (dq) { if (dq.advId === '__novo') dq.advId = ''; dq.trocar = true; } render(); return; }
     var pk = e.target.closest && e.target.closest('[data-cm-pick],[data-cm-dur],[data-cm-ed],[data-cm-cliabre],[data-cm-clifecha]');
@@ -1232,7 +1258,7 @@ window.TVS_PANEL_START = function () {
     f += '<div class="pk-box"><h3>Contato comercial <small>(vale para as duas propostas)</small></h3><div class="pk-row">' + pkIn('contact.name', 'Nome') + '</div><div class="pk-row">' + pkIn('contact.phone', 'Telefone / WhatsApp') + pkIn('contact.email', 'E-mail') + '</div></div>';
     }
     var pv = pkPages(w).map(function (svg, i) { return '<img src="' + svgUrl(svg) + '" alt="Página ' + (i + 1) + ' da proposta">'; }).join('');
-    h += '<div class="pk-acts"><button class="btn btn-primary" data-pk-dl>' + (w === 'contrato' ? 'Baixar contrato (PDF)' : 'Baixar proposta (PDF)') + '</button><button class="btn btn-ghost" data-pk-view>' + (w === 'contrato' ? 'Ver contrato' : 'Ver proposta') + '</button><button class="btn btn-ghost" data-pk-save>Salvar alterações</button><span class="pk-dirty"' + (ST.pkDirty ? '' : ' hidden') + '>Alterações não salvas</span></div>' +
+    h += '<div class="pk-acts"><button class="btn btn-primary" data-pk-dl>' + (w === 'contrato' ? 'Baixar contrato (PDF)' : 'Baixar proposta (PDF)') + '</button>' + (w === 'contrato' ? '<button class="btn btn-wa" data-ctr-wa>Enviar pelo WhatsApp</button>' : '') + '<button class="btn btn-ghost" data-pk-view>' + (w === 'contrato' ? 'Ver contrato' : 'Ver proposta') + '</button><button class="btn btn-ghost" data-pk-save>Salvar alterações</button><span class="pk-dirty"' + (ST.pkDirty ? '' : ' hidden') + '>Alterações não salvas</span></div>' +
       '<div class="pk-wrap"><form class="pk-form" onsubmit="return false">' + f + '</form><div class="pk-prev" id="pk-prev">' + pv + '</div></div>';
     return h;
   }
@@ -2209,7 +2235,50 @@ window.TVS_PANEL_START = function () {
     if (D.contrato && D.contrato.horaExtra == null) D.contrato.horaExtra = 100;
     if (D.contrato && D.contrato.tolerancia == null) D.contrato.tolerancia = 10;
     if (!D.contrato) { D.contrato = pkClone(ST.content.propContrato || CT_DEF); if (!D.contrato.pc) D.contrato.pc = ctrPcDef(); if (!D.contrato.tipo) D.contrato.tipo = 'veiculacao'; if (D.contrato.horaExtra == null) D.contrato.horaExtra = 100; if (D.contrato.tolerancia == null) D.contrato.tolerancia = 10; if (!D.contrato.inicio) D.contrato.inicio = ctToday(); if (!D.contrato.numero) D.contrato.numero = new Date().getFullYear() + '-' + ('00' + (((ST.content.contratos || []).length) + 1)).slice(-3); }
+    var C0 = D.contrato; if (!C0.espV || typeof C0.espV !== 'object') C0.espV = {}; if (!Array.isArray(C0.esp)) C0.esp = [];
+    if (!C0.modo) C0.modo = C0.esp.length ? 'espacos' : 'pacote'; if (!C0.cli) C0.cli = pkClone(CT_DEF.cli);
     return D.contrato;
+  }
+  /* ---------- contrato de veiculação ligado aos espaços da Central de Mídia ---------- */
+  var CT_ESPTXT = { tv: 'comercial exibido na TV da página inicial do portal', news: 'vitrine na página de Notícias, entre a manchete e “Mais notícias”', art: 'anúncio no rodapé de todas as matérias do portal', live: 'vitrine na página Ao vivo, abaixo da grade do STUDIO+', materia: 'matéria do Contratante publicada no portal com a etiqueta “Publicidade”', st_portal: 'story nas bolinhas do topo da página inicial do portal', st_studio: 'story nos cartões “Stories do Studio”, logo abaixo da TV da página inicial', st_lp: 'story nas bolinhas da landing page do Studio (/studio), acima de Produtos', carrossel: 'vídeo ou foto no carrossel da landing page do Studio', prog: 'participação da marca nos programas da TV Televisão Studio, no formato combinado entre as partes' };
+  function ctrEspOk(D) { var ks = CM_ESP.map(function (e) { return e[0]; }); return (D.esp || []).filter(function (k) { return ks.indexOf(k) > -1; }); }
+  function ctrSomaEsp(D) { return ctrEspOk(D).reduce(function (a, k) { return a + (+(D.espV || {})[k] || 0); }, 0); }
+  function ctrNumNovo() { var y = new Date().getFullYear(), mx = 0; (ST.content.contratos || []).forEach(function (x) { var m = new RegExp('^' + y + '-(\\d+)$').exec(String(x.numero || '')); if (m) mx = Math.max(mx, +m[1]); }); return y + '-' + ('00' + (mx + 1)).slice(-3); }
+  function ctrNovo(advId) {
+    var D = pkDraft(); D.contrato = null; var C = ctrD();
+    C.numero = ctrNumNovo(); C.tipo = 'veiculacao'; C.advId = ''; C.cli = pkClone(CT_DEF.cli); C.esp = []; C.espV = {}; C.modo = 'espacos'; C.itens = []; C.extras = ''; C.inicio = ctToday(); C.meses = 1; C.valor = 0; C.estudio = null;
+    if (advId) ctrPick(advId);
+    ST.pkDirty = false; CTR_WA = null;
+  }
+  function ctrNomeArq(D) { return 'contrato-' + (D.tipo === 'podcast' ? 'podcast-' : 'veiculacao-') + 'televisao-studio-' + slugify(D.numero + '-' + ((D.cli || {}).nome || 'cliente')) + '.pdf'; }
+  function ctrRegistra(D) { var hc = pkClone(D); hc.criado = Math.floor(Date.now() / 1000); delete hc.q; return api({ action: 'contrato_hist', data: JSON.stringify(hc) }).catch(function () {}); }
+  function ctrPdf(D) { var out = []; return ctrPages(D).reduce(function (p, svg) { return p.then(function () { return svgJpeg(svg).then(function (b) { out.push(b); }); }); }, Promise.resolve()).then(function () { return pdfFromJpegs(out); }); }
+  function ctrBaixar(D, btn) {
+    var old = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando PDF…'; var done = function () { btn.disabled = false; btn.textContent = old; }, name = ctrNomeArq(D);
+    ctrPdf(D).then(function (blob) {
+      return getDownloads().then(function (dl) {
+        if (dl) return dl.save({ filename: name, data: blob }).then(function () { toast('Contrato baixado: ' + name); }).catch(function (er) { if (er && (er.code === 'declined' || er.code === 'rate_limited')) return; pkFallback(blob, name); });
+        pkFallback(blob, name);
+      });
+    }).catch(function () { toast('Não consegui gerar o PDF neste aparelho. Tente pelo computador.', true); }).then(done, done);
+  }
+  var CTR_WA = null;
+  function ctrWa(D, btn) { /* 1º toque: prepara o PDF e salva na ficha do cliente; 2º toque: envia (o iPhone exige o toque na hora de compartilhar) */
+    var key = JSON.stringify(D), name = ctrNomeArq(D), C = D.cli || {};
+    var fone = String(C.tel || '').replace(/\D/g, ''); if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
+    var msg = 'Olá' + (C.rep || C.nome ? ', ' + (C.rep || C.nome) : '') + '! Segue o contrato de veiculação publicitária Nº ' + D.numero + ' da Televisão Studio. Qualquer dúvida, estou à disposição.';
+    if (CTR_WA && CTR_WA.key === key) {
+      var blob = CTR_WA.blob, file = null; try { file = new File([blob], name, { type: 'application/pdf' }); } catch (e) {}
+      var semShare = function () { pkFallback(blob, name); window.open('https://wa.me/' + (fone.length >= 12 ? fone : '') + '?text=' + encodeURIComponent(msg + '\n\n(O contrato em PDF vai anexo.)'), '_blank'); toast('O PDF foi baixado. Na conversa do WhatsApp, toque no clipe e anexe o arquivo ' + name + '.'); };
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text: msg, title: 'Contrato Nº ' + D.numero }).then(function () { toast('Contrato enviado.'); }).catch(function (er) { if (er && er.name === 'AbortError') return; semShare(); });
+      else semShare();
+      CTR_WA = null; btn.classList.remove('pronto'); btn.textContent = 'Enviar pelo WhatsApp'; return;
+    }
+    var old = btn.textContent; btn.disabled = true; btn.textContent = 'Preparando o PDF…';
+    ctrPdf(D).then(function (blob) {
+      CTR_WA = { key: key, blob: blob }; ctrRegistra(D); btn.disabled = false; btn.classList.add('pronto'); btn.textContent = 'Pronto! Toque de novo para enviar';
+      toast('Contrato pronto e salvo na ficha do cliente. Toque de novo em “Enviar pelo WhatsApp”.');
+    }).catch(function () { btn.disabled = false; btn.textContent = old; toast('Não consegui gerar o PDF neste aparelho. Tente pelo computador.', true); });
   }
   var CT_UN = { podcast: ['episódio', 'episódios', ' de podcast', 'PODCAST'], programa: ['episódio', 'episódios', ' de programa', 'PROGRAMA'], midias: ['episódio', 'episódios', ' de conteúdo para redes sociais (neste contrato, cada episódio é uma sessão de gravação)', 'CONTEÚDO PARA REDES SOCIAIS'], plus: ['episódio', 'episódios', ' de conteúdo para redes sociais (neste contrato, cada episódio é uma sessão de gravação)', 'CONTEÚDO PARA REDES SOCIAIS'], videoaulas: ['episódio', 'episódios', ' de videoaulas (neste contrato, cada episódio é uma sessão de gravação de aulas)', 'VIDEOAULAS'] };
   function ctrProd(pc) { var P = pcProds(pkDraft().podcast), id = (pc && pc.prod) || 'podcast'; return P.filter(function (x) { return x.id === id; })[0] || P[0]; }
@@ -2220,8 +2289,12 @@ window.TVS_PANEL_START = function () {
   function ctrBlank(v, w) { v = String(v == null ? '' : v).trim(); return v || '_'.repeat(w || 22); }
   function ctrPick(id) {
     var c = ST.content, a = (c.advertisers || []).find(function (x) { return x.id === id; }); if (!a) return;
-    var D = ctrD(); D.advId = a.id; D.q = '';
-    D.cli.nome = a.name || ''; D.cli.email = a.email || D.cli.email; D.cli.tel = a.phone || D.cli.tel; if (a.contact && !D.cli.rep) D.cli.rep = a.contact;
+    var D = ctrD(), troca = D.advId !== a.id;
+    if (troca && D.advId && (c.contratos || []).some(function (x) { return x.numero === D.numero; })) D.numero = ctrNumNovo();
+    D.advId = a.id; D.q = '';
+    if (troca) D.cli = Object.assign(pkClone(CT_DEF.cli), { nome: a.name || '', email: a.email || '', tel: a.phone || '', rep: a.contact || '', end: a.address || '' });
+    else { D.cli.nome = a.name || D.cli.nome; D.cli.email = a.email || D.cli.email; D.cli.tel = a.phone || D.cli.tel; if (a.address && !D.cli.end) D.cli.end = a.address; if (a.contact && !D.cli.rep) D.cli.rep = a.contact; }
+    if (troca || !D.esp.length) { D.esp = (a.espacos || []).slice(); if (D.esp.length) D.modo = 'espacos'; if (D.modo === 'espacos') D.valor = ctrSomaEsp(D); }
     var its = [];
     (c.commercials || []).filter(function (x) { return x.advId === a.id; }).forEach(function (x) { its.push({ tipo: 'Comercial', titulo: x.title || 'Comercial', inicio: x.ctStart || '', meses: x.ctMonths || '', locais: adPlacesTxt(x) }); });
     (c.news || []).filter(function (x) { return x.sponsored && x.advId === a.id; }).forEach(function (x) { its.push({ tipo: 'Matéria publicitária', titulo: x.title || 'Matéria', inicio: x.ctStart || '', meses: x.ctMonths || '', locais: 'Notícias' }); });
@@ -2230,6 +2303,7 @@ window.TVS_PANEL_START = function () {
     if (withCt.length) { D.inicio = withCt.map(function (x) { return x.inicio; }).sort()[0]; D.meses = Math.max.apply(null, withCt.map(function (x) { return +x.meses || 1; })); }
     ST.pkDirty = true;
   }
+  function ctrSumTxt(D) { var fim = ctEnd(D.inicio, +D.meses || 1), v = D.modo === 'pacote' ? +D.valor || 0 : ctrSomaEsp(D); return 'Valor mensal: <b>' + ctrMoney(v) + '</b>' + (D.modo !== 'pacote' && ctrEspOk(D).length > 1 ? ' (soma dos espaços)' : '') + ' · termina em <b>' + ctBR(fim) + '</b> · total do contrato: <b>' + ctrMoney(v * (+D.meses || 1)) + '</b>'; }
   function ctrPanel() {
     var D = ctrD(), c = ST.content, advs = c.advertisers || [], sel = advs.find(function (x) { return x.id === D.advId; });
     var P = pkDraft().pacotes, q = String(D.q || '').toLowerCase();
@@ -2237,9 +2311,9 @@ window.TVS_PANEL_START = function () {
     var pod = D.tipo === 'podcast';
     var f = '<div class="pk-seg ctr-tipo"><span>Tipo de contrato</span><label><input type="radio" name="ctr-tipo" data-ctr-tipo="veiculacao"' + (!pod ? ' checked' : '') + '> Veiculação publicitária</label><label><input type="radio" name="ctr-tipo" data-ctr-tipo="podcast"' + (pod ? ' checked' : '') + '> Gravação de podcast</label></div>' +
       '<p class="pk-warn">Modelo de contrato para facilitar o dia a dia. Antes de usar com clientes, peça para um advogado revisar e ajustar à realidade da Televisão Studio.</p>';
-    f += '<div class="pk-box"><h3>1. Anunciante</h3>' + (sel ? '<div class="ctr-sel"><div><b>' + esc(sel.name) + '</b><small>' + esc([sel.contact, sel.phone, sel.email].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small><small>' + D.itens.length + ' anúncio(s) vinculados ao contrato</small></div><button type="button" class="btn btn-ghost" data-ctr-clear>Trocar</button></div>' :
-      '<label class="pk-f" for="ctr-q"><span>Buscar anunciante cadastrado</span><input id="ctr-q" data-ctr-q placeholder="Digite o nome" value="' + esc(D.q || '') + '" autocomplete="off"></label><div class="ctr-res">' +
-      (res.length ? res.map(function (a) { return '<button type="button" data-ctr-adv="' + esc(a.id) + '"><b>' + esc(a.name) + '</b><small>' + esc([a.contact, a.phone].filter(Boolean).join(' · ') || 'toque para usar') + '</small></button>'; }).join('') : '<p class="hint">Nenhum anunciante encontrado. Cadastre em Anunciantes.</p>') + '</div>') + '</div>';
+    f += '<div class="pk-box"><h3>1. Anunciante</h3>' + (sel ? '<div class="ctr-sel"><div><b>' + esc(sel.name) + '</b><small>' + esc([sel.contact, sel.phone, sel.email].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small><small>' + (pod ? D.itens.length + ' anúncio(s) vinculados ao contrato' : (ctrEspOk(D).length ? ctrEspOk(D).length + ' espaço(s) comprado(s)' : 'Nenhum espaço marcado ainda')) + '</small></div><button type="button" class="btn btn-ghost" data-ctr-clear>Trocar</button></div>' :
+      '<label class="pk-f" for="ctr-q"><span>Buscar cliente cadastrado</span><input id="ctr-q" data-ctr-q placeholder="Digite o nome" value="' + esc(D.q || '') + '" autocomplete="off"></label><div class="ctr-res">' +
+      (res.length ? res.map(function (a) { return '<button type="button" data-ctr-adv="' + esc(a.id) + '"><b>' + esc(a.name) + '</b><small>' + esc([a.contact, a.phone].filter(Boolean).join(' · ') || 'toque para usar') + '</small></button>'; }).join('') : '<p class="hint">Nenhum cliente encontrado. Cadastre na Central de Mídia → Clientes.</p>') + '</div>') + '</div>';
     f += '<div class="pk-box"><h3>2. Dados do contratante</h3><p class="pk-sub">Os dados básicos vêm do cadastro. Complete o restante à mão. O que ficar em branco sai como linha para preencher no papel.</p>' +
       '<div class="pk-row">' + pkIn('cli.nome', 'Nome ou razão social') + pkIn('cli.doc', 'CNPJ ou CPF', { cls: 'md' }) + '</div>' +
       '<div class="pk-row">' + pkIn('cli.rep', 'Representante legal') + pkIn('cli.repDoc', 'CPF do representante', { cls: 'md' }) + '</div>' +
@@ -2260,10 +2334,14 @@ window.TVS_PANEL_START = function () {
         '<p class="hint">Regras que entram no contrato: danos no estúdio cobrados do cliente, atrasos e horas excedentes (valor no bloco 4), edição simples (sem legendas e sem vinhetas), cortes escolhidos pelo cliente com minutagens em até 15 dias e pagos junto com o episódio, tempo não usado não vira crédito, episódios pagos valem por 6 meses e desmarcação sem custo até 48 horas antes.</p>' +
         pkIn('extras', 'Observações adicionais (opcional, uma por linha)', { ta: 1, rows: 2 }) + '</div>';
     } else
-    f += '<div class="pk-box"><h3>3. O que foi contratado</h3><div class="pk-row"><label class="pk-f" for="ctr-pac"><span>Pacote</span><select id="ctr-pac" data-ctr-pac>' + P.packs.map(function (p) { return '<option' + (D.pacote === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '<option' + (D.pacote === 'Personalizado' ? ' selected' : '') + '>Personalizado</option></select></label>' + pkIn('valor', 'Valor mensal', { money: 1 }) + '</div>' +
+    f += '<div class="pk-box"><h3>3. Espaços contratados</h3><p class="pk-sub">Vêm marcados os espaços que o cliente comprou (ficha dele na Central de Mídia). Marque ou desmarque aqui: muda só este contrato.</p><div class="cm-espgrid">' +
+      CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-ctr-esp="' + e[0] + '"' + (D.esp.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + '</small></span></label>'; }).join('') + '</div>' +
+      '<div class="pk-seg"><span>Como cobrar</span><label><input type="radio" name="ctr-modo" data-ctr-modo="espacos"' + (D.modo !== 'pacote' ? ' checked' : '') + '> Valor por espaço</label><label><input type="radio" name="ctr-modo" data-ctr-modo="pacote"' + (D.modo === 'pacote' ? ' checked' : '') + '> Valor mensal do pacote</label></div>' +
+      (D.modo === 'pacote' ? '<div class="pk-row"><label class="pk-f" for="ctr-pac"><span>Pacote</span><select id="ctr-pac" data-ctr-pac>' + P.packs.map(function (p) { return '<option' + (D.pacote === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '<option' + (D.pacote === 'Personalizado' ? ' selected' : '') + '>Personalizado</option></select></label>' + pkIn('valor', 'Valor mensal do pacote', { money: 1 }) + '</div>'
+        : (ctrEspOk(D).length ? '<div class="ctr-espv">' + ctrEspOk(D).map(function (k) { return pkIn('espV.' + k, cmEspNome(k) + ' · por mês', { money: 1, cls: 'md' }); }).join('') + '</div>' : '<p class="hint">Marque os espaços acima para colocar o valor de cada um.</p>')) +
       '<div class="pk-row">' + pkIn('inicio', 'Início', { cls: 'md' }).replace('<input ', '<input type="date" ') + '<label class="pk-f"><span>Duração (mínimo 1 mês)</span><div class="ct-m">' + [1, 2, 3, 6, 12].map(function (n) { return '<button type="button" data-ctr-m="' + n + '" aria-pressed="' + (+D.meses === n) + '">' + n + (n === 1 ? ' mês' : ' meses') + '</button>'; }).join('') + '<span class="ct-n"><input data-pk-k="meses" data-num type="number" min="1" step="1" value="' + (+D.meses || 1) + '" aria-label="Meses"> meses</span></div></label></div>' +
-      '<p class="ctr-sum">Termina em <b>' + ctBR(fim) + '</b> · total do contrato: <b>' + ctrMoney((+D.valor || 0) * (+D.meses || 1)) + '</b></p>' +
-      (D.itens.length ? '<div class="ctr-its"><span>Anúncios vinculados (vêm de Anunciantes)</span>' + D.itens.map(function (x) { return '<div><span class="adv-k ' + (x.tipo === 'Comercial' ? 'com' : 'pat') + '">' + esc(x.tipo) + '</span>' + esc(x.titulo) + '</div>'; }).join('') + '</div>' : '') +
+      '<p class="ctr-sum" id="ctr-sum">' + ctrSumTxt(D) + '</p>' +
+      (!ctrEspOk(D).length && D.itens.length ? '<div class="ctr-its"><span>Anúncios vinculados (vêm de Anunciantes)</span>' + D.itens.map(function (x) { return '<div><span class="adv-k ' + (x.tipo === 'Comercial' ? 'com' : 'pat') + '">' + esc(x.tipo) + '</span>' + esc(x.titulo) + '</div>'; }).join('') + '</div>' : '') +
       pkIn('extras', 'Itens adicionais (opcional, um por linha)', { ta: 1, rows: 2 }) +
       '<div class="ctr-st"><label class="pk-hl">' + pkTog('estudio', ctrStudioOn(D), true) + ' <b>Inclui gravação no estúdio</b></label><small>' + (D.estudio == null ? (ctrStudioAuto(D) ? 'Ligada automaticamente: o pacote inclui participação em programa ou podcast.' : 'Desligada: o pacote é só de veiculação.') : 'Você escolheu manualmente.') + ' Ligada, o contrato inclui as regras de danos no estúdio, desmarcação até 48 horas antes, atrasos e horas excedentes.</small></div></div>';
     f += '<div class="pk-box"><h3>4. Pagamento e regras</h3><div class="pk-seg"><span>Forma de pagamento</span>' + ['Pix', 'Boleto', 'Transferência', 'Cartão'].map(function (x) { return '<label><input type="radio" name="ctr-pg" data-ctr-pg="' + x + '"' + (D.pagto === x ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</div>' +
@@ -2285,18 +2363,33 @@ window.TVS_PANEL_START = function () {
     P('CONTRATADA: ' + ctrBlank(K.razao, 30) + ', CNPJ ' + ctrBlank(K.doc, 18) + ', com sede em ' + ctrBlank(K.end, 30) + ', ' + ctrBlank(K.cidade, 12) + '/' + ctrBlank(K.uf, 2) + ', representada por ' + ctrBlank(K.rep, 26) + '.');
     P('CONTRATANTE (anunciante): ' + ctrBlank(C.nome, 30) + ', CNPJ/CPF ' + ctrBlank(C.doc, 18) + ', com endereço em ' + ctrBlank(C.end, 30) + ', bairro ' + ctrBlank(C.bairro, 14) + ', ' + ctrBlank(C.cidade, 14) + '/' + ctrBlank(C.uf, 2) + ', CEP ' + ctrBlank(C.cep, 9) + ', representada por ' + ctrBlank(C.rep, 26) + ', CPF ' + ctrBlank(C.repDoc, 14) + '. E-mail: ' + ctrBlank(C.email, 24) + '. Telefone: ' + ctrBlank(C.tel, 16) + '.');
     HH('O que está sendo contratado');
-    P('A Contratada vai veicular a publicidade da Contratante no portal e nos canais da Televisão Studio, conforme o pacote ' + D.pacote + (pac && pac.items ? ', que inclui:' : '.'));
-    if (pac && pac.items && D.pacote !== 'Personalizado') String(pac.items).split('\n').filter(Boolean).forEach(L);
-    D.itens.forEach(function (x) { L(x.tipo + ': “' + x.titulo + '”' + (x.locais ? ' (' + x.locais + ')' : '')); });
+    var ESP = ctrEspOk(D), porEsp = D.modo !== 'pacote', vMes = porEsp ? ctrSomaEsp(D) : +D.valor || 0;
+    if (ESP.length) {
+      P('A Contratada vai veicular a publicidade da Contratante nos seguintes espaços da Televisão Studio' + (!porEsp && D.pacote && D.pacote !== 'Personalizado' ? ', dentro do pacote ' + D.pacote : '') + ':');
+      ESP.forEach(function (k) { L(cmEspNome(k) + ': ' + (CT_ESPTXT[k] || '') + (porEsp ? ' · ' + ctrMoney((D.espV || {})[k]) + ' por mês' : '') + '.'); });
+    } else {
+      P('A Contratada vai veicular a publicidade da Contratante no portal e nos canais da Televisão Studio, conforme o pacote ' + D.pacote + (pac && pac.items ? ', que inclui:' : '.'));
+      if (pac && pac.items && D.pacote !== 'Personalizado') String(pac.items).split('\n').filter(Boolean).forEach(L);
+      D.itens.forEach(function (x) { L(x.tipo + ': “' + x.titulo + '”' + (x.locais ? ' (' + x.locais + ')' : '')); });
+    }
     String(D.extras || '').split('\n').filter(function (x) { return x.trim(); }).forEach(L);
     HH('Prazo');
     P('O contrato começa em ' + ctBR(D.inicio) + ' e termina em ' + ctBR(fim) + ', com duração de ' + (+D.meses || 1) + (+D.meses === 1 ? ' mês' : ' meses') + '. O prazo mínimo de qualquer anúncio é de 1 mês.');
     P('A Contratada avisa a Contratante por e-mail 5 dias antes do fim do prazo. A renovação depende de acordo entre as partes, por escrito (e-mail ou WhatsApp valem).');
     HH('Valor e pagamento');
-    P('A Contratante paga ' + ctrMoney(D.valor) + ' por mês, somando ' + ctrMoney((+D.valor || 0) * (+D.meses || 1)) + ' no período, por ' + D.pagto + ', até o dia ' + (+D.diaVenc || 10) + ' de cada mês.');
+    P('A Contratante paga ' + ctrMoney(vMes) + ' por mês' + (ESP.length && porEsp && ESP.length > 1 ? ' (soma dos valores de cada espaço listados na cláusula 2)' : '') + ', somando ' + ctrMoney(vMes * (+D.meses || 1)) + ' no período, por ' + D.pagto + ', até o dia ' + (+D.diaVenc || 10) + ' de cada mês.');
     P('Em caso de atraso, há multa de ' + (+D.multa || 0) + '% e juros de ' + (+D.juros || 0) + '% ao mês sobre o valor em aberto. Com mais de 15 dias de atraso, a Contratada pode suspender a veiculação até a regularização.');
     HH('Material do anúncio');
     P('A Contratante envia o material (vídeo, imagem, texto, logotipo) ou aprova o material produzido pela Contratada antes da veiculação. A veiculação começa após o material aprovado.');
+    var tem = function (k) { return ESP.indexOf(k) > -1; };
+    if (ESP.length) {
+      P('Formato do material em cada espaço:');
+      if (tem('tv') || tem('news') || tem('art') || tem('live') || tem('materia')) L('Comercial na TV, vitrines, rodapé e matéria publicitária: vídeo ou imagem na horizontal (16:9). A matéria publicitária também precisa do texto aprovado pela Contratante.');
+      if (tem('st_portal') || tem('st_studio') || tem('st_lp')) L('Stories: vídeo ou imagem na vertical (9:16), com link do site e/ou WhatsApp da Contratante, se ela quiser.' + (tem('st_lp') ? ' Nos stories da landing page, o vídeo tem no máximo 3 minutos.' : ''));
+      if (tem('carrossel')) L('Carrossel: vídeo ou imagem quadrada (1:1).');
+      if (tem('prog')) L('Participação na programação: formato, datas e horários combinados com a produção da Televisão Studio.');
+      P('No fim do período contratado, os anúncios saem do ar automaticamente. Para continuar, as partes renovam o contrato.');
+    }
     P('Todo conteúdo pago é identificado no portal com as etiquetas “Comercial” ou “Publicidade”, para o público saber que se trata de anúncio, conforme as regras do CONAR.');
     HH('Responsabilidades da Contratante');
     L('Garantir que as informações do anúncio são verdadeiras e que tem direito de usar as imagens, músicas e marcas enviadas.');
@@ -2319,6 +2412,7 @@ window.TVS_PANEL_START = function () {
   }
 
   function ctrStudioAuto(D) {
+    if (D.tipo !== 'podcast' && D.modo !== 'pacote' && (D.esp || []).length) return D.esp.indexOf('prog') > -1 || /participa|podcast|grava/i.test(D.extras || '');
     var pac = pkDraft().pacotes.packs.find(function (p) { return p.name === D.pacote; }), txt = (pac && D.pacote !== 'Personalizado' ? pac.items : '') + '\n' + (D.extras || '');
     if (/tudo do pacote destaque/i.test(txt)) { var de = pkDraft().pacotes.packs.find(function (p) { return /destaque/i.test(p.name); }); if (de) txt += '\n' + de.items; }
     return /participa|podcast|grava/i.test(txt);
@@ -2415,7 +2509,7 @@ window.TVS_PANEL_START = function () {
       (pod ? T(560, 405, 'Gravação', 18, { c: MU }) + T(560, 440, Math.max(1, +D.pc.eps || 1) + ' episódio(s) de ' + D.pc.horas + 'h' + (+D.pc.cortes ? ' + ' + D.pc.cortes + ' cortes' : ''), 24, { w: 700, c: '#111' }) +
         T(PW - 120, 405, 'Valor total', 18, { c: MU, a: 'end' }) + T(PW - 120, 440, ctrMoney(kc.tot), 26, { w: 900, a: 'end', c: '#d35400' })
       : T(560, 405, 'Período', 18, { c: MU }) + T(560, 440, ctBR(D.inicio) + ' a ' + ctBR(fim), 24, { w: 700, c: '#111' }) +
-        T(PW - 120, 405, 'Valor mensal', 18, { c: MU, a: 'end' }) + T(PW - 120, 440, ctrMoney(D.valor), 26, { w: 900, a: 'end', c: '#d35400' }));
+        T(PW - 120, 405, 'Valor mensal', 18, { c: MU, a: 'end' }) + T(PW - 120, 440, ctrMoney(D.modo !== 'pacote' && ctrEspOk(D).length ? ctrSomaEsp(D) : D.valor), 26, { w: 900, a: 'end', c: '#d35400' }));
     var pages = [], top = 520, lim = 1610, y = top, body = head;
     for (var i = 0; i < rows.length; i++) {
       var need = rows[i].h; if (rows[i].kwn) for (var k = 1; k <= rows[i].kwn && i + k < rows.length; k++) need += rows[i + k].h;
@@ -2428,12 +2522,15 @@ window.TVS_PANEL_START = function () {
   work.addEventListener('click', function (e) {
     var t;
     if ((t = e.target.closest('[data-ctr-adv]'))) { ctrPick(t.getAttribute('data-ctr-adv')); render(); return; }
+    if ((t = e.target.closest('[data-ctr-wa]'))) { ctrWa(ctrD(), t); return; }
     if (e.target.closest('[data-ctr-clear]')) { var D = ctrD(); D.advId = ''; D.itens = []; render(); return; }
     if ((t = e.target.closest('[data-ctr-c]'))) { ctrD().pc.cortes = +t.getAttribute('data-ctr-c'); ST.pkDirty = true; render(); return; }
     if ((t = e.target.closest('[data-ctr-m]'))) { ctrD().meses = +t.getAttribute('data-ctr-m'); ST.pkDirty = true; render(); return; }
     if ((t = e.target.closest('[data-ctr-open]'))) { var h = (ST.content.contratos || [])[+t.getAttribute('data-ctr-open')]; if (h) { pkDraft().contrato = pkClone(h); render(); window.scrollTo(0, 0); toast('Contrato Nº ' + h.numero + ' aberto.'); } }
   });
   work.addEventListener('input', function (e) {
+    var kq = e.target.getAttribute && e.target.getAttribute('data-pk-k') || '';
+    if (ST.pk === 'contrato' && (/^espV\./.test(kq) || kq === 'valor' || kq === 'meses' || kq === 'inicio')) { var Dq = ctrD(); if (Dq.modo !== 'pacote') Dq.valor = ctrSomaEsp(Dq); var sm = document.getElementById('ctr-sum'); if (sm) sm.innerHTML = ctrSumTxt(Dq); }
     if (e.target.hasAttribute && e.target.hasAttribute('data-ctr-q')) {
       ctrD().q = e.target.value; var D = ctrD(), q = e.target.value.toLowerCase(), box = document.querySelector('.ctr-res');
       if (box) box.innerHTML = (ST.content.advertisers || []).filter(function (a) { return !q || String(a.name).toLowerCase().indexOf(q) > -1; }).map(function (a) { return '<button type="button" data-ctr-adv="' + esc(a.id) + '"><b>' + esc(a.name) + '</b><small>' + esc([a.contact, a.phone].filter(Boolean).join(' · ') || 'toque para usar') + '</small></button>'; }).join('') || '<p class="hint">Nenhum anunciante encontrado.</p>';
@@ -2442,6 +2539,8 @@ window.TVS_PANEL_START = function () {
   work.addEventListener('change', function (e) {
     var t = e.target;
     if (t.hasAttribute && t.hasAttribute('data-ctr-pac')) { var D = ctrD(); D.pacote = t.value; D.estudio = null; var p = pkDraft().pacotes.packs.find(function (x) { return x.name === t.value; }); if (p) D.valor = p.price; ST.pkDirty = true; render(); }
+    if (t.hasAttribute && t.hasAttribute('data-ctr-esp')) { var De0 = ctrD(), ke = t.getAttribute('data-ctr-esp'); De0.esp = CM_ESP.map(function (x) { return x[0]; }).filter(function (k) { return k === ke ? t.checked : De0.esp.indexOf(k) > -1; }); if (De0.modo !== 'pacote') De0.valor = ctrSomaEsp(De0); ST.pkDirty = true; var ye = window.scrollY; render(); window.scrollTo(0, ye); return; }
+    if (t.hasAttribute && t.hasAttribute('data-ctr-modo')) { var Dm = ctrD(); Dm.modo = t.getAttribute('data-ctr-modo'); if (Dm.modo !== 'pacote') Dm.valor = ctrSomaEsp(Dm); else { var pp0 = pkDraft().pacotes.packs.find(function (x) { return x.name === Dm.pacote; }); if (pp0 && !(+Dm.valor)) Dm.valor = pp0.price; } ST.pkDirty = true; var ym = window.scrollY; render(); window.scrollTo(0, ym); return; }
     if (t.hasAttribute && t.hasAttribute('data-ctr-pg')) { ctrD().pagto = t.getAttribute('data-ctr-pg'); pkPreview(); }
     if (t.hasAttribute && t.hasAttribute('data-ctr-tipo')) { var Dt = ctrD(); Dt.tipo = t.getAttribute('data-ctr-tipo'); if (Dt.tipo === 'podcast' && !Dt.pc) Dt.pc = ctrPcDef(); ST.pkDirty = true; render(); }
     if (t.hasAttribute && t.hasAttribute('data-ctr-h')) { var Dh = ctrD(), PPd = pkDraft().podcast; Dh.pc.horas = +t.getAttribute('data-ctr-h'); Dh.pc.valorG = pcPv(PPd, ctrProd(Dh.pc), Dh.pc.horas); ST.pkDirty = true; render(); }
