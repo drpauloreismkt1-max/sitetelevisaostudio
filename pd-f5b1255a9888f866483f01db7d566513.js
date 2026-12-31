@@ -4005,6 +4005,7 @@ window.TVS_PANEL_START = function () {
 //<fora>
   /* Alertas: mostra o departamento e abre a matéria ali mesmo para aprovar ou recusar */
   var AL_DEP = { rd: ['Redação', '#ff7a00'], pl: ['Plantão', '#ff3d3d'], bm: ['Brasília e Mundo', '#d4a73a'], sj: ['Sertanejo', '#b8863b'], pr: ['Dr. Paulo Reis', '#8b6bff'], dm2: ['DM2 em foco', '#2f8cff'], sb: ['Saúde & Bem-estar', '#19c37d'], fm: ['Famosos & TV', '#ff2d87'], cul: ['Agenda Cultural', '#14b8a6'] };
+  var AL_TAB = { rd: 'redacao', pl: 'plantao', bm: 'brasilia', sj: 'sertanejo', pr: 'drpaulo', dm2: 'dm2', sb: 'saude', fm: 'famosos', cul: 'cultura' };
   function alDepDe(o) {
     if (!o) return '';
     if (o.dep && AL_DEP[o.dep]) return o.dep;
@@ -4018,12 +4019,22 @@ window.TVS_PANEL_START = function () {
     var norm = function (t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
     if (x.did) dr = L.filter(function (z) { return z.id === x.did; })[0] || null;
     if (!dr && tq) { var q = norm(tq).slice(0, 90); dr = L.filter(function (z) { var tz = norm(z.title); return tz && (tz.slice(0, 90) === q || tz.indexOf(q) === 0 || q.indexOf(tz.slice(0, 60)) === 0); })[0] || null; }
+    if (!dr) { /* alerta sem o título entre aspas (ex.: “Matéria do Dr. Paulo (pessoas mais obesas do mundo) segurada”): procura pelas palavras do título */
+      var sem = function (t) { return norm(t).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }, mm = sem(m), melhor = 0;
+      L.forEach(function (z) {
+        var w = sem(z.title).split(/[^a-z0-9]+/).filter(function (p) { return p.length >= 4 && ['para', 'como', 'sobre', 'entre', 'mais', 'pela', 'pelo', 'que', 'esta', 'este', 'essa', 'isso'].indexOf(p) < 0; }).slice(0, 5);
+        if (w.length < 2) return;
+        var hit = w.filter(function (p) { return mm.indexOf(p) > -1; }).length, sc = hit / w.length;
+        if (hit >= Math.min(3, w.length) && sc >= 0.6 && sc > melhor) { melhor = sc; dr = z; }
+      });
+    }
     var nw = null;
     if (!dr && (x.nid || tq)) { var qn = norm(tq).slice(0, 90); nw = (ST.content.news || []).filter(function (z) { return (x.nid && z.id === x.nid) || (qn && norm(z.title).slice(0, 90) === qn); })[0] || null; }
     var dep = x.dep && AL_DEP[x.dep] ? x.dep : dr ? alDepDe(dr) : nw ? alDepDe(nw) : /Dr\.? Paulo/i.test(m) ? 'pr' : /Brasília e Mundo/i.test(m) ? 'bm' : /Sertanejo/i.test(m) ? 'sj' : /DM2/i.test(m) ? 'dm2' : /Saúde & Bem-estar/i.test(m) ? 'sb' : /Famosos/i.test(m) ? 'fm' : /Redação|Plantão|Rascunho/i.test(m) ? 'rd' : '';
     var acao = '';
     if (dr) acao = '<div class="al-acts"><button type="button" class="btn btn-primary" data-al-open="' + esc(dr.id) + '">' + ico('edit') + ' Abrir a matéria e decidir</button></div>';
-    else if (/segurad|esperando a sua aprovação/i.test(m) && tq) acao = /aba Dr\.? Paulo/i.test(m) ? '<div class="al-acts"><button type="button" class="btn btn-ghost" data-tab="drpaulo">Abrir na aba Dr. Paulo Reis</button></div>' : '<p class="al-ok">✓ Já resolvida: essa matéria não está mais esperando decisão.</p>';
+    else if (/segurad|esperando a sua aprovação/i.test(m) && tq && !/aba Dr\.? Paulo/i.test(m)) acao = '<p class="al-ok">✓ Já resolvida: essa matéria não está mais esperando decisão.</p>';
+    else if (dep && AL_TAB[dep] && !/subiu para|Search Console|sobe para/i.test(m)) acao = '<div class="al-acts"><button type="button" class="btn btn-ghost" data-tab="' + AL_TAB[dep] + '">Abrir a aba ' + esc(AL_DEP[dep][0]) + '</button></div>';
     else if (nw && /tirada do ar/i.test(m)) acao = '<p class="al-ok">Para recolocar no ar, veja “Matérias tiradas do ar” mais abaixo.</p>';
     return { dep: dep ? AL_DEP[dep][0] : '', cor: dep ? AL_DEP[dep][1] : '#888', acao: acao };
   }
