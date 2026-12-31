@@ -292,6 +292,33 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .two{display:grid;gap:12px}
 
 /* ---------- Vazio ---------- */
+.st-item{display:flex;flex-direction:column;gap:8px;min-width:0}
+.grid .st-item.h{grid-column:span 2}
+.st-shr{display:inline-flex;align-items:center;justify-content:center;gap:7px;align-self:flex-start;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,122,0,.45);background:rgba(255,122,0,.08);color:#ffc46b;font:700 13px/1 var(--body);letter-spacing:.02em;transition:background .2s,transform .15s}
+.st-shr svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.st-shr:active{transform:scale(.96)}
+.st-shr:hover{background:rgba(255,122,0,.18)}
+.stsh{position:relative;border-radius:var(--r-xl);padding:1.5px;background:linear-gradient(135deg,#ffb300,#ff7a00 45%,rgba(255,255,255,.25) 70%,#ff3d00);box-shadow:0 18px 50px -18px rgba(255,122,0,.55)}
+.stsh-in{position:relative;overflow:hidden;border-radius:calc(var(--r-xl) - 1.5px);padding:26px 20px 22px;text-align:center;background:radial-gradient(120% 90% at 100% 0%,rgba(255,122,0,.28),transparent 55%),radial-gradient(90% 80% at 0% 100%,rgba(255,61,0,.18),transparent 60%),#0c0c0e}
+.stsh-in::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.07) 50%,transparent 65%);transform:translateX(-100%);animation:stshBrilho 5s ease-in-out infinite;pointer-events:none}
+@keyframes stshBrilho{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.stsh-in::after{animation:none;display:none}}
+.stsh-k{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(255,179,0,.12);border:1px solid rgba(255,179,0,.35);color:#ffc46b;font:800 11px/1 var(--body);letter-spacing:.18em;text-transform:uppercase}
+.stsh-k svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.stsh-t{margin:16px 0 10px;font:400 clamp(19px,5.6vw,30px)/1.25 var(--display);letter-spacing:.02em;color:#fff}
+.stsh-t b{font-weight:400;background:var(--orange);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stsh-p{max-width:420px;margin:0 auto 20px;color:var(--muted);font-size:15px}
+.stsh-main{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:360px;padding:16px 22px;border-radius:999px;background:var(--orange);color:#160700;font:800 17px/1 var(--body);letter-spacing:.02em;box-shadow:0 10px 30px -8px rgba(255,122,0,.7),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .15s}
+.stsh-main svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.stsh-main:active{transform:scale(.97)}
+.stsh-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:420px;margin:14px auto 0}
+.stsh-b{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:var(--r-md);background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--text);font:600 12.5px/1.1 var(--body);transition:background .2s,border-color .2s,transform .15s}
+.stsh-b svg{width:22px;height:22px}
+.stsh-b.cp svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stsh-b.wa svg{color:#25D366}.stsh-b.tg svg{color:#26A5E4}
+.stsh-b:active{transform:scale(.96)}
+.stsh-b:hover{background:rgba(255,255,255,.08);border-color:var(--line-2)}
+.stsh-b.ok,.st-shr.ok{border-color:#19c37d;color:#19c37d}
 .empty{padding:36px 20px;text-align:center;border:1px dashed var(--line-2);border-radius:var(--r-lg);color:var(--muted)}
 .empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
 
@@ -2939,6 +2966,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     film: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5M16 4v5M10.5 12.5l4 2.5-4 2.5z"/></svg>',
     camera: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
     share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
     pin: '<svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.6"/></svg>',
     chat: '<svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg>',
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -3002,6 +3030,45 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       (kindOf(it) !== 'photo' ? '<span class="playmark">' + I.play + '</span>' : '') + '</div>' +
       (it.title ? '<h3>' + esc(it.title) + '</h3>' : '') +
       (it.description && shape === 'h' ? '<p>' + esc(it.description) + '</p>' : '') + '</button>';
+  }
+  /* ---------- Compartilhar os vídeos dos studios (leva para a landing page) ---------- */
+  var ST_CHAMADA = 'VENHA GRAVAR NA TELEVISÃO STUDIO!';
+  function stLpUrl() { return 'https://portaltelevisaostudio.com.br/studio/'; }
+  function stShareText(it) { return '🎬 ' + ST_CHAMADA + (it && it.title ? '\n' + it.title : '') + '\nProdutora, estúdio de gravação e canal de TV em Goiânia.'; }
+  function stItem(s) {
+    var shape = isVertical(s) && kindOf(s) !== 'photo' ? 'v' : (kindOf(s) === 'photo' ? (s.orientation === 'h' ? 'h' : 'v') : 'h');
+    return '<div class="st-item ' + shape + '">' + card(s, 'studios') +
+      '<button type="button" class="st-shr" data-stshare="native" data-stid="' + esc(s.id) + '" aria-label="Compartilhar ' + esc(s.title || 'vídeo') + '">' + I.share + '<span>Compartilhar</span></button></div>';
+  }
+  function stShareBox() {
+    return '<div class="stsh"><div class="stsh-in">' +
+      '<span class="stsh-k">' + I.share + 'Compartilhe</span>' +
+      '<h2 class="stsh-t">VENHA GRAVAR NA<br><b>TELEVISÃO STUDIO!</b></h2>' +
+      '<p class="stsh-p">Envie nossos vídeos para clientes e amigos. Quem receber abre direto a página da Televisão Studio.</p>' +
+      '<button type="button" class="stsh-main" data-stshare="native">' + I.share + 'Compartilhar</button>' +
+      '<div class="stsh-row">' +
+        '<button type="button" class="stsh-b wa" data-stshare="wa">' + socIcon('whatsapp') + '<span>WhatsApp</span></button>' +
+        '<button type="button" class="stsh-b tg" data-stshare="tg">' + socIcon('telegram') + '<span>Telegram</span></button>' +
+        '<button type="button" class="stsh-b cp" data-stshare="copy">' + I.link + '<span>Copiar link</span></button>' +
+      '</div></div></div>';
+  }
+  function stShare(btn) {
+    var via = btn.getAttribute('data-stshare'), id = btn.getAttribute('data-stid'), it = null;
+    if (id) C.studios.forEach(function (x) { if (x.id === id) it = x; });
+    var url = stLpUrl(), txt = stShareText(it);
+    try { trackX('sh', { v: id || 'studio', via: via }); } catch (e) {}
+    if (via === 'native') {
+      if (navigator.share) { navigator.share({ title: 'Televisão Studio', text: txt, url: url }).catch(function () {}); return; }
+      via = 'wa';
+    }
+    if (via === 'wa') { window.open('https://wa.me/?text=' + encodeURIComponent(txt + '\n' + url), '_blank', 'noopener'); return; }
+    if (via === 'tg') { window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(txt), '_blank', 'noopener'); return; }
+    if (via === 'copy') {
+      var feito = function () { var sp = btn.querySelector('span'); if (!sp) return; var o = sp.textContent; btn.classList.add('ok'); sp.textContent = 'Link copiado!'; setTimeout(function () { sp.textContent = o; btn.classList.remove('ok'); }, 2200); };
+      var all = txt + '\n' + url;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(all).then(feito, function () { window.prompt('Copie o link:', url); });
+      else window.prompt('Copie o link:', url);
+    }
   }
   function emptyBox(title, text) { return '<div class="empty"><strong>' + esc(title) + '</strong>' + esc(text) + '</div>'; }
 
@@ -3076,6 +3143,8 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var pt = e.target.closest && e.target.closest('[data-prtv-play],[data-prtv-close],[data-prtv-vid]');
     if (pt) { e.preventDefault(); if (pt.hasAttribute('data-prtv-close')) prtvClose(); else prtvPlay(pt.hasAttribute('data-prtv-vid') ? +pt.getAttribute('data-prtv-vid') : 0); return; }
     if (portalClick(e)) return;
+    var shb = e.target.closest('[data-stshare]');
+    if (shb) { e.preventDefault(); stShare(shb); return; }
     var o = e.target.closest('[data-open]');
     if (o) {
       var parts = o.getAttribute('data-open').split(':');
@@ -4168,7 +4237,8 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       currentLists = { studios: stP };
       return '<h1 class="page-title">Studios</h1><p class="page-lead">' + esc(S.about || '') + '</p>' +
         '<div class="section">' + heroCTA() + '</div>' +
-        '<div class="section">' + (stP.length ? '<div class="grid">' + stP.map(function (s) { return card(s, 'studios'); }).join('') + '</div>' : emptyBox('Fotos e vídeos dos studios em breve', 'Agende uma visita para conhecer o espaço pessoalmente.')) + '</div>' + footer();
+        '<div class="section">' + stShareBox() + '</div>' +
+        '<div class="section">' + (stP.length ? '<div class="grid">' + stP.map(function (s) { return stItem(s); }).join('') + '</div>' : emptyBox('Fotos e vídeos dos studios em breve', 'Agende uma visita para conhecer o espaço pessoalmente.')) + '</div>' + footer();
     },
     redes: function () {
       return '<h1 class="page-title">Redes sociais</h1><p class="page-lead">Acompanhe a Televisão Studio em todas as plataformas.</p><div class="section social-list">' +
