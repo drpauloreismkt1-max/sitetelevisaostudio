@@ -547,6 +547,16 @@ function planoAplicar(): void {
     $D = admdep(); admLog($D, 10, 'Novo departamento Famosos & TV: 3 matérias por dia, somadas ao plano (agora 21 por dia), com aprovação de 2 advogados.'); wr('admdep', $D);
     @file_put_contents($GLOBALS['D'] . '/.migr-fm-1', (string)time());
   });
+  if (!file_exists($GLOBALS['D'] . '/.migr-stwa-1')) locked(function () { // pedido do dono (31/12/2026): WhatsApp do portal no story "STUDIO" da landing page, salvo antes das caixinhas
+    if (file_exists($GLOBALS['D'] . '/.migr-stwa-1')) return;
+    $ids = ['96995ad16560', 'lp-96995ad16560']; $n = 0;
+    $fix = function ($L) use ($ids, &$n) { if (!is_array($L)) return $L; foreach ($L as $i => $x) if (is_array($x) && in_array((string)($x['id'] ?? ''), $ids, true) && !isset($x['useWa'])) { $L[$i]['useWa'] = true; $L[$i]['wa'] = '5562994678645'; $L[$i]['waText'] = ''; if (!empty($x['link']) && !isset($x['useLink'])) $L[$i]['useLink'] = true; $n++; } return $L; };
+    $st = json_decode((string)(rdRaw('estado') ?? 'null'), true);
+    if (is_array($st) && isset($st['content'])) { foreach (['lpstories', 'stories'] as $k) if (isset($st['content'][$k])) $st['content'][$k] = $fix($st['content'][$k]); wr('estado', $st); }
+    $pb = rd('publico') ?: []; if ($pb) { foreach (['lpstories', 'stories'] as $k) if (isset($pb[$k])) $pb[$k] = $fix($pb[$k]); wr('publico', $pb); }
+    if ($n) bump();
+    @file_put_contents($GLOBALS['D'] . '/.migr-stwa-1', (string)$n);
+  });
   if (!file_exists($GLOBALS['D'] . '/.migr-wa-1')) locked(function () { // WhatsApp comercial definido pelo dono (31/12/2026)
     if (file_exists($GLOBALS['D'] . '/.migr-wa-1')) return;
     $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];

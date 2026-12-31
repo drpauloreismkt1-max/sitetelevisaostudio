@@ -5073,7 +5073,7 @@ window.TVS_PANEL_START = function () {
     ST.fileKind = item ? item.fileKind : '';
     var v = {};
     cfg.fields.forEach(function (fd) { v[fd.name] = item && item[fd.name] != null ? String(item[fd.name]) : (fd.defFn ? fd.defFn() : (fd.def || '')); });
-    cfg.fields.forEach(function (fd) { if (!fd.chk) return; var iv = item ? item[fd.chk] : null; if (iv == null && item && fd.name === 'link') iv = item.link ? '1' : ''; v[fd.chk] = iv != null ? (iv === true || iv === '1' || iv === 'true' ? '1' : '') : (fd.chkDef || ''); });
+    cfg.fields.forEach(function (fd) { if (!fd.chk) return; var iv = item ? item[fd.chk] : null; if (iv == null && item && fd.name === 'link') iv = item.link ? '1' : ''; if (iv == null && item && fd.name === 'wa') iv = ''; /* story antigo, salvo antes das caixinhas: mostra como está no ar */ v[fd.chk] = iv != null ? (iv === true || iv === '1' || iv === 'true' ? '1' : '') : (fd.chkDef || ''); });
     if (item && col === 'stories') v.duration = String(item.duration != null ? item.duration : 24);
     if (col === 'programs') { v.dur = item && item.dur ? window.TVS_TV.durTxt(item.dur) : ''; v.live = item && item.live ? '1' : ''; if (item && !item.source) v.source = 'youtube'; }
     if (col === 'studioplus') { v.dur = item && item.dur ? window.TVS_TV.durTxt(item.dur) : ''; v.horas = item && Array.isArray(item.horas) ? item.horas.join(', ') : ''; v.repetir = item && item.repetir === '0' ? '' : '1'; }
