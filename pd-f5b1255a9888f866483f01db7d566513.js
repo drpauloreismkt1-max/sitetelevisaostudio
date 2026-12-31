@@ -977,7 +977,7 @@ window.TVS_PANEL_START = function () {
     var a = cmAdv(id); if (!a) return '<p class="muted">Cliente não encontrado.</p>';
     var cs = cmCamps().filter(function (x) { return x.advId === id; }), at = cs.filter(function (x) { return cmSt(x)[0] !== 'off'; }), hi = cs.filter(function (x) { return cmSt(x)[0] === 'off'; });
     var esp = a.espacos || [];
-    var h = '<div class="cm-cli-h"><span class="avatar">' + esc(initials(a.name)) + '</span><div><h2>' + esc(a.name) + '</h2><small>' + esc([a.contact, a.phone, a.email].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small></div><button class="btn btn-primary" data-cm-nova="' + esc(id) + '">+ Publicar para este cliente</button></div>';
+    var h = '<div class="cm-cli-h"><span class="avatar">' + esc(initials(a.name)) + '</span><div><h2>' + esc(a.name) + '</h2><small>' + esc([a.contact, a.phone, a.email, a.address].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small></div><button class="btn btn-primary" data-cm-nova="' + esc(id) + '">+ Publicar para este cliente</button></div>';
     h += '<section class="cm-sec"><h2>Espaços que este cliente comprou</h2><p class="hint">Marque os espaços do contrato. Em cada nova publicação para ele, essas caixinhas já vêm marcadas.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-advesp="' + e[0] + '"' + (esp.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + '</small></span></label>'; }).join('') + '</div><button class="btn btn-ghost" data-cm-advsave="' + esc(id) + '">Salvar espaços comprados</button></section>';
     /* relatório */
     var tot = {}, tv = 0, tc = 0; cs.forEach(function (cp) { var S = cmStats(cp); Object.keys(S).forEach(function (k) { tot[k] = tot[k] || { v: 0, c: 0 }; tot[k].v += S[k].v; tot[k].c += S[k].c; tv += S[k].v; tc += S[k].c; }); });
@@ -1008,23 +1008,23 @@ window.TVS_PANEL_START = function () {
       '<section class="cm-step"><h2><span>2</span>Onde vai aparecer</h2><p class="hint">Marque só os espaços que o cliente comprou: um, dois ou todos.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-esp="' + e[0] + '"' + (d.spaces.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + (e[3] === 'v' ? ' · vídeo em pé' : e[3] === 'h' ? ' · vídeo deitado' : e[3] === 'q' ? ' · quadrado' : '') + '</small></span></label>'; }).join('') + '</div>' +
       '<div class="cm-sel-b"><button type="button" class="lnk" data-cm-todos>Marcar todos</button> · <button type="button" class="lnk" data-cm-nenhum>Desmarcar todos</button></div></section>' +
       '<section class="cm-step"><h2><span>3</span>Conteúdo do cliente</h2>' +
-      '<div class="cm-up"><div class="cm-up-prev">' + cmMidia(d) + '</div><div><label class="btn btn-primary cm-up-btn">' + ico('plus') + (d.file || d.fileTmp ? ' Trocar vídeo ou foto' : ' Escolher vídeo ou foto') + '<input type="file" accept="image/*,video/*" data-cm-file hidden></label><p class="hint">' + (d.fileName ? esc(d.fileName) + ' · ' + d.fileMB + ' MB' + (d.durS ? ' · ' + Math.floor(d.durS / 60) + ' min ' + Math.round(d.durS % 60) + ' s' : '') + (d.ori ? ' · ' + (d.ori === 'v' ? 'em pé' : 'deitado') : '') : 'Vídeo (MP4 ou MOV) ou foto (JPG ou PNG).') + '</p></div></div>' +
-      '<div class="field"><label>Título (aparece em destaque)</label><input data-cm-f="title" maxlength="80" value="' + esc(d.title) + '" placeholder="Ex.: Promoção de verão da Loja Bela Vista"></div>' +
-      '<div class="field"><label>Frase curta / legenda (opcional)</label><input data-cm-f="caption" maxlength="160" value="' + esc(d.caption) + '"></div>' +
-      '<div class="field ck-field"><label>Link do site</label><div class="ck-row"><label class="ck-box"><input type="checkbox" data-cm-f="useLink"' + (d.useLink ? ' checked' : '') + '><span></span></label><input data-cm-f="link" inputmode="url" value="' + esc(d.link) + '" placeholder="https://..."></div></div>' +
-      '<div class="field"><label>Nome do botão do link (opcional)</label><input data-cm-f="linkText" maxlength="30" value="' + esc(d.linkText) + '" placeholder="Saiba mais"></div>' +
-      '<div class="field ck-field"><label>WhatsApp do cliente</label><div class="ck-row"><label class="ck-box"><input type="checkbox" data-cm-f="useWa"' + (d.useWa ? ' checked' : '') + '><span></span></label><input data-cm-f="wa" inputmode="tel" value="' + esc(d.wa) + '" placeholder="(62) 99999-9999"></div><p class="hint">Já vem com o WhatsApp do cliente (ou do portal). Desmarque para não ter botão de WhatsApp.</p></div>' +
-      '<div class="field"><label>Nome do botão do WhatsApp (opcional)</label><input data-cm-f="waText" maxlength="30" value="' + esc(d.waText) + '" placeholder="Chamar no WhatsApp"></div>' +
-      (temMat ? '<div class="cm-mat"><b>Matéria publicitária</b><div class="field"><label>Título da matéria</label><input data-cm-f="mtTitle" maxlength="140" value="' + esc(d.mtTitle) + '"></div><div class="field"><label>Linha fina</label><input data-cm-f="mtDesc" maxlength="300" value="' + esc(d.mtDesc) + '"></div><div class="field"><label>Texto da matéria</label><textarea data-cm-f="mtBody" rows="8">' + esc(d.mtBody) + '</textarea></div><div class="field"><label>Editoria</label><div class="cm-chips">' + CM_ED.map(function (x) { return '<button type="button" data-cm-ed="' + x[0] + '"' + (d.mtEd === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div></div>' : '') +
+      '<div class="cm-up"><div class="cm-up-prev">' + cmMidia(d) + '</div><div><label class="btn btn-primary cm-up-btn">' + ico('plus') + (d.file || d.fileTmp ? ' Trocar vídeo ou foto' : ' Escolher vídeo ou foto') + '<input type="file" accept="image/*,video/*" data-cmx-file hidden></label><p class="hint">' + (d.fileName ? esc(d.fileName) + ' · ' + d.fileMB + ' MB' + (d.durS ? ' · ' + Math.floor(d.durS / 60) + ' min ' + Math.round(d.durS % 60) + ' s' : '') + (d.ori ? ' · ' + (d.ori === 'v' ? 'em pé' : 'deitado') : '') : 'Vídeo (MP4 ou MOV) ou foto (JPG ou PNG).') + '</p></div></div>' +
+      '<div class="field"><label>Título (aparece em destaque)</label><input data-cmx-f="title" maxlength="80" value="' + esc(d.title) + '" placeholder="Ex.: Promoção de verão da Loja Bela Vista"></div>' +
+      '<div class="field"><label>Frase curta / legenda (opcional)</label><input data-cmx-f="caption" maxlength="160" value="' + esc(d.caption) + '"></div>' +
+      '<div class="field ck-field"><label>Link do site</label><div class="ck-row"><label class="ck-box"><input type="checkbox" data-cmx-f="useLink"' + (d.useLink ? ' checked' : '') + '><span></span></label><input data-cmx-f="link" inputmode="url" value="' + esc(d.link) + '" placeholder="https://..."></div></div>' +
+      '<div class="field"><label>Nome do botão do link (opcional)</label><input data-cmx-f="linkText" maxlength="30" value="' + esc(d.linkText) + '" placeholder="Saiba mais"></div>' +
+      '<div class="field ck-field"><label>WhatsApp do cliente</label><div class="ck-row"><label class="ck-box"><input type="checkbox" data-cmx-f="useWa"' + (d.useWa ? ' checked' : '') + '><span></span></label><input data-cmx-f="wa" inputmode="tel" value="' + esc(d.wa) + '" placeholder="(62) 99999-9999"></div><p class="hint">Já vem com o WhatsApp do cliente (ou do portal). Desmarque para não ter botão de WhatsApp.</p></div>' +
+      '<div class="field"><label>Nome do botão do WhatsApp (opcional)</label><input data-cmx-f="waText" maxlength="30" value="' + esc(d.waText) + '" placeholder="Chamar no WhatsApp"></div>' +
+      (temMat ? '<div class="cm-mat"><b>Matéria publicitária</b><div class="field"><label>Título da matéria</label><input data-cmx-f="mtTitle" maxlength="140" value="' + esc(d.mtTitle) + '"></div><div class="field"><label>Linha fina</label><input data-cmx-f="mtDesc" maxlength="300" value="' + esc(d.mtDesc) + '"></div><div class="field"><label>Texto da matéria</label><textarea data-cmx-f="mtBody" rows="8">' + esc(d.mtBody) + '</textarea></div><div class="field"><label>Editoria</label><div class="cm-chips">' + CM_ED.map(function (x) { return '<button type="button" data-cm-ed="' + x[0] + '"' + (d.mtEd === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div></div>' : '') +
       '</section>' +
-      '<section class="cm-step"><h2><span>4</span>Período contratado</h2><div class="two"><div class="field"><label>Começa em</label><input type="date" data-cm-f="ini" value="' + esc(d.ini) + '"></div></div><div class="field"><label>Duração</label><div class="cm-chips">' + CM_DUR.map(function (x) { return '<button type="button" data-cm-dur="' + x[0] + '"' + (d.dur === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div><p class="hint" id="cmFim">' + cmFimTxt(d) + '</p></section>' +
+      '<section class="cm-step"><h2><span>4</span>Período contratado</h2><div class="two"><div class="field"><label>Começa em</label><input type="date" data-cmx-f="ini" value="' + esc(d.ini) + '"></div></div><div class="field"><label>Duração</label><div class="cm-chips">' + CM_DUR.map(function (x) { return '<button type="button" data-cm-dur="' + x[0] + '"' + (d.dur === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div><p class="hint" id="cmFim">' + cmFimTxt(d) + '</p></section>' +
       '<section class="cm-step"><h2><span>5</span>Conferência e prévia</h2><div id="cmCheck">' + cmCheckHtml(d) + '</div><div class="cm-prevs" id="cmPrev">' + cmPrevHtml(d) + '</div></section>' +
       '<button type="submit" class="btn btn-primary cm-pub">' + (cmPrecisaAprov() ? 'Enviar para a aprovação do dono' : d.id ? 'Salvar e publicar' : 'Publicar nos espaços marcados') + '</button></form>';
     return h;
   }
   function cmCliPick(d, A) { /* cartões de clientes (sem lista suspensa) + cadastro rápido */
     var h = '<button type="button" class="cm-novocli' + (d.advId === '__novo' ? ' on' : '') + '" data-cm-pick="__novo">+ Cadastrar cliente novo</button>';
-    if (d.advId === '__novo') h += '<div class="cm-novobox"><div class="field"><label>Nome do cliente</label><input data-cm-f="novoNome" value="' + esc(d.novoNome || '') + '" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div><div class="field"><label>WhatsApp do cliente (opcional)</label><input data-cm-f="novoFone" value="' + esc(d.novoFone || '') + '" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div></div>';
+    if (d.advId === '__novo') h += '<div class="cm-novobox"><div class="field"><label>Nome do cliente</label><input data-cmx-f="novoNome" value="' + esc(d.novoNome || '') + '" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div><div class="field"><label>WhatsApp do cliente</label><input data-cmx-f="novoFone" type="tel" value="' + esc(d.novoFone || '') + '" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div><div class="field"><label>E-mail (opcional)</label><input data-cmx-f="novoEmail" type="email" value="' + esc(d.novoEmail || '') + '" inputmode="email" maxlength="80" placeholder="cliente@email.com"></div><div class="field"><label>Endereço (opcional)</label><input data-cmx-f="novoEnd" value="' + esc(d.novoEnd || '') + '" maxlength="160" placeholder="Rua, número, bairro, cidade"></div></div>';
     if (A.length) {
       h += '<p class="hint" style="margin:14px 0 8px">' + (d.advId && d.advId !== '__novo' ? 'Cliente escolhido (toque em outro para trocar):' : 'Ou toque num cliente já cadastrado:') + '</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '');
       h += '<div class="cm-picks">' + A.map(function (a) { return '<button type="button" class="cm-pick' + (d.advId === a.id ? ' on' : '') + '" data-cm-pick="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b>' + (a.phone ? '<small>' + esc(a.phone) + '</small>' : '') + '</span>' + (d.advId === a.id ? '<i>✓</i>' : '') + '</button>'; }).join('') + '</div>';
@@ -1034,9 +1034,10 @@ window.TVS_PANEL_START = function () {
   function cmNovoCliForm() {
     return '<form class="cm-step" id="cmCliForm" autocomplete="off"><h2><span>+</span>Cadastrar cliente</h2>' +
       '<div class="field"><label>Nome do cliente ou da empresa</label><input name="name" maxlength="80" required placeholder="Ex.: Loja Bela Vista"></div>' +
-      '<div class="field"><label>WhatsApp (opcional)</label><input name="phone" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div>' +
+      '<div class="field"><label>WhatsApp</label><input name="phone" type="tel" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div>' +
       '<div class="field"><label>Pessoa de contato (opcional)</label><input name="contact" maxlength="60"></div>' +
-      '<div class="field"><label>E-mail (opcional)</label><input name="email" inputmode="email" maxlength="80"></div>' +
+      '<div class="field"><label>E-mail (opcional)</label><input name="email" type="email" inputmode="email" maxlength="80" placeholder="cliente@email.com"></div>' +
+      '<div class="field"><label>Endereço (opcional)</label><input name="address" maxlength="160" placeholder="Rua, número, bairro, cidade"></div>' +
       '<p class="hint" style="margin-top:6px">Espaços que este cliente comprou (pode deixar para depois):</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-cliesp="' + e[0] + '"><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + '</small></span></label>'; }).join('') + '</div>' +
       '<div class="cm-acts"><button type="submit" class="btn btn-primary">Salvar cliente</button><button type="button" class="btn btn-ghost" data-cm-clifecha>Cancelar</button></div></form>';
   }
@@ -1087,7 +1088,7 @@ window.TVS_PANEL_START = function () {
   }
   function cmLer() { /* lê o formulário para o rascunho */
     var d = ST.cm.d, f = document.getElementById('cmForm'); if (!f || !d) return d;
-    f.querySelectorAll('[data-cm-f]').forEach(function (el) { var k = el.getAttribute('data-cm-f'); d[k] = el.type === 'checkbox' ? el.checked : el.value; });
+    f.querySelectorAll('[data-cmx-f]').forEach(function (el) { var k = el.getAttribute('data-cmx-f'); d[k] = el.type === 'checkbox' ? el.checked : el.value; });
     d.spaces = [].slice.call(f.querySelectorAll('[data-cm-esp]:checked')).map(function (x) { return x.getAttribute('data-cm-esp'); });
     return d;
   }
@@ -1101,7 +1102,7 @@ window.TVS_PANEL_START = function () {
     var t = e.target; if (!t || !t.closest) return;
     if (t.hasAttribute('data-cm-aprov')) { api({ action: 'central_cfg', aprovacao: t.checked ? '1' : '0' }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); return; }
     if (!t.closest('#cmForm')) return;
-    if (t.hasAttribute('data-cm-file')) {
+    if (t.hasAttribute('data-cmx-file')) {
       var fl = t.files && t.files[0]; if (!fl) return; var d = cmLer();
       if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {}
       d.fileObj = fl; d.fileTmp = URL.createObjectURL(fl); d.fileKindTmp = /^video\//.test(fl.type) ? 'video' : 'image'; d.fileName = fl.name; d.fileMB = Math.round(fl.size / 1048576 * 10) / 10; d.durS = 0; d.ori = '';
@@ -1109,24 +1110,24 @@ window.TVS_PANEL_START = function () {
       else { var im = new Image(); im.onload = function () { d.ori = im.naturalHeight > im.naturalWidth * 1.05 ? 'v' : 'h'; render(); }; im.src = d.fileTmp; }
       render(); return;
     }
-    if (t.getAttribute('data-cm-f') === 'advId') { var d2 = cmLer(); cmAdvPadrao(d2); render(); return; }
+    if (t.getAttribute('data-cmx-f') === 'advId') { var d2 = cmLer(); cmAdvPadrao(d2); render(); return; }
     if (t.hasAttribute('data-cm-esp')) { var d3 = cmLer(); var tinha = !!document.querySelector('.cm-mat'); if ((d3.spaces.indexOf('materia') > -1) !== tinha) { render(); return; } }
     cmAtualiza();
   });
-  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#cmForm') && e.target.hasAttribute('data-cm-f')) cmAtualiza(); });
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#cmForm') && e.target.hasAttribute('data-cmx-f')) cmAtualiza(); });
   document.addEventListener('submit', function (e) {
     var f = e.target;
     if (f && f.id === 'cmCliForm') {
       e.preventDefault(); var nm = f.name.value.trim(); if (!nm) { toast('Escreva o nome do cliente.', true); return; }
       var le = [].slice.call(f.querySelectorAll('[data-cm-cliesp]:checked')).map(function (x) { return x.getAttribute('data-cm-cliesp'); });
-      submitBtn(f, api({ action: 'cm_cli_add', name: nm, phone: f.phone.value, contact: f.contact.value, email: f.email.value, espacos: JSON.stringify(le) }).then(function (j) { ST.cm.novoCli = false; ST.cm.adv = j.id; ST.cm.v = 'cliente'; toast(j.msg); render(); window.scrollTo(0, 0); return j; }));
+      submitBtn(f, api({ action: 'cm_cli_add', name: nm, phone: f.phone.value, contact: f.contact.value, email: f.email.value, address: f.address.value, espacos: JSON.stringify(le) }).then(function (j) { ST.cm.novoCli = false; ST.cm.adv = j.id; ST.cm.v = 'cliente'; toast(j.msg); render(); window.scrollTo(0, 0); return j; }));
       return;
     }
     if (!f || f.id !== 'cmForm') return; e.preventDefault();
     var d = cmLer(), r = cmChecks(d);
     if (r.e.length) { toast(r.e[0], true); var c1 = document.getElementById('cmCheck'); if (c1) c1.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     var fd = new FormData(); fd.append('action', 'camp_save');
-    ['id', 'advId', 'novoNome', 'novoFone', 'title', 'caption', 'link', 'linkText', 'wa', 'waText', 'ini', 'dur', 'mtTitle', 'mtDesc', 'mtBody', 'mtEd', 'ori'].forEach(function (k) { if (d[k] != null) fd.append(k, d[k]); });
+    ['id', 'advId', 'novoNome', 'novoFone', 'novoEmail', 'novoEnd', 'title', 'caption', 'link', 'linkText', 'wa', 'waText', 'ini', 'dur', 'mtTitle', 'mtDesc', 'mtBody', 'mtEd', 'ori'].forEach(function (k) { if (d[k] != null) fd.append(k, d[k]); });
     if (d.useLink) fd.append('useLink', '1'); if (d.useWa) fd.append('useWa', '1');
     fd.append('spaces', JSON.stringify(d.spaces)); if (d.fileObj) fd.append('file', d.fileObj);
     if (cmPrecisaAprov()) fd.append('pend', '1');
