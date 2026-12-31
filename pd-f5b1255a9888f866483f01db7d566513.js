@@ -208,6 +208,17 @@ window.TVS_PANEL_START = function () {
         { type: 'cover', name: 'cover', label: 'Capa (opcional)' }
       ]
     },
+    carrossel: {
+      title: 'Carrossel', one: 'item ao carrossel', icon: 'film', fixed: { source: 'upload' },
+      lead: 'Vídeos, fotos e espaços à venda que passam em movimento na landing page do Studio.',
+      fields: [
+        { type: 'seg', name: 'tipo', label: 'O que é', opts: [['midia', 'Vídeo ou foto'], ['espaco', 'Espaço à venda']], def: 'midia' },
+        { type: 'media', name: 'file', accept: 'both', label: 'Vídeo ou foto', showIf: function (v) { return v.tipo !== 'espaco'; } },
+        { type: 'text', name: 'title', label: 'Nome em destaque', max: 60, ph: 'Ex.: nome da empresa ou do episódio' },
+        { type: 'text', name: 'description', label: 'Frase curta (opcional)', max: 90, ph: 'Ex.: Episódio gravado em janeiro' },
+        { type: 'cover', name: 'cover', label: 'Capa do vídeo (opcional)', showIf: function (v) { return v.tipo !== 'espaco'; } }
+      ]
+    },
     studios: {
       title: 'Studios', one: 'mídia do studio', icon: 'cam',
       lead: 'Fotos e vídeos dos studios de gravação para o cliente conhecer o espaço antes de agendar.',
@@ -733,14 +744,33 @@ window.TVS_PANEL_START = function () {
     return '<div class="pk-acts"><button class="btn btn-primary" data-pk-save>Salvar alterações</button><a class="btn btn-ghost" href="/studio/" target="_blank" rel="noopener">Ver a página</a><span class="pk-dirty"' + (ST.pkDirty ? '' : ' hidden') + '>Alterações não salvas</span></div>' +
       '<style>.pk-f select{width:100%;min-height:46px;border-radius:12px;background:#000;color:inherit;border:1px solid #2e2e34;padding:0 12px;font:inherit;-webkit-appearance:none;appearance:none}.lp-tools{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.lp-tools .btn{min-height:36px;padding:0 12px;font-size:13px}</style><form class="pk-form" onsubmit="return false" style="max-width:760px">' + f + '</form>';
   }
+  /* ---------- CARROSSEL da landing page (depois de "Conheça o estúdio") ---------- */
+  function carCfg() { return Object.assign({ on: false, titulo: 'GRAVE SEUS SONHOS E FORTALEÇA SUA MARCA!' }, (ST.content && ST.content.carrosselCfg) || {}); }
+  function carPanel() {
+    var cf = carCfg(), n = (ST.content.carrossel || []).length;
+    return '<div class="pk-box car-cfg"><h3>CARROSSEL na landing page</h3>' +
+      '<label class="car-sw"><input type="checkbox" data-car-on' + (cf.on ? ' checked' : '') + '><span class="car-tg" aria-hidden="true"></span><span><b>' + (cf.on ? 'Ligado' : 'Desligado') + '</b><small>' + (cf.on ? 'Aparece na landing page, logo depois dos vídeos do Studio.' : 'Não aparece na landing page.') + '</small></span></label>' +
+      '<div class="pk-row"><label class="pk-f" style="flex:1"><span>Título que aparece na página</span><input data-car-tit maxlength="90" value="' + esc(cf.titulo) + '"></label></div>' +
+      '<button class="btn btn-primary" data-car-save>Salvar título</button>' +
+      (cf.on && !n ? '<p class="hint" style="margin-top:10px">Ligado, mas ainda sem itens: adicione vídeos, fotos ou espaços à venda abaixo para ele aparecer.</p>' : '') +
+      '<p class="hint" style="margin-top:10px">“Espaço à venda” mostra o cartão laranja “Sua marca aqui”: quem toca nele abre o WhatsApp comercial com a mensagem pronta.</p></div>' +
+      renderList('carrossel').replace(/<div class="work-head"><h1>Carrossel<\/h1>/, '<div class="work-head car-head"><h2>Itens do carrossel</h2>');
+  }
+  function carSalvar(on) {
+    var cf = carCfg(), t = document.querySelector('[data-car-tit]');
+    return api({ action: 'car_cfg', on: (on == null ? cf.on : on) ? '1' : '0', titulo: t ? t.value : cf.titulo }).then(function (j) { toast(j.msg || 'Salvo.'); render(); }).catch(function (er) { toast(er.message, true); });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-car-on')) carSalvar(e.target.checked); });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-car-save]')) carSalvar(null); });
   function renderPacotes() {
     var D = pkDraft(), w = ST.pk, h = ''; if (D.pacotes && D.pacotes.sp && D.pacotes.sp.on) spLogo();
     h += '<div class="work-head"><h1>Pacotes</h1></div><p class="work-lead">Monte e baixe as propostas comerciais da Televisão Studio. Todos os valores e textos são editáveis, e a prévia da proposta muda na hora. Toque em “Salvar alterações” para guardar.</p>' +
       '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Espaço Publicitário</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
       '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>CRIATIVO STUDIO</b><small>Gravação de 1h, 2h ou 4h + cortes para redes sociais</small></button>' +
       '<button data-pk-w="contrato" aria-pressed="' + (w === 'contrato') + '"><b>Contrato</b><small>Contrato de veiculação com os dados do anunciante</small></button>' +
-      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button><button data-pk-w="tabela" aria-pressed="' + (w === 'tabela') + '"><b>Tabela sugerida</b><small>Preços de referência do mercado de Goiânia para o Studio</small></button></div>';
+      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button><button data-pk-w="tabela" aria-pressed="' + (w === 'tabela') + '"><b>Tabela sugerida</b><small>Preços de referência do mercado de Goiânia para o Studio</small></button><button data-pk-w="carrossel" aria-pressed="' + (w === 'carrossel') + '"><b>CARROSSEL</b><small>Vídeos e espaços à venda em movimento na landing page</small></button></div>';
     if (w === 'studio') return h + lpPanel();
+    if (w === 'carrossel') return h + carPanel();
     if (w === 'tabela') return h + tabelaPanel();
     var f = '';
     if (w === 'contrato') f = ctrPanel(); else {
@@ -4642,6 +4672,7 @@ window.TVS_PANEL_START = function () {
     else if (ytId(it.url)) inner = '<img src="https://i.ytimg.com/vi/' + ytId(it.url) + '/mqdefault.jpg" alt="">';
     else inner = '<div class="ph">' + ico(col === 'socials' ? 'share' : 'film') + '</div>';
     if (col === 'socials') { cls = 'sq'; inner = '<div class="ph">' + ico('share') + '</div>'; }
+    if (col === 'carrossel') { cls = 'sq'; if (it.tipo === 'espaco') inner = '<div class="ph car-ph">' + esc(it.title || 'Sua marca aqui') + '</div>'; }
     return '<div class="mini ' + cls + '">' + inner + '</div>';
   }
   function label(opts, v) { for (var i = 0; i < opts.length; i++) if (opts[i][0] === v) return opts[i][1]; return ''; }
@@ -4654,6 +4685,7 @@ window.TVS_PANEL_START = function () {
       t.push(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
       return t.join('');
     }
+    if (col === 'carrossel') return it.tipo === 'espaco' ? '<span class="tag">Espaço à venda</span>' + esc(it.description || '') : '<span class="tag">' + (it.fileKind === 'image' ? 'Foto' : 'Vídeo') + '</span>' + esc(it.description || '');
     if (col === 'socials') return esc(it.url || 'Sem link — não aparece no site');
     if (col === 'studioplus') {
       var si = spInfo(it), cls = si.st === 'exp' || si.st === 'none' ? ' off' : si.st === 'soon' ? ' warn' : '';

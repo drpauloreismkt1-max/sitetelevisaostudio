@@ -1370,3 +1370,14 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .fm-ag b{display:block;color:#fff;font-size:14px}.fm-ag small{color:#a1a1aa;font-size:12.5px}
 .fm-ag.law{border-color:rgba(124,240,185,.45);background:linear-gradient(160deg,rgba(124,240,185,.08),transparent)}
 .fm-ag.law .n{background:rgba(124,240,185,.18);color:#7cf0b9}
+/* CARROSSEL da landing page */
+.car-sw{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:6px 0 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);cursor:pointer}
+.car-sw input{position:absolute;opacity:0;pointer-events:none}
+.car-tg{flex:none;width:50px;height:30px;border-radius:99px;background:#3a3a40;position:relative;transition:background .2s}
+.car-tg::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.car-sw input:checked+.car-tg{background:linear-gradient(135deg,#ffb300,#ff7a00 48%,#ff3d00)}
+.car-sw input:checked+.car-tg::after{transform:translateX(20px)}
+.car-sw input:focus-visible+.car-tg{outline:2px solid #ffb300;outline-offset:2px}
+.car-sw b{display:block;font-size:15px}.car-sw small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.car-head{margin-top:22px}.car-head h2{font-size:18px;margin:0}
+.mini .car-ph{background:linear-gradient(135deg,#ffb300,#ff7a00 48%,#ff3d00);color:#160700;font-weight:800;font-size:10px;line-height:1.15;text-align:center;padding:4px;display:grid;place-items:center}

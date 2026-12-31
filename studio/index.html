@@ -59,6 +59,23 @@ section{padding:64px 0}
 .pk .tag{position:absolute;top:16px;right:16px;padding:4px 10px;border-radius:999px;background:var(--orange);color:#160700;font-size:11px;font-weight:800}
 .pk h3{font:400 18px/1.2 var(--display);margin-top:4px}.pk .for{color:var(--muted);font-size:13.5px;margin-top:6px}.pk ul{flex:1}.pk .btn{margin-top:18px;width:100%}
 .steps{counter-reset:s}.step{counter-increment:s}.step:before{content:counter(s,decimal-leading-zero);display:block;font:400 26px/1 var(--display);background:var(--orange);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:10px}
+.car-t{text-align:center;text-transform:uppercase;font-size:clamp(17px,4.9vw,34px)!important;line-height:1.3!important;padding:0 18px;overflow-wrap:break-word}
+#carrossel{padding-top:34px;padding-bottom:34px;overflow:hidden;min-width:0;max-width:100%}
+#carrossel.car-in{grid-column:1/-1;padding:18px 0 8px;background:none;margin:0 -20px;max-width:none;width:0;min-width:calc(100% + 40px)}#carrossel.car-in>.wrap{max-width:none;padding:0}
+.car{overflow:hidden;margin-top:22px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+.car-track{display:flex;width:max-content;animation:carRun var(--dur,40s) linear infinite;will-change:transform}
+.car:hover .car-track,.car.hold .car-track{animation-play-state:paused}
+@keyframes carRun{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.car{overflow-x:auto}.car-track{animation:none}}
+.car-c{flex:0 0 auto;width:min(60vw,250px);margin-right:14px;color:inherit;text-decoration:none;display:block}
+.car-m{position:relative;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#111;border:1px solid var(--line)}
+.car-m img,.car-m video{width:100%;height:100%;object-fit:cover;display:block}
+.car-m .car-pl{position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:var(--orange);display:grid;place-items:center}
+.car-m .car-pl i{width:0;height:0;border-left:11px solid #160700;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.car-c b{display:block;margin-top:10px;font-weight:700;font-size:15px;line-height:1.25}
+.car-c small{display:block;margin-top:3px;color:var(--muted);font-size:13px;line-height:1.3}
+.car-ad .car-m{background:var(--orange);border:0;display:grid;place-items:center;text-align:center;padding:18px}
+.car-ad .car-m span{font:400 clamp(18px,4.6vw,24px)/1.25 var(--display);color:#160700}
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 10px;margin:24px -20px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
 .shot{flex:0 0 78%;max-width:420px;scroll-snap-align:start;border-radius:20px;overflow:hidden;background:var(--surface);border:1px solid var(--line);position:relative}
 @media(min-width:720px){.shot{flex-basis:32%}}
@@ -187,6 +204,10 @@ html{overflow-x:hidden}
   <div class="rail" id="stRail"></div>
 </div></section>
 
+<section id="carrossel" style="display:none" aria-label="Carrossel de vídeos"><div class="wrap">
+  <h2 class="h2 car-t" id="carT"></h2>
+</div><div class="car" id="carBox"><div class="car-track" id="carTrack"></div></div></section>
+
 <section id="portfolio"><div class="wrap">
   <p class="eyebrow reveal">Portfólio</p>
   <h2 class="h2 reveal">Produções que já estão no ar</h2>
@@ -312,7 +333,7 @@ html{overflow-x:hidden}
     LP_PF = L.showPortfolio !== false; var pfS = document.getElementById('portfolio'); if (pfS && !LP_PF) pfS.style.display = 'none';
     set('heroTxt', hero.sub); set('svcT', L.svcTitle); set('svcL', L.svcLead); set('pkT', L.prodTitle); set('pkL', L.prodLead); set('orcT', L.orcTitle); set('orcL', L.orcLead);
     var svcs = pr.items.filter(function (x) { return x && x.name; });
-    var estN = document.getElementById('estrutura'); if (estN && estN.parentNode) estN.parentNode.removeChild(estN);
+    var estN = document.getElementById('estrutura'); if (estN && estN.parentNode) estN.parentNode.removeChild(estN); var carN0 = document.getElementById('carrossel'); if (carN0 && carN0.parentNode) carN0.parentNode.removeChild(carN0);
     document.getElementById('svcGrid').innerHTML = svcs.map(function (x) {
       var pz = show && (+x.p1 || +x.p2 || +x.p4) ? '<span class="hrs">' + (+x.p1 ? '<span><small>1 hora</small>' + brl(x.p1) + '</span>' : '') + '<span><small>2 horas</small>' + brl(x.p2) + '</span><span><small>4 horas</small>' + brl(x.p4) + '</span></span>' : '<b>Sob consulta</b>';
       return '<article class="card pk reveal"><div class="ic">' + svg(PR_IC[x.id] || 'film') + '</div><h3>' + esc(x.name) + '</h3><p>' + esc(x.sub || '') + '</p><ul>' + lines(x.incl).map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul><div class="price">' + pz + '<a href="#orcamento" data-svc="' + esc(x.name) + '">Pedir orçamento</a></div></article>';
@@ -320,6 +341,7 @@ html{overflow-x:hidden}
     // "Conheça o estúdio" fica entre o primeiro produto (Grave seu Podcast) e o segundo (Grave seu Programa)
     var gr = document.getElementById('svcGrid'), c1 = gr.children[0];
     if (estN) { estN.classList.add('est-in'); if (c1 && c1.nextSibling) gr.insertBefore(estN, c1.nextSibling); else gr.appendChild(estN); }
+    if (carN0) { if (estN && estN.parentNode) { carN0.classList.add('car-in'); estN.parentNode.insertBefore(carN0, estN.nextSibling); } else { var pfS0 = document.getElementById('portfolio'); pfS0.parentNode.insertBefore(carN0, pfS0); } }
     var pls = (pr.planos || []).filter(function (x) { return x && x.name; });
     document.getElementById('planos').style.display = pls.length ? '' : 'none';
     document.getElementById('plGrid').innerHTML = pls.map(function (pl) {
@@ -406,7 +428,7 @@ html{overflow-x:hidden}
   }
   // player na própria página (com a opção de tocar sem som definida na aba Studios do painel)
   document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('a.shot[data-lb]'); if (!a) return;
+    var a = e.target.closest && e.target.closest('a.shot[data-lb], a.car-lb[data-lb]'); if (!a) return;
     var v = a.getAttribute('data-lb'), mu = a.hasAttribute('data-mute'); if (!v) return;
     e.preventDefault();
     var iph = IPH;
@@ -448,6 +470,35 @@ html{overflow-x:hidden}
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { msg('Link copiado. É só colar e enviar.'); }, function () { abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url)); }); return; }
     abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url));
   });
+  /* CARROSSEL: vídeos, fotos e espaços à venda passando sem parar (ligado/desligado na aba Pacotes do painel) */
+  var carObs = null;
+  function carRender(c) {
+    var sec = document.getElementById('carrossel'); if (!sec) return;
+    var cf = (c && c.carrosselCfg) || {}, L = ((c && c.carrossel) || []).filter(function (x) { return x && (x.tipo === 'espaco' || media(x.file)); });
+    if (!cf.on || !L.length) { sec.style.display = 'none'; return; }
+    sec.style.display = '';
+    document.getElementById('carT').textContent = cf.titulo || 'GRAVE SEUS SONHOS E FORTALEÇA SUA MARCA!';
+    var one = function (x) {
+      var cap = '<b>' + esc(x.title || '') + '</b>' + (x.description ? '<small>' + esc(x.description) + '</small>' : '');
+      if (x.tipo === 'espaco') return '<a class="car-c car-ad" href="#orcamento" data-svc="espaço no carrossel"><div class="car-m"><span>' + esc(x.title || 'Sua marca aqui') + '</span></div>' + (x.description ? '<small>' + esc(x.description) + '</small>' : '<small>A próxima vitrine é sua</small>') + '</a>';
+      var f = media(x.file), cv = media(x.cover);
+      if (x.fileKind === 'image') return '<div class="car-c"><div class="car-m"><img loading="lazy" src="' + esc(f) + '" alt="' + esc(x.title || '') + '"></div>' + cap + '</div>';
+      return '<a class="car-c car-lb" href="' + esc(f) + '" data-lb="' + esc(f) + '"><div class="car-m"><video class="car-v" muted loop playsinline preload="none"' + (cv ? ' poster="' + esc(cv) + '"' : '') + ' data-src="' + esc(f) + '#t=0.5"></video><span class="car-pl"><i></i></span></div>' + cap + '</a>';
+    };
+    var rep = Math.max(1, Math.ceil(6 / L.length)), base = []; for (var r = 0; r < rep; r++) base = base.concat(L);
+    var tr = document.getElementById('carTrack'); tr.innerHTML = base.map(one).join('') + base.map(one).join('');
+    tr.style.setProperty('--dur', Math.max(24, base.length * 6) + 's');
+    var box = document.getElementById('carBox');
+    var hold = function () { box.classList.add('hold'); }, solta = function () { box.classList.remove('hold'); };
+    box.ontouchstart = hold; box.ontouchend = box.ontouchcancel = function () { setTimeout(solta, 1200); };
+    // só os vídeos visíveis tocam (sem som), para não pesar no celular
+    var vs = tr.querySelectorAll('video.car-v');
+    if (carObs) carObs.disconnect();
+    if ('IntersectionObserver' in window) {
+      carObs = new IntersectionObserver(function (es) { es.forEach(function (en) { var v = en.target; if (en.isIntersecting) { if (!v.getAttribute('src')) v.src = v.getAttribute('data-src'); var p = v.play(); if (p && p.catch) p.catch(function () {}); } else if (v.getAttribute('src')) v.pause(); }); }, { threshold: 0.3 });
+      Array.prototype.forEach.call(vs, function (v) { carObs.observe(v); });
+    } else Array.prototype.forEach.call(vs, function (v) { v.src = v.getAttribute('data-src'); });
+  }
   function fill(c) {
     var s = (c && c.settings) || {};
     var wa = real(s.whatsapp, /^(11999990000|0+)$/).replace(/\D/g, '');
@@ -477,6 +528,7 @@ html{overflow-x:hidden}
       return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener" data-lb="' + esc(y ? 'yt:' + y : media(x.file)) + '"' + (mu ? ' data-mute="1"' : '') + '><div class="m">' + m + pvTag(y, y ? '' : media(x.file)) + '<span class="play"><i></i></span></div>' + cap + '</a>';
     }).join('');
     pvBindLP();
+    carRender(c);
     var tour = ((c && c.studios) || []).filter(function (x) { return x.fileKind === 'video' && media(x.file); })[0];
     var hv = document.getElementById('heroVid');
     if (tour && getComputedStyle(hv).display !== 'none' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { hv.src = media(tour.file); hv.play && hv.play().catch(function () {}); }
