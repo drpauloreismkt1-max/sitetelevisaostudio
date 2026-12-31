@@ -850,7 +850,8 @@ window.TVS_PANEL_START = function () {
       '<input type="hidden" name="perfil" value="stories"><button class="btn btn-primary" type="submit">Adicionar colaborador</button></form></div>';
     return h;
   }
-  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'lps-name') { var u = document.getElementById('lps-user'); if (u && !u.dataset.touched) u.value = suggestUser(e.target.value); } if (e.target && e.target.id === 'lps-user') e.target.dataset.touched = '1'; });
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-cm-busca')) { var q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.cm-pick[data-nome], .cm-cl[data-nome]').forEach(function (x) { x.style.display = !q || x.getAttribute('data-nome').indexOf(q) > -1 ? '' : 'none'; }); return; } if (e.target && e.target.id === 'lps-name') { var u = document.getElementById('lps-user'); if (u && !u.dataset.touched) u.value = suggestUser(e.target.value); } if (e.target && e.target.id === 'lps-user') e.target.dataset.touched = '1'; });
   document.addEventListener('submit', function (e) {
     var f = e.target; if (!f || f.id !== 'lpsTeamForm') return; e.preventDefault();
     var cred = { name: f.name.value.trim(), user: f.user.value.trim(), pass: f.pass.value };
@@ -867,7 +868,8 @@ window.TVS_PANEL_START = function () {
     ['st_portal', 'Stories do portal', 'Bolinhas no topo da página Início', 'v'],
     ['st_studio', 'Stories do Studio', 'Cartões logo abaixo da TV da página Início', 'v'],
     ['st_lp', 'Stories da landing page', 'Bolinhas acima de Produtos, na landing page', 'v'],
-    ['carrossel', 'Carrossel', 'Landing page, depois de “Conheça o estúdio”', 'q']
+    ['carrossel', 'Carrossel', 'Landing page, depois de “Conheça o estúdio”', 'q'],
+    ['prog', 'Participação na programação', 'Marca nos programas da TV (só registra o contrato e o período)', 'p']
   ];
   var CM_DUR = [['7d', '1 semana'], ['15d', '15 dias'], ['1m', '1 mês'], ['2m', '2 meses'], ['3m', '3 meses'], ['6m', '6 meses'], ['12m', '1 ano']];
   var CM_ED = [['cidade', 'Cidade'], ['economia', 'Economia'], ['saude', 'Saúde'], ['entretenimento', 'Entretenimento'], ['esportes', 'Esportes'], ['politica', 'Política']];
@@ -937,7 +939,7 @@ window.TVS_PANEL_START = function () {
       acts = '<button class="btn btn-ghost" data-cm-edit="' + esc(cp.id) + '">' + ico('edit') + ' Editar</button>';
       if (st[0] === 'ok' || st[0] === 'soon' || st[0] === 'agen') acts += '<button class="btn btn-ghost" data-cm-op="pausar" data-id="' + esc(cp.id) + '">Pausar</button>';
       if (st[0] === 'pause') acts += '<button class="btn btn-ghost" data-cm-op="retomar" data-id="' + esc(cp.id) + '">Voltar ao ar</button>';
-      if (st[0] === 'soon' || st[0] === 'off' && cp.status !== 'recusada') acts += '<span class="cm-ren"><select data-cm-mais="' + esc(cp.id) + '">' + CM_DUR.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === '1m' ? ' selected' : '') + '>+ ' + d[1] + '</option>'; }).join('') + '</select><button class="btn btn-primary" data-cm-op="renovar" data-id="' + esc(cp.id) + '">Renovar</button></span>';
+      if (st[0] === 'soon' || st[0] === 'off' && cp.status !== 'recusada') acts += '<span class="cm-ren"><b>Renovar:</b>' + [['1m', '+1 mês'], ['3m', '+3 meses'], ['6m', '+6 meses']].map(function (r) { return '<button class="btn btn-primary" data-cm-op="renovar" data-mais="' + r[0] + '" data-id="' + esc(cp.id) + '">' + r[1] + '</button>'; }).join('') + '</span>';
       if (st[0] === 'soon' && !cp.naoRenovar) acts += '<button class="btn btn-ghost" data-cm-op="nao_renovar" data-id="' + esc(cp.id) + '">Tirar do ar no vencimento</button>';
       if (st[0] !== 'off') acts += '<button class="btn btn-ghost danger-btn" data-cm-op="tirar" data-id="' + esc(cp.id) + '">Tirar do ar</button>';
     }
@@ -964,10 +966,11 @@ window.TVS_PANEL_START = function () {
   }
   function cmClientes() {
     var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
-    if (!A.length) return '<p class="muted">Nenhum cliente cadastrado ainda. Em <b>+ Nova publicação</b> você cadastra o primeiro.</p>';
-    return '<div class="cm-cls">' + A.map(function (a) {
+    var topo = ST.cm.novoCli ? cmNovoCliForm() : '<button type="button" class="cm-novocli" data-cm-cliabre>' + '+ Cadastrar cliente</button>';
+    if (!A.length) return topo + '<p class="muted">Nenhum cliente cadastrado ainda.</p>';
+    return topo + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') + '<div class="cm-cls">' + A.map(function (a) {
       var cs = cmCamps().filter(function (x) { return x.advId === a.id; }), no = cs.filter(function (x) { var k = cmSt(x)[0]; return k === 'ok' || k === 'soon'; }).length, ve = cs.filter(function (x) { return cmSt(x)[0] === 'soon'; }).length;
-      return '<button type="button" class="cm-cl" data-cm-cli="' + esc(a.id) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span class="cm-cl-n"><b>' + esc(a.name) + '</b><small>' + ((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Espaços comprados: não informado') + '</small></span><span class="cm-cl-k">' + no + ' no ar' + (ve ? ' · <i>' + ve + ' vencendo</i>' : '') + '</span></button>';
+      return '<button type="button" class="cm-cl" data-cm-cli="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span class="cm-cl-n"><b>' + esc(a.name) + '</b><small>' + ((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Espaços comprados: não informado') + '</small></span><span class="cm-cl-k">' + no + ' no ar' + (ve ? ' · <i>' + ve + ' vencendo</i>' : '') + '</span></button>';
     }).join('') + '</div>';
   }
   function cmCliente(id) {
@@ -1001,9 +1004,8 @@ window.TVS_PANEL_START = function () {
     var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
     var temMat = d.spaces.indexOf('materia') > -1;
     var h = '<form class="cm-form" id="cmForm" autocomplete="off">' + (d.id ? '<p class="cm-editing">Editando a publicação de <b>' + esc((cmAdv(d.advId) || {}).name || '') + '</b>. <button type="button" class="lnk" data-cm-cancel>Cancelar edição</button></p>' : '') +
-      '<section class="cm-step"><h2><span>1</span>Cliente</h2><select name="advId" data-cm-f="advId"><option value="">Escolha o cliente…</option>' + A.map(function (a) { return '<option value="' + esc(a.id) + '"' + (d.advId === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '<option value="__novo"' + (d.advId === '__novo' ? ' selected' : '') + '>+ Cadastrar cliente novo</option></select>' +
-      (d.advId === '__novo' ? '<div class="two"><div class="field"><label>Nome do cliente</label><input data-cm-f="novoNome" value="' + esc(d.novoNome || '') + '" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div><div class="field"><label>WhatsApp do cliente (opcional)</label><input data-cm-f="novoFone" value="' + esc(d.novoFone || '') + '" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div></div>' : '') + '</section>' +
-      '<section class="cm-step"><h2><span>2</span>Onde vai aparecer</h2><p class="hint">Marque só os espaços que o cliente comprou: um, dois ou todos.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-esp="' + e[0] + '"' + (d.spaces.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + (e[3] === 'v' ? ' · vídeo em pé' : e[3] === 'h' ? ' · vídeo deitado' : ' · quadrado') + '</small></span></label>'; }).join('') + '</div>' +
+      '<section class="cm-step"><h2><span>1</span>Cliente</h2>' + cmCliPick(d, A) + '</section>' +
+      '<section class="cm-step"><h2><span>2</span>Onde vai aparecer</h2><p class="hint">Marque só os espaços que o cliente comprou: um, dois ou todos.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-esp="' + e[0] + '"' + (d.spaces.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + (e[3] === 'v' ? ' · vídeo em pé' : e[3] === 'h' ? ' · vídeo deitado' : e[3] === 'q' ? ' · quadrado' : '') + '</small></span></label>'; }).join('') + '</div>' +
       '<div class="cm-sel-b"><button type="button" class="lnk" data-cm-todos>Marcar todos</button> · <button type="button" class="lnk" data-cm-nenhum>Desmarcar todos</button></div></section>' +
       '<section class="cm-step"><h2><span>3</span>Conteúdo do cliente</h2>' +
       '<div class="cm-up"><div class="cm-up-prev">' + cmMidia(d) + '</div><div><label class="btn btn-primary cm-up-btn">' + ico('plus') + (d.file || d.fileTmp ? ' Trocar vídeo ou foto' : ' Escolher vídeo ou foto') + '<input type="file" accept="image/*,video/*" data-cm-file hidden></label><p class="hint">' + (d.fileName ? esc(d.fileName) + ' · ' + d.fileMB + ' MB' + (d.durS ? ' · ' + Math.floor(d.durS / 60) + ' min ' + Math.round(d.durS % 60) + ' s' : '') + (d.ori ? ' · ' + (d.ori === 'v' ? 'em pé' : 'deitado') : '') : 'Vídeo (MP4 ou MOV) ou foto (JPG ou PNG).') + '</p></div></div>' +
@@ -1013,12 +1015,30 @@ window.TVS_PANEL_START = function () {
       '<div class="field"><label>Nome do botão do link (opcional)</label><input data-cm-f="linkText" maxlength="30" value="' + esc(d.linkText) + '" placeholder="Saiba mais"></div>' +
       '<div class="field ck-field"><label>WhatsApp do cliente</label><div class="ck-row"><label class="ck-box"><input type="checkbox" data-cm-f="useWa"' + (d.useWa ? ' checked' : '') + '><span></span></label><input data-cm-f="wa" inputmode="tel" value="' + esc(d.wa) + '" placeholder="(62) 99999-9999"></div><p class="hint">Já vem com o WhatsApp do cliente (ou do portal). Desmarque para não ter botão de WhatsApp.</p></div>' +
       '<div class="field"><label>Nome do botão do WhatsApp (opcional)</label><input data-cm-f="waText" maxlength="30" value="' + esc(d.waText) + '" placeholder="Chamar no WhatsApp"></div>' +
-      (temMat ? '<div class="cm-mat"><b>Matéria publicitária</b><div class="field"><label>Título da matéria</label><input data-cm-f="mtTitle" maxlength="140" value="' + esc(d.mtTitle) + '"></div><div class="field"><label>Linha fina</label><input data-cm-f="mtDesc" maxlength="300" value="' + esc(d.mtDesc) + '"></div><div class="field"><label>Texto da matéria</label><textarea data-cm-f="mtBody" rows="8">' + esc(d.mtBody) + '</textarea></div><div class="field"><label>Editoria</label><select data-cm-f="mtEd">' + CM_ED.map(function (x) { return '<option value="' + x[0] + '"' + (d.mtEd === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div></div>' : '') +
+      (temMat ? '<div class="cm-mat"><b>Matéria publicitária</b><div class="field"><label>Título da matéria</label><input data-cm-f="mtTitle" maxlength="140" value="' + esc(d.mtTitle) + '"></div><div class="field"><label>Linha fina</label><input data-cm-f="mtDesc" maxlength="300" value="' + esc(d.mtDesc) + '"></div><div class="field"><label>Texto da matéria</label><textarea data-cm-f="mtBody" rows="8">' + esc(d.mtBody) + '</textarea></div><div class="field"><label>Editoria</label><div class="cm-chips">' + CM_ED.map(function (x) { return '<button type="button" data-cm-ed="' + x[0] + '"' + (d.mtEd === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div></div>' : '') +
       '</section>' +
-      '<section class="cm-step"><h2><span>4</span>Período contratado</h2><div class="two"><div class="field"><label>Começa em</label><input type="date" data-cm-f="ini" value="' + esc(d.ini) + '"></div><div class="field"><label>Duração</label><select data-cm-f="dur">' + CM_DUR.map(function (x) { return '<option value="' + x[0] + '"' + (d.dur === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div></div><p class="hint" id="cmFim">' + cmFimTxt(d) + '</p></section>' +
+      '<section class="cm-step"><h2><span>4</span>Período contratado</h2><div class="two"><div class="field"><label>Começa em</label><input type="date" data-cm-f="ini" value="' + esc(d.ini) + '"></div></div><div class="field"><label>Duração</label><div class="cm-chips">' + CM_DUR.map(function (x) { return '<button type="button" data-cm-dur="' + x[0] + '"' + (d.dur === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div><p class="hint" id="cmFim">' + cmFimTxt(d) + '</p></section>' +
       '<section class="cm-step"><h2><span>5</span>Conferência e prévia</h2><div id="cmCheck">' + cmCheckHtml(d) + '</div><div class="cm-prevs" id="cmPrev">' + cmPrevHtml(d) + '</div></section>' +
       '<button type="submit" class="btn btn-primary cm-pub">' + (cmPrecisaAprov() ? 'Enviar para a aprovação do dono' : d.id ? 'Salvar e publicar' : 'Publicar nos espaços marcados') + '</button></form>';
     return h;
+  }
+  function cmCliPick(d, A) { /* cartões de clientes (sem lista suspensa) + cadastro rápido */
+    var h = '<button type="button" class="cm-novocli' + (d.advId === '__novo' ? ' on' : '') + '" data-cm-pick="__novo">+ Cadastrar cliente novo</button>';
+    if (d.advId === '__novo') h += '<div class="cm-novobox"><div class="field"><label>Nome do cliente</label><input data-cm-f="novoNome" value="' + esc(d.novoNome || '') + '" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div><div class="field"><label>WhatsApp do cliente (opcional)</label><input data-cm-f="novoFone" value="' + esc(d.novoFone || '') + '" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div></div>';
+    if (A.length) {
+      h += '<p class="hint" style="margin:14px 0 8px">' + (d.advId && d.advId !== '__novo' ? 'Cliente escolhido (toque em outro para trocar):' : 'Ou toque num cliente já cadastrado:') + '</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '');
+      h += '<div class="cm-picks">' + A.map(function (a) { return '<button type="button" class="cm-pick' + (d.advId === a.id ? ' on' : '') + '" data-cm-pick="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b>' + (a.phone ? '<small>' + esc(a.phone) + '</small>' : '') + '</span>' + (d.advId === a.id ? '<i>✓</i>' : '') + '</button>'; }).join('') + '</div>';
+    } else if (d.advId !== '__novo') h += '<p class="hint">Ainda não há clientes cadastrados. Toque em <b>Cadastrar cliente novo</b>.</p>';
+    return h;
+  }
+  function cmNovoCliForm() {
+    return '<form class="cm-step" id="cmCliForm" autocomplete="off"><h2><span>+</span>Cadastrar cliente</h2>' +
+      '<div class="field"><label>Nome do cliente ou da empresa</label><input name="name" maxlength="80" required placeholder="Ex.: Loja Bela Vista"></div>' +
+      '<div class="field"><label>WhatsApp (opcional)</label><input name="phone" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div>' +
+      '<div class="field"><label>Pessoa de contato (opcional)</label><input name="contact" maxlength="60"></div>' +
+      '<div class="field"><label>E-mail (opcional)</label><input name="email" inputmode="email" maxlength="80"></div>' +
+      '<p class="hint" style="margin-top:6px">Espaços que este cliente comprou (pode deixar para depois):</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-cliesp="' + e[0] + '"><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + '</small></span></label>'; }).join('') + '</div>' +
+      '<div class="cm-acts"><button type="submit" class="btn btn-primary">Salvar cliente</button><button type="button" class="btn btn-ghost" data-cm-clifecha>Cancelar</button></div></form>';
   }
   function cmPrecisaAprov() { return !!(ST.content.centralCfg && ST.content.centralCfg.aprovacao) && !isOwner(); }
   function cmFimCalc(ini, dur) {
@@ -1032,7 +1052,7 @@ window.TVS_PANEL_START = function () {
     if (!d.advId) e.push('Escolha o cliente.');
     if (d.advId === '__novo' && !String(d.novoNome || '').trim()) e.push('Escreva o nome do cliente novo.');
     if (!E.length) e.push('Marque pelo menos um espaço.');
-    var soMat = E.length === 1 && tem('materia');
+    var soMat = E.every(function (k) { return k === 'materia' || k === 'prog'; });
     if (!soMat && !d.file && !d.fileTmp) e.push('Envie o vídeo ou a foto do cliente.');
     if (d.useLink && !/^(https?:\/\/)?[^\s/]+\.[^\s]+/.test(d.link || '')) e.push('Escreva o link do site ou desmarque a caixinha do link.');
     var wd = String(d.wa || '').replace(/\D/g, ''); if (d.useWa && !(wd.length >= 10 && wd.length <= 13)) e.push('Escreva o WhatsApp com DDD ou desmarque a caixinha do WhatsApp.');
@@ -1059,6 +1079,7 @@ window.TVS_PANEL_START = function () {
       if (k === 'tv') inner = '<div class="pv-tv"><div>' + m + '</div></div>';
       else if (k === 'news' || k === 'art' || k === 'live') inner = '<div class="pv-ad"><div class="pv-ad-m">' + m + '</div><span>Publicidade · ' + tt + '</span></div>';
       else if (k === 'materia') inner = '<div class="pv-mat"><div class="pv-ad-m">' + m + '</div><em>Publicidade</em><b>' + esc(d.mtTitle || d.title || 'Título da matéria') + '</b></div>';
+      else if (k === 'prog') inner = '<div class="pv-prog">Participação nos programas da TV. Fica registrada na agenda, com aviso de vencimento.</div>';
       else if (k === 'carrossel') inner = '<div class="pv-car"><div>' + m + '</div><b>' + tt + '</b></div>';
       else inner = '<div class="pv-st"><div class="pv-st-m">' + m + '<span class="pv-st-c"><b>' + tt + '</b>' + bt + '</span></div></div>';
       return '<figure class="cm-pv"><figcaption>' + n + '</figcaption>' + inner + '</figure>';
@@ -1094,7 +1115,14 @@ window.TVS_PANEL_START = function () {
   });
   document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#cmForm') && e.target.hasAttribute('data-cm-f')) cmAtualiza(); });
   document.addEventListener('submit', function (e) {
-    var f = e.target; if (!f || f.id !== 'cmForm') return; e.preventDefault();
+    var f = e.target;
+    if (f && f.id === 'cmCliForm') {
+      e.preventDefault(); var nm = f.name.value.trim(); if (!nm) { toast('Escreva o nome do cliente.', true); return; }
+      var le = [].slice.call(f.querySelectorAll('[data-cm-cliesp]:checked')).map(function (x) { return x.getAttribute('data-cm-cliesp'); });
+      submitBtn(f, api({ action: 'cm_cli_add', name: nm, phone: f.phone.value, contact: f.contact.value, email: f.email.value, espacos: JSON.stringify(le) }).then(function (j) { ST.cm.novoCli = false; ST.cm.adv = j.id; ST.cm.v = 'cliente'; toast(j.msg); render(); window.scrollTo(0, 0); return j; }));
+      return;
+    }
+    if (!f || f.id !== 'cmForm') return; e.preventDefault();
     var d = cmLer(), r = cmChecks(d);
     if (r.e.length) { toast(r.e[0], true); var c1 = document.getElementById('cmCheck'); if (c1) c1.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     var fd = new FormData(); fd.append('action', 'camp_save');
@@ -1106,6 +1134,14 @@ window.TVS_PANEL_START = function () {
     submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
   });
   document.addEventListener('click', function (e) {
+    var pk = e.target.closest && e.target.closest('[data-cm-pick],[data-cm-dur],[data-cm-ed],[data-cm-cliabre],[data-cm-clifecha]');
+    if (pk) {
+      if (pk.hasAttribute('data-cm-cliabre') || pk.hasAttribute('data-cm-clifecha')) { ST.cm.novoCli = pk.hasAttribute('data-cm-cliabre'); render(); return; }
+      var dk = cmLer(); if (!dk) return;
+      if (pk.hasAttribute('data-cm-dur')) { dk.dur = pk.getAttribute('data-cm-dur'); render(); return; }
+      if (pk.hasAttribute('data-cm-ed')) { dk.mtEd = pk.getAttribute('data-cm-ed'); render(); return; }
+      dk.advId = pk.getAttribute('data-cm-pick'); cmAdvPadrao(dk); render(); return;
+    }
     var b = e.target.closest && e.target.closest('[data-cm-v],[data-cm-cli],[data-cm-nova],[data-cm-edit],[data-cm-op],[data-cm-todos],[data-cm-nenhum],[data-cm-cancel],[data-cm-advsave]'); if (!b) return;
     if (b.hasAttribute('data-cm-v')) { var nv = b.getAttribute('data-cm-v'); if (nv === 'novo' && ST.cm.d && ST.cm.d.id) ST.cm.d = null; ST.cm.v = nv; render(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-cm-cli')) { ST.cm.adv = b.getAttribute('data-cm-cli'); ST.cm.v = 'cliente'; render(); window.scrollTo(0, 0); return; }
@@ -1125,7 +1161,7 @@ window.TVS_PANEL_START = function () {
       var op = b.getAttribute('data-cm-op'), idc = b.getAttribute('data-id'), extra = {};
       if ((op === 'tirar' || op === 'recusar') && !armed(b)) return;
       if (op === 'recusar') { var mo = window.prompt('Motivo da recusa (opcional):', ''); if (mo === null) return; extra.motivo = mo; }
-      if (op === 'renovar') { var sel = document.querySelector('[data-cm-mais="' + idc + '"]'); extra.mais = sel ? sel.value : '1m'; }
+      if (op === 'renovar') extra.mais = b.getAttribute('data-mais') || '1m';
       api(Object.assign({ action: 'camp_acao', id: idc, op: op }, extra)).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); });
     }
   });
