@@ -1386,3 +1386,12 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .part-ed.part-destaque{border-color:rgba(255,122,0,.55)}.part-ed.part-prata{border-color:rgba(220,222,228,.55)}
 .part-ed select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:inherit;font:inherit;font-size:15px}
 .part-bar{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 30px}.part-bar .btn{flex:1 1 200px}
+/* STORIES da landing page */
+.lps-top{display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:14px}
+.lps-dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}.lps-dot.on{background:#19c37d;box-shadow:0 0 0 4px rgba(25,195,125,.2)}
+.lps-team{margin-top:22px}.lps-team>strong{font-size:17px}
+.lps-eq{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.lps-eq li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.lps-eq li>span:nth-child(2){flex:1;min-width:0}.lps-eq b{display:block}.lps-eq small{color:var(--muted)}
+.lps-eq .avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ffb300,#ff3d00);color:#160700;font-weight:800;font-size:13px;flex:none}
+#lpsTeamForm{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}

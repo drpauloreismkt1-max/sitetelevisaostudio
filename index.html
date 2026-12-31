@@ -1860,7 +1860,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   }
   function revive(raw) {
     var d = JSON.parse(raw, function (k, v) { return typeof v === 'string' && v.indexOf('seed:') === 0 ? (SEED[v.slice(5)] || '') : v; });
-    ['stories', 'commercials', 'programs', 'videos', 'studios', 'carrossel', 'news'].forEach(function (c) {
+    ['stories', 'commercials', 'programs', 'videos', 'studios', 'carrossel', 'lpstories', 'news'].forEach(function (c) {
       d.content[c] = (d.content[c] || []).filter(function (it) {
         if (it.cover === '__temp__') delete it.cover;
         return it.file !== '__temp__';
@@ -1873,7 +1873,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   /* ---------- Servidor (api.php): quando o portal está hospedado com o servidor ---------- */
   var SRV = { can: /^https?:$/.test(location.protocol) && !/claude/i.test(location.hostname), on: false, admin: false, local: false, tok: '', rev: 0, account: null, uploadMax: 0, timer: 0, busy: false, again: false, ready: null };
   try { SRV.tok = localStorage.getItem('tvs_tok') || ''; } catch (e) {}
-  var PUBK = ['settings', 'institucional', 'stories', 'commercials', 'programs', 'studioplus', 'videos', 'studios', 'carrossel', 'carrosselCfg', 'participacao', 'news', 'socials', 'grade', 'gradeWeek', 'highlights', 'poll', 'pollVotes', 'comments', 'expediente', 'live', 'tv'];
+  var PUBK = ['settings', 'institucional', 'stories', 'commercials', 'programs', 'studioplus', 'videos', 'studios', 'carrossel', 'carrosselCfg', 'participacao', 'lpstories', 'news', 'socials', 'grade', 'gradeWeek', 'highlights', 'poll', 'pollVotes', 'comments', 'expediente', 'live', 'tv'];
   function ser(o) {
     return JSON.stringify(o, function (k, v) {
       if (typeof v !== 'string') return v;
@@ -2181,6 +2181,16 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       v.src = src;
     });
   }
+  function vidSeg(f) { // duração de um vídeo escolhido (em segundos); 0 se não der para ler
+    return new Promise(function (res) {
+      try {
+        var u = URL.createObjectURL(f), v = document.createElement('video'), fim = false;
+        var end = function (x) { if (fim) return; fim = true; try { URL.revokeObjectURL(u); } catch (e) {} res(isFinite(x) && x > 0 ? x : 0); };
+        v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = function () { if (isFinite(v.duration) && v.duration > 0) end(v.duration); else { v.ondurationchange = function () { if (isFinite(v.duration)) end(v.duration); }; try { v.currentTime = 1e7; } catch (e) {} } };
+        v.onerror = function () { end(0); }; setTimeout(function () { end(v.duration); }, 8000); v.src = u;
+      } catch (e) { res(0); }
+    });
+  }
   function takeFile(f, allow) {
     if (!f || !f.size) return Promise.resolve(null);
     var kind = IMG.indexOf(f.type) > -1 ? 'image' : VID.indexOf(f.type) > -1 ? 'video' : '';
@@ -2208,7 +2218,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var get = function (k) { return data instanceof FormData ? data.get(k) : data[k]; };
     var a = get('action');
     return new Promise(function (res) { setTimeout(res, 120); }).then(function () {
-      var c = DB.content, cols = ['programs', 'studioplus', 'videos', 'studios', 'carrossel', 'commercials', 'stories', 'socials', 'news', 'advertisers']; c.advertisers = c.advertisers || [];
+      var c = DB.content, cols = ['programs', 'studioplus', 'videos', 'studios', 'carrossel', 'lpstories', 'commercials', 'stories', 'socials', 'news', 'advertisers']; c.advertisers = c.advertisers || [];
       var col = get('col'), list = c[col] || [];
       var find = function (i) { for (var x = 0; x < list.length; x++) if (list[x].id === i) return x; return -1; };
       if (a === 'load') return out();
@@ -2365,6 +2375,19 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
             jobs = takeFile(get('file'), ['image', 'video']).then(function (up) { if (up) { it.file = up.path; it.fileKind = up.kind; it.temp = !!up.temp; } if (!it.file) fail('Escolha um vídeo ou uma foto para o carrossel.'); })
               .then(function () { return takeFile(get('cover'), ['image']); }).then(function (cv) { if (cv) it.cover = cv.path; else if (get('removeCover')) delete it.cover; });
           }
+        } else if (col === 'lpstories') { // Stories da landing page do Studio (vídeo de até 3 minutos)
+          var lf = get('file');
+          jobs = (lf && lf.size && /^video\//.test(lf.type || '') ? vidSeg(lf) : Promise.resolve(0)).then(function (sec) {
+            if (sec > 182) fail('O vídeo tem ' + Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s. O story pode ter no máximo 3 minutos.');
+            return takeFile(lf, ['image', 'video']);
+          }).then(function (up) {
+            if (up) { it.file = up.path; it.fileKind = up.kind; it.temp = !!up.temp; }
+            if (!it.file) fail('Grave ou escolha uma foto ou vídeo para o story.');
+            it.caption = text(get('caption'), 120); it.portal = !!get('portal'); it.source = 'upload'; it.orientation = 'v';
+            var dur = parseInt(get('duration'), 10); if ([0, 12, 24, 36, 48].indexOf(dur) < 0) dur = 24;
+            it.duration = dur; if (get('renew')) it.created = now();
+            it.expires = dur ? it.created + dur * 3600 : 0;
+          });
         } else if (col === 'stories') {
           jobs = takeFile(get('file'), ['image', 'video']).then(function (up) {
             if (up) { it.file = up.path; it.fileKind = up.kind; it.temp = !!up.temp; }
@@ -2656,7 +2679,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           if (!/^[a-zA-Z0-9._@-]{3,40}$/.test(us)) fail('O usuário deve ter de 3 a 40 letras ou números, sem espaços nem acentos.');
           if (DB.team.some(function (u) { return u.user.toLowerCase() === us.toLowerCase(); })) fail('Já existe alguém com esse usuário. Escolha outro.');
           if (!ok(get('pass'))) fail('A senha provisória precisa ter 10 caracteres ou mais, com letras e números.');
-          var pf0 = ['admin', 'editor', 'comercial', 'producao', 'moderador'].indexOf(get('perfil')) > -1 ? get('perfil') : 'editor';
+          var pf0 = ['admin', 'editor', 'comercial', 'producao', 'moderador', 'stories'].indexOf(get('perfil')) > -1 ? get('perfil') : 'editor';
           DB.team.push({ id: id(), user: us, name: nm, role: 'admin', perfil: pf0, email: text(get('email'), 120), phone: text(get('phone'), 30), active: true, created: now(), lastLogin: null, mustChange: true });
           save(); return out({ msg: 'Acesso criado para ' + nm + '.' });
         }
@@ -2668,7 +2691,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           if (get('active') === '0' || get('active') === '1') { U.active = get('active') === '1'; save(); return out({ msg: U.active ? 'Acesso de ' + U.name + ' reativado.' : 'Acesso de ' + U.name + ' pausado. A pessoa não entra no painel até você reativar.' }); }
           if (get('name')) U.name = text(get('name'), 60);
           U.email = text(get('email'), 120); U.phone = text(get('phone'), 30);
-          if (['admin', 'editor', 'comercial', 'producao', 'moderador'].indexOf(get('perfil')) > -1) U.perfil = get('perfil');
+          if (['admin', 'editor', 'comercial', 'producao', 'moderador', 'stories'].indexOf(get('perfil')) > -1) U.perfil = get('perfil');
           try { var pp = JSON.parse(get('perms') || 'null'); if (Array.isArray(pp)) U.perms = pp.filter(function (x) { return typeof x === 'string' && x !== 'team'; }).slice(0, 40); } catch (e) {}
           save(); return out({ msg: 'Acesso de ' + U.name + ' atualizado.' });
         }
@@ -2828,6 +2851,8 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     publicContent: function () {
       var c = DB.content, t = now();
       var p = {}; Object.keys(c).forEach(function (k) { p[k] = Array.isArray(c[k]) ? c[k].slice() : Object.assign({}, c[k]); });
+      p.lpstories = (p.lpstories || []).filter(function (s) { return s.file && (!s.expires || s.expires > t); });
+      p.stories = (p.stories || []).concat(p.lpstories.filter(function (s) { return s.portal; }).map(function (s) { return Object.assign({}, s, { id: 'lp-' + s.id }); }));
       p.stories = p.stories.filter(function (s) { return !s.expires || s.expires > t; });
       p.socials = p.socials.filter(function (s) { return !!s.url; });
       if (!(c.expediente && c.expediente.on)) delete p.expediente;
@@ -2871,7 +2896,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = 'a8b0904994', PAINEL_CSS_V = '7b00bb45b8', painelSt = 0, painelCb = [];
+  var PAINEL_V = 'db50b908eb', PAINEL_CSS_V = 'f81a59f25b', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {

@@ -59,6 +59,27 @@ section{padding:64px 0}
 .pk .tag{position:absolute;top:16px;right:16px;padding:4px 10px;border-radius:999px;background:var(--orange);color:#160700;font-size:11px;font-weight:800}
 .pk h3{font:400 18px/1.2 var(--display);margin-top:4px}.pk .for{color:var(--muted);font-size:13.5px;margin-top:6px}.pk ul{flex:1}.pk .btn{margin-top:18px;width:100%}
 .steps{counter-reset:s}.step{counter-increment:s}.step:before{content:counter(s,decimal-leading-zero);display:block;font:400 26px/1 var(--display);background:var(--orange);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:10px}
+#lpstories{padding-top:22px;padding-bottom:6px}
+.sts-bar{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.sts-bar::-webkit-scrollbar{display:none}
+.sts-b{flex:0 0 auto;width:76px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit}
+.sts-r{width:72px;height:72px;border-radius:50%;padding:3px;background:var(--orange)}
+.sts-b.vis .sts-r{background:#3a3a40}
+.sts-r>span{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000;background:#111}
+.sts-r img,.sts-r video{width:100%;height:100%;object-fit:cover;display:block}
+.sts-b small{font-size:11.5px;color:var(--muted);max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sts-ad{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,rgba(255,179,0,.14),rgba(255,61,0,.1));border:1px solid rgba(255,122,0,.4)}
+.sts-ad b{display:block;font:400 15px/1.3 var(--display);text-transform:uppercase}.sts-ad small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
+.sts-go{flex:none;padding:12px 16px;font-size:14px}
+.stv{position:fixed;inset:0;z-index:200;background:#000;display:flex;align-items:center;justify-content:center}
+.stv-m{position:relative;width:100%;height:100%;max-width:min(100vw,calc(100vh * 9 / 16));margin:auto;background:#000}
+.stv-m img,.stv-m video{width:100%;height:100%;object-fit:contain;display:block}
+.stv-p{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px;display:flex;gap:4px;z-index:3}
+.stv-p i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden}.stv-p i b{display:block;height:100%;width:0;background:#fff}
+.stv-h{position:absolute;top:calc(22px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;align-items:center;gap:8px;z-index:3;font-size:13px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.stv-h img{width:28px;height:28px;border-radius:50%;background:#000}
+.stv-x{margin-left:auto;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;cursor:pointer}
+.stv-c{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));padding:0 18px;z-index:3;text-align:center;font-size:15px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.stv-nv{position:absolute;top:0;bottom:0;width:35%;z-index:2;background:none;border:0;cursor:pointer}.stv-nv.pv{left:0}.stv-nv.nx{right:0;width:65%}
 .pt-btn{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:22px 20px 18px;border-radius:24px;border:0;cursor:pointer;color:#160700;background:var(--orange);box-shadow:0 18px 44px -16px rgba(255,122,0,.75),inset 0 1px 0 rgba(255,255,255,.35);text-align:center;font:inherit;position:relative;overflow:hidden}
 .pt-btn::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-100%);animation:ptBr 4.5s ease-in-out infinite}
 @keyframes ptBr{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
@@ -186,6 +207,11 @@ html{overflow-x:hidden}
     <div class="trust" id="heroTrust"></div>
   </div>
 </section>
+
+<section id="lpstories" style="display:none" aria-label="Stories da Televisão Studio"><div class="wrap">
+  <div class="sts-bar" id="stsBar"></div>
+  <div class="sts-ad"><span><b>Anuncie nos Stories</b><small>Sua marca aqui, para quem visita a Televisão Studio</small></span><a class="btn btn-o sts-go" href="#orcamento" data-sts-ad>Quero anunciar</a></div>
+</div></section>
 
 <section id="servicos"><div class="wrap">
   <p class="eyebrow reveal">Produtos</p>
@@ -505,6 +531,58 @@ html{overflow-x:hidden}
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { msg('Link copiado. É só colar e enviar.'); }, function () { abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url)); }); return; }
     abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url));
   });
+  /* STORIES da landing page: bolinhas acima dos produtos (só aparecem se houver story no ar) */
+  var STS = [];
+  function stsRender(c) {
+    var sec = document.getElementById('lpstories'); if (!sec) return;
+    var t = Math.floor(Date.now() / 1000);
+    STS = ((c && c.lpstories) || []).filter(function (x) { return x && media(x.file) && (!x.expires || x.expires > t); });
+    if (!STS.length) { sec.style.display = 'none'; return; }
+    sec.style.display = '';
+    var vis = {}; try { vis = JSON.parse(localStorage.getItem('tvs_lps_vis') || '{}') || {}; } catch (e) {}
+    document.getElementById('stsBar').innerHTML = STS.map(function (x, i) {
+      var f = media(x.file), th = x.fileKind === 'image' ? '<img src="' + esc(f) + '" alt="" loading="lazy">' : '<video src="' + esc(f) + '#t=0.5" muted playsinline preload="metadata"></video>';
+      return '<button type="button" class="sts-b' + (vis[x.id] ? ' vis' : '') + '" data-sts="' + i + '" aria-label="Ver story ' + (i + 1) + '"><span class="sts-r"><span>' + th + '</span></span><small>' + esc(x.caption || 'Televisão Studio') + '</small></button>';
+    }).join('');
+  }
+  function stsOpen(i) {
+    var box = document.createElement('div'), idx = i, tm = null, raf = 0;
+    box.className = 'stv'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Stories');
+    document.body.appendChild(box); document.body.style.overflow = 'hidden';
+    var fechar = function () { clearTimeout(tm); cancelAnimationFrame(raf); box.remove(); document.body.style.overflow = ''; stsRender({ lpstories: STS }); };
+    var marca = function (id) { try { var v = JSON.parse(localStorage.getItem('tvs_lps_vis') || '{}') || {}; v[id] = 1; localStorage.setItem('tvs_lps_vis', JSON.stringify(v)); } catch (e) {} };
+    var mostra = function () {
+      clearTimeout(tm); cancelAnimationFrame(raf);
+      if (idx < 0) idx = 0; if (idx >= STS.length) return fechar();
+      var x = STS[idx], f = media(x.file); marca(x.id);
+      box.innerHTML = '<div class="stv-m"><div class="stv-p">' + STS.map(function (_, k) { return '<i><b style="width:' + (k < idx ? 100 : 0) + '%"></b></i>'; }).join('') + '</div>' +
+        '<div class="stv-h"><img src="/img/marca-simbolo.webp" alt="">Televisão Studio<button type="button" class="stv-x" aria-label="Fechar">✕</button></div>' +
+        (x.fileKind === 'image' ? '<img src="' + esc(f) + '" alt="">' : '<video src="' + esc(f) + '" playsinline autoplay></video>') +
+        (x.caption ? '<div class="stv-c">' + esc(x.caption) + '</div>' : '') +
+        '<button type="button" class="stv-nv pv" aria-label="Anterior"></button><button type="button" class="stv-nv nx" aria-label="Próximo"></button></div>';
+      var bar = box.querySelectorAll('.stv-p b')[idx], v = box.querySelector('video');
+      if (v) {
+        var p = v.play(); if (p && p.catch) p.catch(function () { v.muted = true; v.play().catch(function () {}); });
+        v.onended = function () { idx++; mostra(); };
+        var anda = function () { if (v.duration) bar.style.width = (v.currentTime / v.duration * 100) + '%'; raf = requestAnimationFrame(anda); }; anda();
+      } else {
+        var t0 = Date.now(), dur = 6000, anda2 = function () { var k = Math.min(1, (Date.now() - t0) / dur); bar.style.width = (k * 100) + '%'; if (k < 1) raf = requestAnimationFrame(anda2); }; anda2();
+        tm = setTimeout(function () { idx++; mostra(); }, dur);
+      }
+    };
+    box.addEventListener('click', function (e) {
+      if (e.target.closest('.stv-x')) return fechar();
+      if (e.target.closest('.stv-nv.pv')) { idx = Math.max(0, idx - 1); return mostra(); }
+      if (e.target.closest('.stv-nv.nx')) { idx++; return mostra(); }
+    });
+    document.addEventListener('keydown', function kd(e) { if (!box.isConnected) return document.removeEventListener('keydown', kd); if (e.key === 'Escape') fechar(); if (e.key === 'ArrowRight') { idx++; mostra(); } if (e.key === 'ArrowLeft') { idx = Math.max(0, idx - 1); mostra(); } });
+    mostra();
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sts]'); if (b) { e.preventDefault(); stsOpen(+b.getAttribute('data-sts')); return; }
+    var a = e.target.closest && e.target.closest('[data-sts-ad]'); if (!a) return;
+    if (WA) { e.preventDefault(); trk('whatsapp'); abreApp('https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent('Olá! Tenho interesse em anunciar minha marca nos Stories da Televisão Studio.')); }
+  });
   /* PARTICIPAÇÃO: "Sua marca na nossa programação" (editado na aba Pacotes → PARTICIPAÇÃO do painel) */
   function ptRender(c) {
     var sec = document.getElementById('participacao'); if (!sec) return;
@@ -591,6 +669,7 @@ html{overflow-x:hidden}
     }).join('');
     pvBindLP();
     carRender(c);
+    stsRender(c);
     ptRender(c);
     var tour = ((c && c.studios) || []).filter(function (x) { return x.fileKind === 'video' && media(x.file); })[0];
     var hv = document.getElementById('heroVid');

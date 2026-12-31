@@ -119,6 +119,17 @@ window.TVS_PANEL_START = function () {
         { type: 'check', name: 'renew', label: 'Republicar agora (volta para o início e conta o prazo de novo)', editOnly: true }
       ]
     },
+    lpstories: {
+      title: 'Stories da landing page', one: 'story', icon: 'story', fixed: { source: 'upload' },
+      lead: 'Grave ou envie fotos e vídeos de até 3 minutos. Eles aparecem em bolinhas na landing page do Studio, logo acima dos produtos, e saem do ar sozinhos no prazo escolhido.',
+      fields: [
+        { type: 'media', name: 'file', accept: 'both', label: 'Foto ou vídeo do story (até 3 minutos)', ori: 'v', required: true },
+        { type: 'text', name: 'caption', label: 'Legenda (opcional)', max: 120 },
+        { type: 'seg', name: 'duration', label: 'Fica no ar por', opts: [['12', '12 horas'], ['24', '24 horas'], ['36', '36 horas'], ['48', '48 horas'], ['0', 'Fixo']], def: '24' },
+        { type: 'check', name: 'portal', label: 'Postar também nos stories do portal' },
+        { type: 'check', name: 'renew', label: 'Republicar agora (volta para o início e conta o prazo de novo)', editOnly: true }
+      ]
+    },
     advertisers: {
       title: 'Anunciantes', one: 'anunciante', icon: 'ads',
       lead: '',
@@ -811,13 +822,38 @@ window.TVS_PANEL_START = function () {
     if ((b = e.target.closest('[data-part-del]'))) { if (!armed(b)) return; var D2 = partLer(); D2.pacotes.splice(+b.getAttribute('data-part-del'), 1); render(); toast('Formato removido. Toque em “Salvar participação” para confirmar.'); return; }
     if ((b = e.target.closest('[data-part-mv]'))) { var D3 = partLer(), i = +b.getAttribute('data-i'), j = i + +b.getAttribute('data-part-mv'); if (j < 0 || j >= D3.pacotes.length) return; var t = D3.pacotes[i]; D3.pacotes[i] = D3.pacotes[j]; D3.pacotes[j] = t; render(); }
   });
+  /* ---------- STORIES da landing page (com colaboradores que só veem esta página) ---------- */
+  function lpsPage() {
+    var L = ST.content.lpstories || [], t = Math.floor(Date.now() / 1000), noAr = L.filter(function (x) { return !x.expires || x.expires > t; }).length;
+    var h = renderList('lpstories').replace('<div class="work-head">', '<div class="lps-top"><span class="lps-dot' + (noAr ? ' on' : '') + '"></span><b>' + (noAr ? noAr + ' stor' + (noAr === 1 ? 'y' : 'ies') + ' no ar na landing page' : 'Nenhum story no ar: o espaço não aparece na landing page') + '</b></div><div class="work-head">');
+    if (!isOwner() || ST.viewAs) return h;
+    var c = ST.cred, eq = (ST.team || []).filter(function (u) { return u.role !== 'owner' && tmPerms(u).indexOf('lpstories') > -1 && tmPerms(u).length === 1; });
+    h += '<div class="panel lps-team"><strong>Colaboradores dos Stories</strong><p class="hint">Pessoas que entram no painel e só veem esta página: gravam e publicam stories, mais nada.</p>';
+    if (c) h += '<div class="panel cred"><strong>' + (c.kind === 'new' ? 'Envie estes dados para ' : 'Nova senha provisória de ') + esc(c.name) + '</strong><pre id="credText">' + esc(credText(c)) + '</pre>' +
+      '<div class="acts"><button class="btn btn-primary" data-copycred>Copiar dados</button><a class="btn btn-ghost" href="https://wa.me/?text=' + encodeURIComponent(credText(c)) + '" target="_blank" rel="noopener">Enviar pelo WhatsApp</a><button class="btn btn-ghost" data-credok>Já enviei</button></div>' +
+      '<p class="hint">Esta senha aparece só agora. A pessoa cria a senha dela no primeiro acesso.</p></div>';
+    h += eq.length ? '<ul class="lps-eq">' + eq.map(function (u) { return '<li><span class="avatar">' + esc(initials(u.name)) + '</span><span><b>' + esc(u.name) + '</b><small>@' + esc(u.user) + (u.active === false ? ' · pausado' : u.mustChange ? ' · ainda não entrou' : '') + '</small></span><button class="btn btn-ghost danger-btn" data-tdel="' + esc(u.id) + '">Remover</button></li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:8px 0 4px">Nenhum colaborador ainda.</p>';
+    h += '<form class="form tm-form" id="lpsTeamForm" autocomplete="off"><strong>Adicionar colaborador</strong>' +
+      '<div class="two"><div class="field"><label for="lps-name">Nome</label><input id="lps-name" name="name" maxlength="60" required placeholder="Ex.: Ana Souza"></div>' +
+      '<div class="field"><label for="lps-user">Usuário para entrar</label><input id="lps-user" name="user" maxlength="40" required spellcheck="false" autocapitalize="off" placeholder="ana.souza"></div></div>' +
+      '<div class="field"><label for="tm-pass">Senha provisória</label><div class="passrow"><input id="tm-pass" name="pass" value="' + genPass() + '" minlength="10" required spellcheck="false" autocapitalize="off"><button type="button" class="btn btn-ghost" data-genpass>Gerar outra</button></div><p class="hint">A pessoa troca por uma senha dela no primeiro acesso.</p></div>' +
+      '<input type="hidden" name="perfil" value="stories"><button class="btn btn-primary" type="submit">Adicionar colaborador</button></form></div>';
+    return h;
+  }
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'lps-name') { var u = document.getElementById('lps-user'); if (u && !u.dataset.touched) u.value = suggestUser(e.target.value); } if (e.target && e.target.id === 'lps-user') e.target.dataset.touched = '1'; });
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (!f || f.id !== 'lpsTeamForm') return; e.preventDefault();
+    var cred = { name: f.name.value.trim(), user: f.user.value.trim(), pass: f.pass.value };
+    var fd = new FormData(f); fd.append('action', 'team_add');
+    submitBtn(f, api(fd).then(function (j) { ST.cred = cred; ST.cred.kind = 'new'; return j; }));
+  });
   function renderPacotes() {
     var D = pkDraft(), w = ST.pk, h = ''; if (D.pacotes && D.pacotes.sp && D.pacotes.sp.on) spLogo();
     h += '<div class="work-head"><h1>Pacotes</h1></div><p class="work-lead">Monte e baixe as propostas comerciais da Televisão Studio. Todos os valores e textos são editáveis, e a prévia da proposta muda na hora. Toque em “Salvar alterações” para guardar.</p>' +
       '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Espaço Publicitário</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
       '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>CRIATIVO STUDIO</b><small>Gravação de 1h, 2h ou 4h + cortes para redes sociais</small></button>' +
       '<button data-pk-w="contrato" aria-pressed="' + (w === 'contrato') + '"><b>Contrato</b><small>Contrato de veiculação com os dados do anunciante</small></button>' +
-      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button><button data-pk-w="tabela" aria-pressed="' + (w === 'tabela') + '"><b>Tabela sugerida</b><small>Preços de referência do mercado de Goiânia para o Studio</small></button><button data-pk-w="carrossel" aria-pressed="' + (w === 'carrossel') + '"><b>CARROSSEL</b><small>Vídeos e espaços à venda em movimento na landing page</small></button><button data-pk-w="participacao" aria-pressed="' + (w === 'participacao') + '"><b>PARTICIPAÇÃO</b><small>Formatos para a marca do cliente entrar na programação</small></button></div>';
+      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button><button data-pk-w="tabela" aria-pressed="' + (w === 'tabela') + '"><b>Tabela sugerida</b><small>Preços de referência do mercado de Goiânia para o Studio</small></button><button data-pk-w="carrossel" aria-pressed="' + (w === 'carrossel') + '"><b>CARROSSEL</b><small>Vídeos e espaços à venda em movimento na landing page</small></button><button data-pk-w="participacao" aria-pressed="' + (w === 'participacao') + '"><b>PARTICIPAÇÃO</b><small>Formatos para a marca do cliente entrar na programação</small></button><button data-tab="lpstories"><b>STORIES</b><small>Grave stories para a landing page (e para o portal, se quiser)</small></button></div>';
     if (w === 'studio') return h + lpPanel();
     if (w === 'carrossel') return h + carPanel();
     if (w === 'participacao') return h + partPanel();
@@ -1327,7 +1363,7 @@ window.TVS_PANEL_START = function () {
   var TM_GROUPS = [
     ['Conteúdo do portal', ['news', 'stories', 'highlights', 'programs', 'videos', 'studios', 'socials']],
     ['Redação e ao vivo', ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo']],
-    ['Comercial', ['anunciantes', 'pacotes', 'metrics']],
+    ['Comercial', ['anunciantes', 'pacotes', 'lpstories', 'metrics']],
     ['Produção', ['producao']],
     ['Gestão', ['administracao', 'messages', 'settings', 'assistente', 'resumo']]
   ];
@@ -1337,6 +1373,7 @@ window.TVS_PANEL_START = function () {
     editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
     comercial: { n: 'Comercial', d: 'Anunciantes, propostas e pacotes, e Dashboard.', p: ['anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
     producao: { n: 'Produção', d: 'Roteiros, programas, vídeos, stories e studios.', p: ['producao', 'programs', 'videos', 'stories', 'studios', 'assistente'], c: 'p' },
+    stories: { n: 'Stories', d: 'Só a página de Stories da landing page: grava e publica stories.', p: ['lpstories'], c: 'p' },
     moderador: { n: 'Moderador', d: 'Comentários e enquete do Ao vivo, e mensagens do site.', p: ['aovivo', 'messages'], c: 'm' }
   };
   function tabName(k) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === k) return TABS[i][1]; return k; }
@@ -4682,7 +4719,7 @@ window.TVS_PANEL_START = function () {
   });
   var TABS = [
     ['inicio', 'Visão geral', 'home'], ['resumo', 'Resumo', 'news'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['saude', 'Saúde & Bem-estar', 'cross'], ['famosos', 'Famosos & TV', 'star'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
-    ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['socials', 'Redes sociais', 'share'],
+    ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['lpstories', 'Stories da landing page', 'story'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['institucional', 'Quem somos e Política', 'news'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
 
@@ -4714,7 +4751,7 @@ window.TVS_PANEL_START = function () {
 
   /* ---------- Miniaturas ---------- */
   function mini(it, col) {
-    var cls = col === 'stories' ? 'round' : it.orientation === 'v' ? 'v' : it.orientation === 'sq' ? 'sq' : '';
+    var cls = col === 'stories' || col === 'lpstories' ? 'round' : it.orientation === 'v' ? 'v' : it.orientation === 'sq' ? 'sq' : '';
     var inner = '';
     if (it.cover) inner = '<img src="' + esc(it.cover) + '" alt="">';
     else if (it.file && it.fileKind === 'image') inner = '<img src="' + esc(it.file) + '" alt="">';
@@ -4729,6 +4766,10 @@ window.TVS_PANEL_START = function () {
   function metaLine(it, col) {
     var t = [];
     if (col === 'news') return '<span class="tag">' + esc(({ cidade: 'Cidade', politica: 'Política', economia: 'Economia', esportes: 'Esportes', entretenimento: 'Entretenimento', saude: 'Saúde', horoscopo: 'Horóscopo', internacional: 'Internacional' })[it.ed] || 'Notícia') + '</span>' + (it.plantao ? '<span class="tag off">Plantão</span>' : '') + (it.sponsored ? '<span class="tag">Matéria publicitária</span>' : '') + esc([it.file ? 'com foto' : 'sem foto', it.video ? 'com vídeo' : '', it.created ? fmtDate(it.created) : ''].filter(Boolean).join(' · '));
+    if (col === 'lpstories') {
+      var l2 = it.expires ? left(it.expires) : 'fixo';
+      return (l2 === null ? '<span class="tag off">Fora do ar</span>' : '<span class="tag">' + (it.expires ? 'Sai do ar em ' + l2 : 'Fixo') + '</span>') + (it.portal ? '<span class="tag">Também no portal</span>' : '') + esc(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
+    }
     if (col === 'stories') {
       var l = it.expires ? left(it.expires) : 'fixo';
       t.push(l === null ? '<span class="tag off">Fora do ar</span>' : '<span class="tag">' + (it.expires ? 'Sai do ar em ' + l : 'Fixo') + '</span>');
@@ -5157,8 +5198,9 @@ window.TVS_PANEL_START = function () {
     if (ST.account.mustChange) { work.innerHTML = renderFirstAccess(); bindTab(); return; }
     if (t === 'team' && !isOwner()) t = ST.tab = 'inicio';
     if (t === 'programs') { t = ST.tab = 'aovivo'; }
+    if (t === 'inicio' && !tabAllowed(['news']) && !tabAllowed(['pacotes']) && tabAllowed(['lpstories'])) t = ST.tab = 'lpstories'; // colaborador só dos Stories cai direto na página dele
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'saude' ? renderSb() : t === 'famosos' ? renderFm() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = t === 'lpstories' ? lpsPage() : COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'saude' ? renderSb() : t === 'famosos' ? renderFm() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (GRD_TAB[t]) { var gs = gradeStrip(GRD_TAB[t]), fh = work.querySelector(':scope > [class*="hero"], :scope > .work-head'); if (gs) { if (fh) fh.insertAdjacentHTML('afterend', gs); else work.insertAdjacentHTML('afterbegin', gs); } }
     dptBar(t);
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
