@@ -4003,6 +4003,34 @@ window.TVS_PANEL_START = function () {
   }
   function admMd(t) { return esc(t).replace(/^### (.*)$/gm, '<b style="display:block;margin-top:10px">$1</b>').replace(/^## (.*)$/gm, '<b style="display:block;margin-top:12px;font-size:15px">$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^- (.*)$/gm, '• $1').replace(/\n/g, '<br>'); }
 //<fora>
+  /* Alertas: mostra o departamento e abre a matéria ali mesmo para aprovar ou recusar */
+  var AL_DEP = { rd: ['Redação', '#ff7a00'], pl: ['Plantão', '#ff3d3d'], bm: ['Brasília e Mundo', '#d4a73a'], sj: ['Sertanejo', '#b8863b'], pr: ['Dr. Paulo Reis', '#8b6bff'], dm2: ['DM2 em foco', '#2f8cff'], sb: ['Saúde & Bem-estar', '#19c37d'], fm: ['Famosos & TV', '#ff2d87'], cul: ['Agenda Cultural', '#14b8a6'] };
+  function alDepDe(o) {
+    if (!o) return '';
+    if (o.dep && AL_DEP[o.dep]) return o.dep;
+    if (o.plantao) return 'pl';
+    if (o.auto === 'bm' || o.bm) return 'bm';
+    if (o.ed === 'sertanejo') return 'sj';
+    return 'rd';
+  }
+  function alRef(x) {
+    var m = String(x.m || ''), tq = (m.match(/“([^”]{6,})”/) || [])[1] || '', L = ST.content.drafts || [], dr = null;
+    var norm = function (t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    if (x.did) dr = L.filter(function (z) { return z.id === x.did; })[0] || null;
+    if (!dr && tq) { var q = norm(tq).slice(0, 90); dr = L.filter(function (z) { var tz = norm(z.title); return tz && (tz.slice(0, 90) === q || tz.indexOf(q) === 0 || q.indexOf(tz.slice(0, 60)) === 0); })[0] || null; }
+    var nw = null;
+    if (!dr && (x.nid || tq)) { var qn = norm(tq).slice(0, 90); nw = (ST.content.news || []).filter(function (z) { return (x.nid && z.id === x.nid) || (qn && norm(z.title).slice(0, 90) === qn); })[0] || null; }
+    var dep = x.dep && AL_DEP[x.dep] ? x.dep : dr ? alDepDe(dr) : nw ? alDepDe(nw) : /Dr\.? Paulo/i.test(m) ? 'pr' : /Brasília e Mundo/i.test(m) ? 'bm' : /Sertanejo/i.test(m) ? 'sj' : /DM2/i.test(m) ? 'dm2' : /Saúde & Bem-estar/i.test(m) ? 'sb' : /Famosos/i.test(m) ? 'fm' : /Redação|Plantão|Rascunho/i.test(m) ? 'rd' : '';
+    var acao = '';
+    if (dr) acao = '<div class="al-acts"><button type="button" class="btn btn-primary" data-al-open="' + esc(dr.id) + '">' + ico('edit') + ' Abrir a matéria e decidir</button></div>';
+    else if (/segurad|esperando a sua aprovação/i.test(m) && tq) acao = /aba Dr\.? Paulo/i.test(m) ? '<div class="al-acts"><button type="button" class="btn btn-ghost" data-tab="drpaulo">Abrir na aba Dr. Paulo Reis</button></div>' : '<p class="al-ok">✓ Já resolvida: essa matéria não está mais esperando decisão.</p>';
+    else if (nw && /tirada do ar/i.test(m)) acao = '<p class="al-ok">Para recolocar no ar, veja “Matérias tiradas do ar” mais abaixo.</p>';
+    return { dep: dep ? AL_DEP[dep][0] : '', cor: dep ? AL_DEP[dep][1] : '#888', acao: acao };
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-al-open]'); if (!b) return;
+    e.preventDefault(); openReview(b.getAttribute('data-al-open'));
+  });
   function renderAdministracao() {
     var srvOn = window.TVS_SRV && window.TVS_SRV.on(); if (srvOn) admLoad();
     var d = ADD.d || { cfg: { gate: true }, hoje: { ok: 0, corrigida: 0, retirada: 0 }, fila: [], log: [], alertas: [], rel: [], retiradas: [] };
@@ -4018,7 +4046,7 @@ window.TVS_PANEL_START = function () {
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : ADD.err ? '<span class="rd-flag">' + esc(ADD.err) + '</span>' : !ADD.d ? '<span class="rd-flag">Carregando o departamento…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + (d.hoje.ok || 0) + '</b><span>matérias aprovadas hoje</span></div><div class="rd-stat"><b>' + (d.hoje.corrigida || 0) + '</b><span>corrigidas hoje</span></div><div class="rd-stat"><b>' + (d.hoje.retirada || 0) + '</b><span>tiradas do ar hoje</span></div><div class="rd-stat"><b>' + d.fila.length + '</b><span>esperando revisão antes de publicar</span></div></div>' +
       '<section class="rd-sec"><h2 class="sec-title" style="display:flex;align-items:center;gap:10px">Alertas' + (abertos ? ' <span class="pr-st wt">' + abertos + ' novo' + (abertos > 1 ? 's' : '') + '</span>' : '') + '</h2><div class="pr-card">' +
-        (d.alertas.length ? d.alertas.slice(0, 15).map(function (x) { return '<div class="pr-it"><div style="min-width:0;border-left:3px solid ' + (cor[x.nivel] || cor.medio) + ';padding-left:10px"><b>' + esc(x.m) + '</b><small>' + when(x.t) + ' · ' + esc(AG[ADM0 + Math.max(0, Math.min(14, x.ag || 0))][0]) + (x.visto ? '' : ' · <b style="display:inline;color:#ffb300">novo</b>') + '</small></div></div>'; }).join('') + (abertos ? '<p style="margin:12px 0 0"><button class="btn btn-ghost" type="button" data-adm-visto>Marcar todos como vistos</button></p>' : '') : '<p class="muted" style="margin:0">Nenhum alerta. Quando a equipe tirar algo do ar ou segurar uma matéria para você decidir, aparece aqui.</p>') + '</div></section>' +
+        (d.alertas.length ? d.alertas.slice(0, 15).map(function (x) { var rf = alRef(x); return '<div class="pr-it al-it"><div style="min-width:0;flex:1;border-left:3px solid ' + (cor[x.nivel] || cor.medio) + ';padding-left:10px">' + (rf.dep ? '<span class="al-dep" style="--dc:' + rf.cor + '">' + esc(rf.dep) + '</span>' : '') + '<b>' + esc(x.m) + '</b>' + rf.acao + '<small>' + when(x.t) + ' · ' + esc(AG[ADM0 + Math.max(0, Math.min(14, x.ag || 0))][0]) + (x.visto ? '' : ' · <b style="display:inline;color:#ffb300">novo</b>') + '</small></div></div>'; }).join('') + (abertos ? '<p style="margin:12px 0 0"><button class="btn btn-ghost" type="button" data-adm-visto>Marcar todos como vistos</button></p>' : '') : '<p class="muted" style="margin:0">Nenhum alerta. Quando a equipe tirar algo do ar ou segurar uma matéria para você decidir, aparece aqui.</p>') + '</div></section>' +
       '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0;display:flex;align-items:center;gap:10px">Equipe trabalhando agora <span class="pr-24"><i></i>24h</span></h2><div id="adm-team">' +
         grp('Jornalistas · 5 agentes', 0, 5) + grp('Advogados · 5 agentes', 5, 10) + grp('Administradores · 5 agentes', 10, 15) +
       '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 40).map(function (e) { return feedRow({ t: when(e.t), i: ADM0 + Math.max(0, Math.min(14, e.ag || 0)), m: esc(e.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe começa na próxima rodada.</p>') + '</div></aside></div>' +

@@ -1404,3 +1404,8 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .ck-box input:checked+span::after{content:"";position:absolute;left:15px;top:9px;width:9px;height:17px;border:solid #160700;border-width:0 3px 3px 0;transform:rotate(45deg)}
 .ck-box input:focus-visible+span{outline:2px solid #ffb300;outline-offset:2px}
 .ck-row:has(input[type=checkbox]:not(:checked))>input{opacity:.5}
+/* Alertas da Administração: departamento e abrir a matéria ali mesmo */
+.al-dep{display:inline-block;margin:0 0 6px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:var(--dc);background:color-mix(in srgb,var(--dc) 16%,transparent);border:1px solid color-mix(in srgb,var(--dc) 45%,transparent)}
+.al-it>div>b{display:block}
+.al-acts{margin:10px 0 4px}.al-acts .btn{width:100%;justify-content:center}
+.al-ok{margin:8px 0 2px;font-size:13px;color:#19c37d}

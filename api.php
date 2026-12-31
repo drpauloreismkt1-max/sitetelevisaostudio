@@ -1915,21 +1915,22 @@ switch ($a) {
         }
         // reprovada: vai para a aprovação do dono na Redação
         $cx = rd('caixa') ?: ['msgs' => [], 'comments' => [], 'drafts' => []];
-        $cx['drafts'][] = ['id' => bin2hex(random_bytes(6)), 'ext' => 'pr-' . ($n['ext'] ?? $id), 'created' => time(), 'title' => $n['title'], 'description' => $n['description'], 'body' => $n['body'], 'ed' => 'saude', 'dep' => 'pr', 'org' => '', 'plantao' => false, 'head' => false, 'sugHead' => false,
+        $didR = bin2hex(random_bytes(6));
+        $cx['drafts'][] = ['id' => $didR, 'ext' => 'pr-' . ($n['ext'] ?? $id), 'created' => time(), 'title' => $n['title'], 'description' => $n['description'], 'body' => $n['body'], 'ed' => 'saude', 'dep' => 'pr', 'org' => '', 'plantao' => false, 'head' => false, 'sugHead' => false,
           'sources' => [], 'video' => $n['video'] ?? '', 'ia' => 'reprovado', 'iaNote' => 'Administração: ' . $nota, 'textoOk' => false, 'img' => ['stock' => 'indisponivel'], 'imgChoice' => '', 'arte' => ['v' => 0, 'st' => 'aprovada', 'note' => 'Arte gerada pelo painel a partir do título.'], 'arteOk' => false];
         $cx['drafts'] = array_slice($cx['drafts'], -80); wr('caixa', $cx);
         $P['pub'] = array_values(array_filter($P['pub'], fn($x) => ($x['adm'] ?? '') !== $id)); wr('prdep', $P); // não conta no limite do dia
-        admAlert($A, 'medio', 'Matéria do Dr. Paulo Reis segurada para a sua decisão: “' . mb_substr($n['title'], 0, 100) . '”. Motivo: ' . $nota, $ag);
+        admAlert($A, 'medio', 'Matéria do Dr. Paulo Reis segurada para a sua decisão: “' . mb_substr($n['title'], 0, 100) . '”. Motivo: ' . $nota, $ag); $A['alertas'][0]['did'] = $didR; $A['alertas'][0]['dep'] = 'pr';
         admLog($A, $ag, 'Segurou para o dono decidir (Dr. Paulo Reis): “' . mb_substr($n['title'], 0, 90) . '”'); wr('admdep', $A); return ['ok' => true];
       }
       // rascunho de plantão ou Saúde (Redação / Brasília e Mundo)
-      $hit = false; $tt = '';
-      $cx = rd('caixa') ?: []; $cx['drafts'] = $cx['drafts'] ?? []; foreach ($cx['drafts'] as &$d) if ((string)($d['id'] ?? '') === $id) { $d = admFix($d, $fix); if ($okv) $d['admOk'] = true; else $d['admNo'] = $nota ?: 'Reprovada pela Administração'; $hit = true; $tt = (string)$d['title']; } unset($d);
+      $hit = false; $tt = ''; $depR = '';
+      $cx = rd('caixa') ?: []; $cx['drafts'] = $cx['drafts'] ?? []; foreach ($cx['drafts'] as &$d) if ((string)($d['id'] ?? '') === $id) { $d = admFix($d, $fix); if ($okv) $d['admOk'] = true; else $d['admNo'] = $nota ?: 'Reprovada pela Administração'; $hit = true; $tt = (string)$d['title']; $depR = (string)($d['dep'] ?? ''); } unset($d);
       if ($hit) wr('caixa', $cx);
       else { $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); if (!is_array($st)) $st = ['content' => []]; $st['content']['drafts'] = $st['content']['drafts'] ?? []; foreach ($st['content']['drafts'] as &$d) if ((string)($d['id'] ?? '') === $id) { $d = admFix($d, $fix); if ($okv) $d['admOk'] = true; else $d['admNo'] = $nota ?: 'Reprovada pela Administração'; $hit = true; $tt = (string)$d['title']; } unset($d); if ($hit) { wr('estado', $st); bump(); } }
       if (!$hit) return ['err' => 'Rascunho não encontrado.'];
       if ($okv) admLog($A, $ag, 'Liberou para publicar: “' . mb_substr($tt, 0, 90) . '”');
-      else { admAlert($A, 'medio', 'Rascunho segurado para a sua decisão na Redação: “' . mb_substr($tt, 0, 100) . '”. Motivo: ' . $nota, $ag); admLog($A, $ag, 'Segurou para o dono decidir: “' . mb_substr($tt, 0, 90) . '”'); }
+      else { admAlert($A, 'medio', 'Rascunho segurado para a sua decisão na Redação: “' . mb_substr($tt, 0, 100) . '”. Motivo: ' . $nota, $ag); $A['alertas'][0]['did'] = $id; $A['alertas'][0]['dep'] = $depR; admLog($A, $ag, 'Segurou para o dono decidir: “' . mb_substr($tt, 0, 90) . '”'); }
       wr('admdep', $A); return ['ok' => true];
     });
     if (!empty($res['err'])) fail($res['err'], 404);
