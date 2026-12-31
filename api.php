@@ -1540,6 +1540,14 @@ switch ($a) {
     });
     out(['ok' => true, 'novo' => $novo, 'trocas' => $res['n'], 'antes' => filesize(__DIR__ . '/' . $orig), 'depois' => filesize(__DIR__ . '/' . $novo)]);
 
+  case 'adm_alertas_ref':
+    // leitura (chave dos agentes): alertas abertos e títulos dos rascunhos esperando, para conferir os botões dos alertas
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    $A = admdep(); $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $cx = rd('caixa') ?: [];
+    $dr = []; foreach (array_merge($cx['drafts'] ?? [], $st['content']['drafts'] ?? []) as $d) $dr[] = ['id' => $d['id'] ?? '', 'dep' => $d['dep'] ?? '', 'ed' => $d['ed'] ?? '', 'title' => $d['title'] ?? ''];
+    out(['ok' => true, 'alertas' => array_map(fn($x) => ['id' => $x['id'], 't' => $x['t'], 'm' => $x['m'], 'ag' => $x['ag'], 'nid' => $x['nid'] ?? '', 'did' => $x['did'] ?? '', 'dep' => $x['dep'] ?? '', 'visto' => !empty($x['visto'])], array_slice($A['alertas'], 0, 30)), 'rascunhos' => $dr]);
+
   case 'arte_renomear':
     // dá nome novo às capas SVG do portal já recoloridas, para o celular do leitor não mostrar a versão antiga guardada (cache)
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
