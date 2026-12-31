@@ -318,6 +318,7 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .stsh-b.wa svg{color:#25D366}.stsh-b.tg svg{color:#26A5E4}
 .stsh-b:active{transform:scale(.96)}
 .stsh-b:hover{background:rgba(255,255,255,.08);border-color:var(--line-2)}
+.stsh-main.busy,.st-shr.busy{opacity:.85}.stsh-main.ready,.st-shr.ready{animation:stshPulso 1.2s ease-in-out infinite}@keyframes stshPulso{50%{box-shadow:0 0 0 6px rgba(255,122,0,.25)}}
 .stsh-b.ok,.st-shr.ok{border-color:#19c37d;color:#19c37d}
 .empty{padding:36px 20px;text-align:center;border:1px dashed var(--line-2);border-radius:var(--r-lg);color:var(--muted)}
 .empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
@@ -3044,23 +3045,60 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     return '<div class="stsh"><div class="stsh-in">' +
       '<span class="stsh-k">' + I.share + 'Compartilhe</span>' +
       '<h2 class="stsh-t">VENHA GRAVAR NA<br><b>TELEVISÃO STUDIO!</b></h2>' +
-      '<p class="stsh-p">Envie nossos vídeos para clientes e amigos. Quem receber abre direto a página da Televisão Studio.</p>' +
-      '<button type="button" class="stsh-main" data-stshare="native">' + I.share + 'Compartilhar</button>' +
+      '<p class="stsh-p">Envie nossos vídeos para clientes e amigos: o vídeo vai com a marca da Televisão Studio e o link da nossa página.</p>' +
+      '<button type="button" class="stsh-main" data-stshare="native">' + I.share + '<span>Compartilhar vídeo</span></button>' +
       '<div class="stsh-row">' +
         '<button type="button" class="stsh-b wa" data-stshare="wa">' + socIcon('whatsapp') + '<span>WhatsApp</span></button>' +
         '<button type="button" class="stsh-b tg" data-stshare="tg">' + socIcon('telegram') + '<span>Telegram</span></button>' +
         '<button type="button" class="stsh-b cp" data-stshare="copy">' + I.link + '<span>Copiar link</span></button>' +
       '</div></div></div>';
   }
+  var ST_VIDS = null, ST_BLOB = {};
+  function stVids(cb) {
+    if (ST_VIDS) return cb(ST_VIDS);
+    fetch('/studio/videos/videos.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+      .then(function (j) { ST_VIDS = (j && j.videos) || {}; cb(ST_VIDS); });
+  }
+  function stPodeArquivo() { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File([''], 'a.mp4', { type: 'video/mp4' })] })); } catch (e) { return false; } }
+  function stBaixar(url, onPct) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw 0; var tot = +r.headers.get('content-length') || 0;
+      if (!r.body || !r.body.getReader || !tot) return r.blob();
+      var rd = r.body.getReader(), got = 0, parts = [];
+      return (function pump() { return rd.read().then(function (x) { if (x.done) return new Blob(parts, { type: 'video/mp4' }); parts.push(x.value); got += x.value.length; onPct(Math.min(99, Math.round(got * 100 / tot))); return pump(); }); })();
+    });
+  }
   function stShare(btn) {
-    var via = btn.getAttribute('data-stshare'), id = btn.getAttribute('data-stid'), it = null;
-    if (id) C.studios.forEach(function (x) { if (x.id === id) it = x; });
-    var url = stLpUrl(), txt = stShareText(it);
-    try { trackX('sh', { v: id || 'studio', via: via }); } catch (e) {}
+    var via = btn.getAttribute('data-stshare'), id = btn.getAttribute('data-stid') || '', it = null;
+    var url = stLpUrl();
     if (via === 'native') {
-      if (navigator.share) { navigator.share({ title: 'Televisão Studio', text: txt, url: url }).catch(function () {}); return; }
-      via = 'wa';
+      stVids(function (V) {
+        if (!id) { C.studios.some(function (x) { if (x.show !== 'lp' && V[x.id]) { id = x.id; return true; } return false; }); }
+        C.studios.forEach(function (x) { if (x.id === id) it = x; });
+        var txt = stShareText(it), sp = btn.querySelector('span');
+        try { trackX('sh', { v: id || 'studio', via: 'native' }); } catch (e) {}
+        // com o arquivo do vídeo (marca d'água) quando o celular permite
+        if (id && V[id] && stPodeArquivo()) {
+          var f = ST_BLOB[id];
+          if (f) { navigator.share({ files: [f], title: 'Televisão Studio', text: txt + '\n' + url }).catch(function () {}); return; }
+          if (btn.classList.contains('busy')) return;
+          var orig = sp ? sp.textContent : ''; btn.classList.add('busy'); if (sp) sp.textContent = 'Preparando vídeo…';
+          stBaixar(V[id], function (p) { if (sp) sp.textContent = 'Preparando vídeo… ' + p + '%'; }).then(function (bl) {
+            ST_BLOB[id] = new File([bl], 'televisao-studio.mp4', { type: 'video/mp4' });
+            btn.classList.remove('busy'); btn.classList.add('ready'); if (sp) sp.textContent = 'Toque para enviar o vídeo';
+            // alguns celulares deixam enviar na hora; se não, o próximo toque envia
+            try { navigator.share({ files: [ST_BLOB[id]], title: 'Televisão Studio', text: txt + '\n' + url }).then(function () { btn.classList.remove('ready'); if (sp) sp.textContent = orig; }, function () {}); } catch (e) {}
+          }, function () { btn.classList.remove('busy'); if (sp) sp.textContent = orig; navigator.share({ title: 'Televisão Studio', text: txt, url: url }).catch(function () {}); });
+          return;
+        }
+        if (navigator.share) { navigator.share({ title: 'Televisão Studio', text: txt, url: url }).catch(function () {}); return; }
+        window.open('https://wa.me/?text=' + encodeURIComponent(txt + '\n' + url), '_blank', 'noopener');
+      });
+      return;
     }
+    C.studios.forEach(function (x) { if (x.id === id) it = x; });
+    var txt = stShareText(it);
+    try { trackX('sh', { v: id || 'studio', via: via }); } catch (e) {}
     if (via === 'wa') { window.open('https://wa.me/?text=' + encodeURIComponent(txt + '\n' + url), '_blank', 'noopener'); return; }
     if (via === 'tg') { window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(txt), '_blank', 'noopener'); return; }
     if (via === 'copy') {
