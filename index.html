@@ -128,6 +128,9 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .page-lead{color:var(--muted);margin-top:8px;max-width:62ch}
 
 /* ---------- Stories ---------- */
+.sts-ad{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 16px;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,rgba(255,179,0,.14),rgba(255,61,0,.1));border:1px solid rgba(255,122,0,.4);color:inherit;text-decoration:none}
+.sts-ad b{display:block;font:400 15px/1.3 var(--display);text-transform:uppercase}.sts-ad small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
+.sts-ad .sts-go{flex:none;padding:12px 16px;font-size:14px;pointer-events:none}.sts-ad .sts-go svg{width:18px;height:18px}
 .stories{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 6px;margin:0 calc(var(--gutter) * -1);padding-left:var(--gutter);padding-right:var(--gutter);scrollbar-width:none}
 .stories::-webkit-scrollbar{display:none}
 .story{flex:0 0 auto;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
@@ -3330,6 +3333,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 
   /* ---------- Stories ---------- */
   var seen = store('tvs_seen') || {};
+  function stAdHome() { // "Anuncie nos Stories" na home do portal, igual à landing page do Studio
+    var wa = waLink('Olá! Tenho interesse em anunciar minha marca nos Stories da Televisão Studio.'); if (!wa) return '';
+    return '<a class="sts-ad" href="' + esc(wa) + '" target="_blank" rel="noopener"><span><b>Anuncie nos Stories</b><small>Sua marca aqui, para quem acompanha a Televisão Studio</small></span><span class="btn btn-primary sts-go">' + socIcon('whatsapp') + 'Quero anunciar</span></a>';
+  }
   function storiesRow() {
     if (!C.stories.length) return '';
     return '<div class="stories" role="list" aria-label="Stories">' + C.stories.map(function (s, i) {
@@ -4234,7 +4241,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       var hl = highlightItems();
       var sh = shortsList();
       currentLists = { videos: C.videos, shorts: sh, commercials: tvList(), hl: hl };
-      return storiesRow() + plantaoBar() + tvHTML() +
+      return storiesRow() + stAdHome() + plantaoBar() + tvHTML() +
         '<section class="hero"><h1><small>Televisão</small>' + esc((S.siteName || 'Televisão Studio').replace(/^Televis[aã]o\s+/i, '')) + '</h1><div><p>' + esc(S.tagline || '') + '</p></div></section>' +
         '<div class="section">' + heroCTA() + '</div>' +
         '<section class="section"><div class="shortcuts">' +
