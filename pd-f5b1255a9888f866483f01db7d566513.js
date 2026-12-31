@@ -126,6 +126,8 @@ window.TVS_PANEL_START = function () {
         { type: 'media', name: 'file', accept: 'both', label: 'Foto ou vídeo do story (até 3 minutos)', ori: 'v', required: true },
         { type: 'text', name: 'caption', label: 'Legenda (opcional)', max: 120 },
         { type: 'seg', name: 'duration', label: 'Fica no ar por', opts: [['12', '12 horas'], ['24', '24 horas'], ['36', '36 horas'], ['48', '48 horas'], ['0', 'Fixo']], def: '24' },
+        { type: 'url', name: 'link', label: 'Link do anunciante (opcional)', hint: 'Aparece um botão no story que leva o cliente para a página do anunciante: site, Instagram, WhatsApp ou loja.' },
+        { type: 'text', name: 'linkText', label: 'Texto do botão', max: 30, ph: 'Saiba mais', showIf: function (v) { return !!v.link; } },
         { type: 'check', name: 'portal', label: 'Postar também nos stories do portal' },
         { type: 'check', name: 'renew', label: 'Republicar agora (volta para o início e conta o prazo de novo)', editOnly: true }
       ]
@@ -454,6 +456,7 @@ window.TVS_PANEL_START = function () {
         return '<div class="pc-it on"><div class="pc-bd" style="padding-top:12px">' +
           '<div class="pc-tg"><label class="pk-sw2"><input type="checkbox" role="switch" data-pl-tog="' + i + '.prop"' + (pl.prop ? ' checked' : '') + '><i></i><em>' + (pl.prop ? 'Na proposta' : 'Fora da proposta') + '</em></label>' +
           '<label class="pk-sw2"><input type="checkbox" role="switch" data-pl-tog="' + i + '.lp"' + (pl.lp ? ' checked' : '') + '><i></i><em>' + (pl.lp ? 'Na landing page' : 'Fora da landing page') + '</em></label></div>' +
+          (pl.svc === 'videoaulas' && !P.some(function (x) { return x.id === 'videoaulas' && x.on; }) ? '<p class="pk-warn" style="margin-top:10px">⚠️ O produto Videoaulas está desligado: este plano não aparece em lugar nenhum (nem na proposta, nem na landing page). Para mostrar, ligue Videoaulas em "Produtos do Studio" (logo acima) e toque em "Salvar alterações".</p>' : '') +
           pkIn('planos.' + i + '.name', 'Nome do plano') +
           '<div class="pk-row"><label class="pk-f md"><span>Produto</span><select data-pk-k="planos.' + i + '.svc">' + P.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === pl.svc ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
           '<label class="pk-f sm"><span>Horas</span><select data-pk-k="planos.' + i + '.h" data-num><option value="1"' + (+pl.h === 1 ? ' selected' : '') + '>1 hora</option><option value="2"' + (pcH(pl.h) === 2 ? ' selected' : '') + '>2 horas</option><option value="4"' + (+pl.h === 4 ? ' selected' : '') + '>4 horas</option></select></label></div>' +
@@ -1054,6 +1057,7 @@ window.TVS_PANEL_START = function () {
     if (t.hasAttribute('data-pl-tog')) { var pq = t.getAttribute('data-pl-tog').split('.'), plx = pcPlanos(pkDraft().podcast)[+pq[0]]; plx[pq[1]] = t.checked; var emx = t.parentNode.querySelector('em'); if (emx) emx.textContent = pq[1] === 'prop' ? (t.checked ? 'Na proposta' : 'Fora da proposta') : (t.checked ? 'Na landing page' : 'Fora da landing page'); ST.pkDirty = true; pkPreview(); return; }
     if (t.hasAttribute('data-pc-on')) { var pp = pcProds(pkDraft().podcast); pp[+t.getAttribute('data-pc-on')].on = t.checked; if (!pp.some(function (x) { return x.on; })) { pp[+t.getAttribute('data-pc-on')].on = true; toast('Deixe pelo menos um produto na proposta.', true); } ST.pkDirty = true; var y0 = window.scrollY; render(); window.scrollTo(0, y0); return; }
     if (t.hasAttribute('data-pk-hours')) { pkDraft().podcast.hours = Number(t.getAttribute('data-pk-hours')); pkPreview(); }
+    if (/^planos\.\d+\.svc$/.test(t.getAttribute('data-pk-k') || '')) { var y1 = window.scrollY; render(); window.scrollTo(0, y1); } // mostra/tira o aviso de Videoaulas desligado
     if (t.getAttribute('data-pk-k') === 'cuts') { var D = pkDraft().podcast; D.cuts = Math.max(4, Math.min(20, parseInt(D.cuts, 10) || 4)); t.value = D.cuts; pkPreview(); }
   });
 
@@ -4768,7 +4772,7 @@ window.TVS_PANEL_START = function () {
     if (col === 'news') return '<span class="tag">' + esc(({ cidade: 'Cidade', politica: 'Política', economia: 'Economia', esportes: 'Esportes', entretenimento: 'Entretenimento', saude: 'Saúde', horoscopo: 'Horóscopo', internacional: 'Internacional' })[it.ed] || 'Notícia') + '</span>' + (it.plantao ? '<span class="tag off">Plantão</span>' : '') + (it.sponsored ? '<span class="tag">Matéria publicitária</span>' : '') + esc([it.file ? 'com foto' : 'sem foto', it.video ? 'com vídeo' : '', it.created ? fmtDate(it.created) : ''].filter(Boolean).join(' · '));
     if (col === 'lpstories') {
       var l2 = it.expires ? left(it.expires) : 'fixo';
-      return (l2 === null ? '<span class="tag off">Fora do ar</span>' : '<span class="tag">' + (it.expires ? 'Sai do ar em ' + l2 : 'Fixo') + '</span>') + (it.portal ? '<span class="tag">Também no portal</span>' : '') + esc(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
+      return (l2 === null ? '<span class="tag off">Fora do ar</span>' : '<span class="tag">' + (it.expires ? 'Sai do ar em ' + l2 : 'Fixo') + '</span>') + (it.portal ? '<span class="tag">Também no portal</span>' : '') + (it.link ? '<span class="tag">Com link</span>' : '') + esc(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
     }
     if (col === 'stories') {
       var l = it.expires ? left(it.expires) : 'fixo';
