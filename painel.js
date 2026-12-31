@@ -456,6 +456,7 @@ window.TVS_PANEL_START = function () {
         return '<div class="pc-it on"><div class="pc-bd" style="padding-top:12px">' +
           '<div class="pc-tg"><label class="pk-sw2"><input type="checkbox" role="switch" data-pl-tog="' + i + '.prop"' + (pl.prop ? ' checked' : '') + '><i></i><em>' + (pl.prop ? 'Na proposta' : 'Fora da proposta') + '</em></label>' +
           '<label class="pk-sw2"><input type="checkbox" role="switch" data-pl-tog="' + i + '.lp"' + (pl.lp ? ' checked' : '') + '><i></i><em>' + (pl.lp ? 'Na landing page' : 'Fora da landing page') + '</em></label></div>' +
+          (pl.svc === 'videoaulas' && !P.some(function (x) { return x.id === 'videoaulas' && x.on; }) ? '<p class="pk-warn" style="margin-top:10px">⚠️ O produto Videoaulas está desligado: este plano não aparece em lugar nenhum (nem na proposta, nem na landing page). Para mostrar, ligue Videoaulas em "Produtos do Studio" e toque em "Salvar alterações".</p>' : '') +
           pkIn('planos.' + i + '.name', 'Nome do plano') +
           '<div class="pk-row"><label class="pk-f md"><span>Produto</span><select data-pk-k="planos.' + i + '.svc">' + P.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === pl.svc ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
           '<label class="pk-f sm"><span>Horas</span><select data-pk-k="planos.' + i + '.h" data-num><option value="1"' + (+pl.h === 1 ? ' selected' : '') + '>1 hora</option><option value="2"' + (pcH(pl.h) === 2 ? ' selected' : '') + '>2 horas</option><option value="4"' + (+pl.h === 4 ? ' selected' : '') + '>4 horas</option></select></label></div>' +
@@ -1056,6 +1057,7 @@ window.TVS_PANEL_START = function () {
     if (t.hasAttribute('data-pl-tog')) { var pq = t.getAttribute('data-pl-tog').split('.'), plx = pcPlanos(pkDraft().podcast)[+pq[0]]; plx[pq[1]] = t.checked; var emx = t.parentNode.querySelector('em'); if (emx) emx.textContent = pq[1] === 'prop' ? (t.checked ? 'Na proposta' : 'Fora da proposta') : (t.checked ? 'Na landing page' : 'Fora da landing page'); ST.pkDirty = true; pkPreview(); return; }
     if (t.hasAttribute('data-pc-on')) { var pp = pcProds(pkDraft().podcast); pp[+t.getAttribute('data-pc-on')].on = t.checked; if (!pp.some(function (x) { return x.on; })) { pp[+t.getAttribute('data-pc-on')].on = true; toast('Deixe pelo menos um produto na proposta.', true); } ST.pkDirty = true; var y0 = window.scrollY; render(); window.scrollTo(0, y0); return; }
     if (t.hasAttribute('data-pk-hours')) { pkDraft().podcast.hours = Number(t.getAttribute('data-pk-hours')); pkPreview(); }
+    if (/^planos\.\d+\.svc$/.test(t.getAttribute('data-pk-k') || '')) { var y1 = window.scrollY; render(); window.scrollTo(0, y1); } // mostra/tira o aviso de Videoaulas desligado
     if (t.getAttribute('data-pk-k') === 'cuts') { var D = pkDraft().podcast; D.cuts = Math.max(4, Math.min(20, parseInt(D.cuts, 10) || 4)); t.value = D.cuts; pkPreview(); }
   });
 
