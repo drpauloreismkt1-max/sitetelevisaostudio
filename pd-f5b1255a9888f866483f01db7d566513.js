@@ -4014,28 +4014,39 @@ window.TVS_PANEL_START = function () {
     if (o.ed === 'sertanejo') return 'sj';
     return 'rd';
   }
+  var AL_STOP = ['para', 'como', 'sobre', 'entre', 'mais', 'pela', 'pelo', 'esta', 'este', 'essa', 'isso', 'goias', 'goiania', 'atualizacao', 'brasil', 'governo', 'anos', 'veja', 'apos', 'diz', 'dizem', 'nesta', 'neste', 'materia', 'segurada', 'decisao', 'motivo', 'paulo', 'reis', 'redacao', 'rascunho', 'publicar'];
+  function alSem(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function alAcha(L, m, tq) { /* acha a matéria do alerta: pelo título entre aspas ou pelas palavras do título */
+    if (!L || !L.length) return null;
+    if (tq) { var q = alSem(tq).slice(0, 90); return L.filter(function (z) { var tz = alSem(z.title); return tz && (tz.slice(0, 90) === q || tz.indexOf(q) === 0 || q.indexOf(tz.slice(0, 60)) === 0); })[0] || null; }
+    var ids = m.match(/\b[a-f0-9]{12}\b/g); if (ids) return L.filter(function (z) { return ids.indexOf(z.id) > -1; })[0] || null; /* alerta que cita o código da matéria */
+    var mm = alSem(m), best = null, bh = 0, dup = false;
+    L.forEach(function (z) {
+      var w = alSem(z.title).split(/[^a-z0-9]+/).filter(function (p) { return p.length >= 5 && AL_STOP.indexOf(p) < 0; });
+      var hits = w.filter(function (p) { return new RegExp('(^|[^a-z0-9])' + p + '([^a-z0-9]|$)').test(mm); });
+      var ok = (hits.length >= 3 && hits.length / Math.min(w.length, 6) >= 0.5) || (hits.length >= 2 && hits.length / Math.min(w.length, 6) >= 0.4 && hits.every(function (p) { return p.length >= 8; }));
+      if (!ok) return;
+      if (hits.length > bh) { bh = hits.length; best = z; dup = false; } else if (hits.length === bh) dup = true;
+    });
+    return dup ? null : best;
+  }
   function alRef(x) {
-    var m = String(x.m || ''), tq = (m.match(/“([^”]{6,})”/) || [])[1] || '', L = ST.content.drafts || [], dr = null;
-    var norm = function (t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
-    if (x.did) dr = L.filter(function (z) { return z.id === x.did; })[0] || null;
-    if (!dr && tq) { var q = norm(tq).slice(0, 90); dr = L.filter(function (z) { var tz = norm(z.title); return tz && (tz.slice(0, 90) === q || tz.indexOf(q) === 0 || q.indexOf(tz.slice(0, 60)) === 0); })[0] || null; }
-    if (!dr) { /* alerta sem o título entre aspas (ex.: “Matéria do Dr. Paulo (pessoas mais obesas do mundo) segurada”): procura pelas palavras do título */
-      var sem = function (t) { return norm(t).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }, mm = sem(m), melhor = 0;
-      L.forEach(function (z) {
-        var w = sem(z.title).split(/[^a-z0-9]+/).filter(function (p) { return p.length >= 4 && ['para', 'como', 'sobre', 'entre', 'mais', 'pela', 'pelo', 'que', 'esta', 'este', 'essa', 'isso'].indexOf(p) < 0; }).slice(0, 5);
-        if (w.length < 2) return;
-        var hit = w.filter(function (p) { return mm.indexOf(p) > -1; }).length, sc = hit / w.length;
-        if (hit >= Math.min(3, w.length) && sc >= 0.6 && sc > melhor) { melhor = sc; dr = z; }
-      });
-    }
-    var nw = null;
-    if (!dr && (x.nid || tq)) { var qn = norm(tq).slice(0, 90); nw = (ST.content.news || []).filter(function (z) { return (x.nid && z.id === x.nid) || (qn && norm(z.title).slice(0, 90) === qn); })[0] || null; }
-    var dep = x.dep && AL_DEP[x.dep] ? x.dep : dr ? alDepDe(dr) : nw ? alDepDe(nw) : /Dr\.? Paulo/i.test(m) ? 'pr' : /Brasília e Mundo/i.test(m) ? 'bm' : /Sertanejo/i.test(m) ? 'sj' : /DM2/i.test(m) ? 'dm2' : /Saúde & Bem-estar/i.test(m) ? 'sb' : /Famosos/i.test(m) ? 'fm' : /Redação|Plantão|Rascunho/i.test(m) ? 'rd' : '';
+    var m = String(x.m || ''), tq = (m.match(/“([^”]{6,})”/) || [])[1] || '', C0 = ST.content || {};
+    var dr = x.did ? (C0.drafts || []).filter(function (z) { return z.id === x.did; })[0] || null : null;
+    if (!dr) dr = alAcha(C0.drafts, m, tq);
+    var nw = dr ? null : (x.nid ? (C0.news || []).filter(function (z) { return z.id === x.nid; })[0] : null) || alAcha(C0.news, m, tq);
+    var rj = dr || nw ? null : alAcha(C0.draftsRejected, m, tq);
+    var o = dr || nw || rj;
+    var dep = x.dep && AL_DEP[x.dep] ? x.dep : o ? alDepDe(o) : /Dr\.? Paulo/i.test(m) ? 'pr' : /Brasília e Mundo/i.test(m) ? 'bm' : /Sertanejo/i.test(m) ? 'sj' : /DM2/i.test(m) ? 'dm2' : /Saúde & Bem-estar/i.test(m) ? 'sb' : /Famosos/i.test(m) ? 'fm' : /Redação|Plantão|Rascunho/i.test(m) ? 'rd' : '';
+    var sobreMateria = !!tq || /matéria|rascunho|segurad|plantão/i.test(m);
     var acao = '';
     if (dr) acao = '<div class="al-acts"><button type="button" class="btn btn-primary" data-al-open="' + esc(dr.id) + '">' + ico('edit') + ' Abrir a matéria e decidir</button></div>';
-    else if (/segurad|esperando a sua aprovação/i.test(m) && tq && !/aba Dr\.? Paulo/i.test(m)) acao = '<p class="al-ok">✓ Já resolvida: essa matéria não está mais esperando decisão.</p>';
-    else if (dep && AL_TAB[dep] && !/subiu para|Search Console|sobe para/i.test(m)) acao = '<div class="al-acts"><button type="button" class="btn btn-ghost" data-tab="' + AL_TAB[dep] + '">Abrir a aba ' + esc(AL_DEP[dep][0]) + '</button></div>';
     else if (nw && /tirada do ar/i.test(m)) acao = '<p class="al-ok">Para recolocar no ar, veja “Matérias tiradas do ar” mais abaixo.</p>';
+    else if (nw && /segurad|esperando a sua aprovação/i.test(m)) acao = '<p class="al-ok">✓ Resolvida: essa matéria já foi publicada.</p>';
+    else if (nw) acao = '<div class="al-acts"><a class="btn btn-ghost" href="/noticia.php?n=' + encodeURIComponent(alSem(nw.title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) + '-' + nw.id) + '" target="_blank" rel="noopener">Ver a matéria no site</a></div>';
+    else if (rj && sobreMateria) acao = '<p class="al-ok">✓ Resolvida: essa matéria foi recusada.</p>';
+    else if (sobreMateria && dep && AL_TAB[dep]) acao = '<p class="al-ok al-nf">Não está mais esperando decisão.</p><div class="al-acts"><button type="button" class="btn btn-ghost" data-tab="' + AL_TAB[dep] + '">Abrir a aba ' + esc(AL_DEP[dep][0]) + '</button></div>';
+    else if (sobreMateria) acao = '<p class="al-ok al-nf">Não está mais esperando decisão.</p><div class="al-acts"><button type="button" class="btn btn-ghost" data-tab="redacao">Abrir a Redação</button></div>';
     return { dep: dep ? AL_DEP[dep][0] : '', cor: dep ? AL_DEP[dep][1] : '#888', acao: acao };
   }
   document.addEventListener('click', function (e) {

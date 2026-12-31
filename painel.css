@@ -1409,3 +1409,4 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .al-it>div>b{display:block}
 .al-acts{margin:10px 0 4px}.al-acts .btn{width:100%;justify-content:center}
 .al-ok{margin:8px 0 2px;font-size:13px;color:#19c37d}
+.al-ok.al-nf{color:var(--muted)}
