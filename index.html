@@ -2386,7 +2386,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           }).then(function (up) {
             if (up) { it.file = up.path; it.fileKind = up.kind; it.temp = !!up.temp; }
             if (!it.file) fail('Grave ou escolha uma foto ou vídeo para o story.');
-            it.caption = text(get('caption'), 120); it.portal = !!get('portal'); it.source = 'upload'; it.orientation = 'v';
+            it.caption = text(get('caption'), 120); it.link = url(get('link')); it.linkText = text(get('linkText'), 30); it.portal = !!get('portal'); it.source = 'upload'; it.orientation = 'v';
             var dur = parseInt(get('duration'), 10); if ([0, 12, 24, 36, 48].indexOf(dur) < 0) dur = 24;
             it.duration = dur; if (get('renew')) it.created = now();
             it.expires = dur ? it.created + dur * 3600 : 0;
@@ -3340,7 +3340,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   function storiesRow() {
     if (!C.stories.length) return '';
     return '<div class="stories" role="list" aria-label="Stories">' + C.stories.map(function (s, i) {
-      var media = s.fileKind === 'image' ? '<img src="' + esc(file(s.file)) + '" alt="">' : '<video src="' + esc(file(s.file)) + '#t=0.5" muted playsinline preload="metadata"></video>';
+      var media = s.fileKind === 'image' ? '<img src="' + esc(file(s.file)) + '" alt="">' : '<video src="' + esc(file(s.file)) + '#t=0.5" muted playsinline preload="metadata" data-prev></video>';
       return '<button class="story' + (seen[s.id] ? ' seen' : '') + '" data-story="' + i + '" role="listitem"><div class="story-ring"><div>' + media + '</div></div><span>' + esc(s.caption || ago(s.created)) + '</span></button>';
     }).join('') + '</div>';
   }
@@ -4578,4 +4578,23 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 <!-- painel administrativo: carregado só quando alguém abre o Painel (painel.js) -->
 
 <script>setTimeout(function () { if (window.TVS_OPEN_SECRET) window.TVS_OPEN_SECRET(); }, 0);</script>
+<script>/* Prévia animada dos stories: as bolinhas de vídeo tocam os primeiros segundos, sem som, em loop (só quando aparecem na tela; pausa com o story aberto; respeita economia de dados e movimento reduzido) */
+(function () {
+  try { if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData)) return; } catch (e) {}
+  var SEG = 4, io = 'IntersectionObserver' in window ? new IntersectionObserver(function (en) { en.forEach(function (x) { x.target._vis = x.isIntersecting; }); }, { threshold: 0.2 }) : null;
+  function tick() {
+    var aberto = document.querySelector('.stories-viewer:not([hidden]),.stv');
+    document.querySelectorAll('video[data-prev]').forEach(function (v) {
+      if (!v._p) {
+        v._p = 1; v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('muted', ''); v._vis = !io; if (io) io.observe(v);
+        v.addEventListener('timeupdate', function () { if (v.currentTime > SEG + 0.5) v.currentTime = 0.5; });
+        v.addEventListener('ended', function () { v.currentTime = 0.5; v.play().catch(function () {}); });
+      }
+      var tocar = v._vis && !aberto && !document.hidden;
+      if (tocar && v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else if (!tocar && !v.paused) v.pause();
+    });
+  }
+  setInterval(tick, 700); document.addEventListener('visibilitychange', tick); tick();
+})();
+</script>
 </body></html>

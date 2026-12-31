@@ -126,6 +126,8 @@ window.TVS_PANEL_START = function () {
         { type: 'media', name: 'file', accept: 'both', label: 'Foto ou vídeo do story (até 3 minutos)', ori: 'v', required: true },
         { type: 'text', name: 'caption', label: 'Legenda (opcional)', max: 120 },
         { type: 'seg', name: 'duration', label: 'Fica no ar por', opts: [['12', '12 horas'], ['24', '24 horas'], ['36', '36 horas'], ['48', '48 horas'], ['0', 'Fixo']], def: '24' },
+        { type: 'url', name: 'link', label: 'Link do anunciante (opcional)', hint: 'Aparece um botão no story que leva o cliente para a página do anunciante: site, Instagram, WhatsApp ou loja.' },
+        { type: 'text', name: 'linkText', label: 'Texto do botão', max: 30, ph: 'Saiba mais', showIf: function (v) { return !!v.link; } },
         { type: 'check', name: 'portal', label: 'Postar também nos stories do portal' },
         { type: 'check', name: 'renew', label: 'Republicar agora (volta para o início e conta o prazo de novo)', editOnly: true }
       ]
@@ -4115,7 +4117,7 @@ window.TVS_PANEL_START = function () {
     if (col === 'news') return '<span class="tag">' + esc(({ cidade: 'Cidade', politica: 'Política', economia: 'Economia', esportes: 'Esportes', entretenimento: 'Entretenimento', saude: 'Saúde', horoscopo: 'Horóscopo', internacional: 'Internacional' })[it.ed] || 'Notícia') + '</span>' + (it.plantao ? '<span class="tag off">Plantão</span>' : '') + (it.sponsored ? '<span class="tag">Matéria publicitária</span>' : '') + esc([it.file ? 'com foto' : 'sem foto', it.video ? 'com vídeo' : '', it.created ? fmtDate(it.created) : ''].filter(Boolean).join(' · '));
     if (col === 'lpstories') {
       var l2 = it.expires ? left(it.expires) : 'fixo';
-      return (l2 === null ? '<span class="tag off">Fora do ar</span>' : '<span class="tag">' + (it.expires ? 'Sai do ar em ' + l2 : 'Fixo') + '</span>') + (it.portal ? '<span class="tag">Também no portal</span>' : '') + esc(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
+      return (l2 === null ? '<span class="tag off">Fora do ar</span>' : '<span class="tag">' + (it.expires ? 'Sai do ar em ' + l2 : 'Fixo') + '</span>') + (it.portal ? '<span class="tag">Também no portal</span>' : '') + (it.link ? '<span class="tag">Com link</span>' : '') + esc(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
     }
     if (col === 'stories') {
       var l = it.expires ? left(it.expires) : 'fixo';
