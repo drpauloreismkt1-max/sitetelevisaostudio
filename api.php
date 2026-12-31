@@ -547,6 +547,17 @@ function planoAplicar(): void {
     $D = admdep(); admLog($D, 10, 'Novo departamento Famosos & TV: 3 matérias por dia, somadas ao plano (agora 21 por dia), com aprovação de 2 advogados.'); wr('admdep', $D);
     @file_put_contents($GLOBALS['D'] . '/.migr-fm-1', (string)time());
   });
+  if (!file_exists($GLOBALS['D'] . '/.migr-wa-1')) locked(function () { // WhatsApp comercial definido pelo dono (31/12/2026)
+    if (file_exists($GLOBALS['D'] . '/.migr-wa-1')) return;
+    $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pb = rd('publico') ?: [];
+    if (is_array($st) && isset($st['content'])) {
+      $tel = fn($x) => preg_match('/3333-?0000/', (string)$x) ? '' : $x; // tira o telefone de exemplo
+      $st['content']['settings']['whatsapp'] = '62994678645'; $st['content']['settings']['phone'] = $tel($st['content']['settings']['phone'] ?? ''); wr('estado', $st);
+      if (isset($pb['settings']) && is_array($pb['settings'])) { $pb['settings']['whatsapp'] = '62994678645'; $pb['settings']['phone'] = $tel($pb['settings']['phone'] ?? ''); wr('publico', $pb); }
+      bump();
+    }
+    @file_put_contents($GLOBALS['D'] . '/.migr-wa-1', (string)time());
+  });
   $I = planoInfo(); if ($I['aplicada'] === $I['fase']) return;
   locked(function () use ($I) {
     $f = $I['atual'];
