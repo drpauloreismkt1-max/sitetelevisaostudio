@@ -1546,7 +1546,10 @@ switch ($a) {
     if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
     $A = admdep(); $st = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: []; $cx = rd('caixa') ?: [];
     $dr = []; foreach (array_merge($cx['drafts'] ?? [], $st['content']['drafts'] ?? []) as $d) $dr[] = ['id' => $d['id'] ?? '', 'dep' => $d['dep'] ?? '', 'ed' => $d['ed'] ?? '', 'title' => $d['title'] ?? ''];
-    out(['ok' => true, 'alertas' => array_map(fn($x) => ['id' => $x['id'], 't' => $x['t'], 'm' => $x['m'], 'ag' => $x['ag'], 'nid' => $x['nid'] ?? '', 'did' => $x['did'] ?? '', 'dep' => $x['dep'] ?? '', 'visto' => !empty($x['visto'])], array_slice($A['alertas'], 0, 30)), 'rascunhos' => $dr]);
+    $ar = json_decode((string)(rdRaw('rascunhos-arquivo') ?? '[]'), true) ?: []; $arq = array_map(fn($x) => ['motivo' => $x['motivo'] ?? '', 'at' => $x['arquivado'] ?? 0, 'id' => $x['item']['id'] ?? '', 'title' => $x['item']['title'] ?? ''], array_slice($ar, 0, 400));
+    $rej = array_map(fn($x) => ['id' => $x['id'] ?? '', 'title' => $x['title'] ?? ''], array_slice($st['content']['draftsRejected'] ?? [], 0, 200));
+    $P = prdep();
+    out(['ok' => true, 'alertas' => array_map(fn($x) => ['id' => $x['id'], 't' => $x['t'], 'm' => $x['m'], 'ag' => $x['ag'], 'nid' => $x['nid'] ?? '', 'did' => $x['did'] ?? '', 'dep' => $x['dep'] ?? '', 'visto' => !empty($x['visto'])], array_slice($A['alertas'], 0, 30)), 'rascunhos' => $dr, 'arquivo' => $arq, 'recusados' => $rej, 'prlog' => array_slice($P['log'], 0, 60), 'prpub' => array_slice($P['pub'], 0, 40)]);
 
   case 'arte_renomear':
     // dá nome novo às capas SVG do portal já recoloridas, para o celular do leitor não mostrar a versão antiga guardada (cache)
