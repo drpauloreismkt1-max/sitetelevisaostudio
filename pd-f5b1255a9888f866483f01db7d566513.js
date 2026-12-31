@@ -977,7 +977,7 @@ window.TVS_PANEL_START = function () {
     var a = cmAdv(id); if (!a) return '<p class="muted">Cliente não encontrado.</p>';
     var cs = cmCamps().filter(function (x) { return x.advId === id; }), at = cs.filter(function (x) { return cmSt(x)[0] !== 'off'; }), hi = cs.filter(function (x) { return cmSt(x)[0] === 'off'; });
     var esp = a.espacos || [];
-    var h = '<div class="cm-cli-h"><span class="avatar">' + esc(initials(a.name)) + '</span><div><h2>' + esc(a.name) + '</h2><small>' + esc([a.contact, a.phone, a.email, a.address].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small></div><button class="btn btn-primary" data-cm-nova="' + esc(id) + '">+ Publicar para este cliente</button></div>';
+    var h = '<div class="cm-cli-h"><span class="avatar">' + esc(initials(a.name)) + '</span><div><h2>' + esc(a.name) + '</h2><small>' + esc([a.contact, a.phone, a.email, a.address].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small></div></div><button type="button" class="cm-novocli" data-cm-nova="' + esc(id) + '">Fazer publicação para este cliente</button>';
     h += '<section class="cm-sec"><h2>Espaços que este cliente comprou</h2><p class="hint">Marque os espaços do contrato. Em cada nova publicação para ele, essas caixinhas já vêm marcadas.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-advesp="' + e[0] + '"' + (esp.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + '</small></span></label>'; }).join('') + '</div><button class="btn btn-ghost" data-cm-advsave="' + esc(id) + '">Salvar espaços comprados</button></section>';
     /* relatório */
     var tot = {}, tv = 0, tc = 0; cs.forEach(function (cp) { var S = cmStats(cp); Object.keys(S).forEach(function (k) { tot[k] = tot[k] || { v: 0, c: 0 }; tot[k].v += S[k].v; tot[k].c += S[k].c; tv += S[k].v; tc += S[k].c; }); });
@@ -1022,14 +1022,16 @@ window.TVS_PANEL_START = function () {
       '<button type="submit" class="btn btn-primary cm-pub">' + (cmPrecisaAprov() ? 'Enviar para a aprovação do dono' : d.id ? 'Salvar e publicar' : 'Publicar nos espaços marcados') + '</button></form>';
     return h;
   }
-  function cmCliPick(d, A) { /* cartões de clientes (sem lista suspensa) + cadastro rápido */
-    var h = '<button type="button" class="cm-novocli' + (d.advId === '__novo' ? ' on' : '') + '" data-cm-pick="__novo">+ Cadastrar cliente novo</button>';
-    if (d.advId === '__novo') h += '<div class="cm-novobox"><div class="field"><label>Nome do cliente</label><input data-cmx-f="novoNome" value="' + esc(d.novoNome || '') + '" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div><div class="field"><label>WhatsApp do cliente</label><input data-cmx-f="novoFone" type="tel" value="' + esc(d.novoFone || '') + '" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div><div class="field"><label>E-mail (opcional)</label><input data-cmx-f="novoEmail" type="email" value="' + esc(d.novoEmail || '') + '" inputmode="email" maxlength="80" placeholder="cliente@email.com"></div><div class="field"><label>Endereço (opcional)</label><input data-cmx-f="novoEnd" value="' + esc(d.novoEnd || '') + '" maxlength="160" placeholder="Rua, número, bairro, cidade"></div></div>';
-    if (A.length) {
-      h += '<p class="hint" style="margin:14px 0 8px">' + (d.advId && d.advId !== '__novo' ? 'Cliente escolhido (toque em outro para trocar):' : 'Ou toque num cliente já cadastrado:') + '</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '');
-      h += '<div class="cm-picks">' + A.map(function (a) { return '<button type="button" class="cm-pick' + (d.advId === a.id ? ' on' : '') + '" data-cm-pick="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b>' + (a.phone ? '<small>' + esc(a.phone) + '</small>' : '') + '</span>' + (d.advId === a.id ? '<i>✓</i>' : '') + '</button>'; }).join('') + '</div>';
-    } else if (d.advId !== '__novo') h += '<p class="hint">Ainda não há clientes cadastrados. Toque em <b>Cadastrar cliente novo</b>.</p>';
-    return h;
+  function cmCliPick(d, A) { /* 1º os clientes cadastrados; cadastro só se o cliente não estiver na lista */
+    var box = '<div class="cm-novobox"><div class="field"><label>Nome do cliente</label><input data-cmx-f="novoNome" value="' + esc(d.novoNome || '') + '" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div><div class="field"><label>WhatsApp do cliente</label><input data-cmx-f="novoFone" type="tel" value="' + esc(d.novoFone || '') + '" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div><div class="field"><label>E-mail (opcional)</label><input data-cmx-f="novoEmail" type="email" value="' + esc(d.novoEmail || '') + '" inputmode="email" maxlength="80" placeholder="cliente@email.com"></div><div class="field"><label>Endereço (opcional)</label><input data-cmx-f="novoEnd" value="' + esc(d.novoEnd || '') + '" maxlength="160" placeholder="Rua, número, bairro, cidade"></div><p class="hint">Ao publicar, este cliente fica salvo na aba Clientes.</p></div>';
+    var card = function (a, on) { return '<button type="button" class="cm-pick' + (on ? ' on' : '') + '" data-cm-pick="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b>' + (a.phone ? '<small>' + esc(a.phone) + '</small>' : '') + '</span>' + (on ? '<i>✓</i>' : '') + '</button>'; };
+    if (!A.length) { d.advId = '__novo'; return '<p class="hint" style="margin:0 0 10px">Ainda não há clientes cadastrados. Cadastre o primeiro aqui:</p>' + box; }
+    var sel = A.filter(function (a) { return a.id === d.advId; })[0];
+    if (sel && !d.trocar) return '<div class="cm-picks">' + card(sel, true) + '</div><button type="button" class="cm-trocar" data-cm-trocar>Trocar cliente</button>';
+    if (d.advId === '__novo') return '<p class="hint" style="margin:0 0 10px"><b>Cliente novo</b></p>' + box + '<button type="button" class="cm-trocar" data-cm-trocar>Voltar para a lista de clientes</button>';
+    return '<p class="hint" style="margin:0 0 8px">Toque no cliente:</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
+      '<div class="cm-picks">' + A.map(function (a) { return card(a, false); }).join('') + '</div>' +
+      '<button type="button" class="cm-trocar" data-cm-pick="__novo">Cliente não está na lista? <b>+ Cadastrar novo</b></button>';
   }
   function cmNovoCliForm() {
     return '<form class="cm-step" id="cmCliForm" autocomplete="off"><h2><span>+</span>Cadastrar cliente</h2>' +
@@ -1120,7 +1122,7 @@ window.TVS_PANEL_START = function () {
     if (f && f.id === 'cmCliForm') {
       e.preventDefault(); var nm = f.name.value.trim(); if (!nm) { toast('Escreva o nome do cliente.', true); return; }
       var le = [].slice.call(f.querySelectorAll('[data-cm-cliesp]:checked')).map(function (x) { return x.getAttribute('data-cm-cliesp'); });
-      submitBtn(f, api({ action: 'cm_cli_add', name: nm, phone: f.phone.value, contact: f.contact.value, email: f.email.value, address: f.address.value, espacos: JSON.stringify(le) }).then(function (j) { ST.cm.novoCli = false; ST.cm.adv = j.id; ST.cm.v = 'cliente'; toast(j.msg); render(); window.scrollTo(0, 0); return j; }));
+      submitBtn(f, api({ action: 'cm_cli_add', name: nm, phone: f.phone.value, contact: f.contact.value, email: f.email.value, address: f.address.value, espacos: JSON.stringify(le) }).then(function (j) { ST.cm.novoCli = false; ST.cm.adv = j.id; ST.cm.v = 'cliente'; toast('Cliente cadastrado. Agora toque em “Fazer publicação para este cliente”.'); render(); window.scrollTo(0, 0); return j; }));
       return;
     }
     if (!f || f.id !== 'cmForm') return; e.preventDefault();
@@ -1135,18 +1137,20 @@ window.TVS_PANEL_START = function () {
     submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
   });
   document.addEventListener('click', function (e) {
+    var tq = e.target.closest && e.target.closest('[data-cm-trocar]');
+    if (tq) { var dq = cmLer(); if (dq) { if (dq.advId === '__novo') dq.advId = ''; dq.trocar = true; } render(); return; }
     var pk = e.target.closest && e.target.closest('[data-cm-pick],[data-cm-dur],[data-cm-ed],[data-cm-cliabre],[data-cm-clifecha]');
     if (pk) {
       if (pk.hasAttribute('data-cm-cliabre') || pk.hasAttribute('data-cm-clifecha')) { ST.cm.novoCli = pk.hasAttribute('data-cm-cliabre'); render(); return; }
       var dk = cmLer(); if (!dk) return;
       if (pk.hasAttribute('data-cm-dur')) { dk.dur = pk.getAttribute('data-cm-dur'); render(); return; }
       if (pk.hasAttribute('data-cm-ed')) { dk.mtEd = pk.getAttribute('data-cm-ed'); render(); return; }
-      dk.advId = pk.getAttribute('data-cm-pick'); cmAdvPadrao(dk); render(); return;
+      dk.advId = pk.getAttribute('data-cm-pick'); dk.trocar = false; cmAdvPadrao(dk); render(); return;
     }
     var b = e.target.closest && e.target.closest('[data-cm-v],[data-cm-cli],[data-cm-nova],[data-cm-edit],[data-cm-op],[data-cm-todos],[data-cm-nenhum],[data-cm-cancel],[data-cm-advsave]'); if (!b) return;
-    if (b.hasAttribute('data-cm-v')) { var nv = b.getAttribute('data-cm-v'); if (nv === 'novo' && ST.cm.d && ST.cm.d.id) ST.cm.d = null; ST.cm.v = nv; render(); window.scrollTo(0, 0); return; }
+    if (b.hasAttribute('data-cm-v')) { var nv = b.getAttribute('data-cm-v'); if (nv === 'novo') ST.cm.d = null; ST.cm.v = nv; render(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-cm-cli')) { ST.cm.adv = b.getAttribute('data-cm-cli'); ST.cm.v = 'cliente'; render(); window.scrollTo(0, 0); return; }
-    if (b.hasAttribute('data-cm-nova')) { ST.cm.d = null; ST.cm.v = 'novo'; render(); var d0 = ST.cm.d; d0.advId = b.getAttribute('data-cm-nova'); cmAdvPadrao(d0); render(); window.scrollTo(0, 0); return; }
+    if (b.hasAttribute('data-cm-nova')) { ST.cm.d = null; ST.cm.v = 'novo'; render(); var d0 = ST.cm.d; d0.advId = b.getAttribute('data-cm-nova'); d0.trocar = false; cmAdvPadrao(d0); render(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-cm-cancel')) { ST.cm.d = null; ST.cm.v = 'inicio'; render(); return; }
     if (b.hasAttribute('data-cm-todos') || b.hasAttribute('data-cm-nenhum')) { var on = b.hasAttribute('data-cm-todos'); document.querySelectorAll('#cmForm [data-cm-esp]').forEach(function (x) { x.checked = on; }); var dd = cmLer(); if ((dd.spaces.indexOf('materia') > -1) !== !!document.querySelector('.cm-mat')) render(); else cmAtualiza(); return; }
     if (b.hasAttribute('data-cm-edit')) {
@@ -1156,7 +1160,9 @@ window.TVS_PANEL_START = function () {
     }
     if (b.hasAttribute('data-cm-advsave')) {
       var le = [].slice.call(document.querySelectorAll('[data-cm-advesp]:checked')).map(function (x) { return x.getAttribute('data-cm-advesp'); });
-      api({ action: 'adv_espacos', advId: b.getAttribute('data-cm-advsave'), espacos: JSON.stringify(le) }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); return;
+      var aid = b.getAttribute('data-cm-advsave'), noAr = cmCamps().filter(function (x) { return x.advId === aid && ['ok', 'soon', 'agen', 'pause', 'pend'].indexOf(cmSt(x)[0]) > -1; }).length;
+      var apl = noAr && le.length ? window.confirm('Este cliente tem ' + noAr + (noAr > 1 ? ' publicações' : ' publicação') + ' no ar ou agendada' + (noAr > 1 ? 's' : '') + '. Aplicar também os novos espaços nelas?\n\nOK = sim, muda agora no site.\nCancelar = só muda o contrato (vale para as próximas).') : false;
+      api({ action: 'adv_espacos', advId: aid, espacos: JSON.stringify(le), aplicar: apl ? '1' : '' }).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); }); return;
     }
     if (b.hasAttribute('data-cm-op')) {
       var op = b.getAttribute('data-cm-op'), idc = b.getAttribute('data-id'), extra = {};

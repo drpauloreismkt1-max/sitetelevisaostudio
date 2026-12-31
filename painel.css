@@ -1495,3 +1495,6 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .cm-chips button[aria-pressed="true"]{background:linear-gradient(135deg,#ffb300,#ff3d00);color:#160700;border-color:transparent}
 .cm-ren{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}.cm-ren b{font-size:13px}
 .pv-prog{padding:12px;border-radius:12px;background:rgba(255,122,0,.1);border:1px solid rgba(255,122,0,.35);font-size:12px;line-height:1.45}
+.cm-trocar{display:block;width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1px dashed var(--line-2,#444);background:none;color:#ffc46b;font:700 14px/1.3 var(--body,inherit);cursor:pointer;text-align:center}
+.cm-trocar b{color:#ffb300}
+.cm-cli-h+.cm-novocli{margin-bottom:18px}
