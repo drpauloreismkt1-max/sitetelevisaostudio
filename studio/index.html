@@ -250,6 +250,16 @@ html{overflow-x:hidden}
 
 <script>
 (function () {
+
+  /* WhatsApp/Telegram no celular: abre o app na mesma aba (abrir em aba nova deixava uma página branca ao voltar) */
+  function tvsMob() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function tvsAppUrl(u) { return /^https:\/\/(wa\.me|api\.whatsapp\.com|t\.me|telegram\.me)\//.test(String(u || '')); }
+  function abreApp(u) { if (tvsMob()) location.href = u; else window.open(u, '_blank', 'noopener'); }
+  document.addEventListener('click', function (e) {
+    if (!tvsMob() || e.defaultPrevented) return;
+    var a = e.target.closest && e.target.closest('a[href]'); if (!a || !tvsAppUrl(a.href)) return;
+    e.preventDefault(); location.href = a.href;
+  });
   var IC = {
     mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
     tv: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 3l4 3 4-3"/>',
@@ -349,7 +359,7 @@ html{overflow-x:hidden}
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-svc], a[href="#orcamento"]'); if (!a) return;
     var svc = a.getAttribute('data-svc') || '';
-    if (WA) { e.preventDefault(); trk('whatsapp'); window.open(waLink(svc), '_blank', 'noopener'); return; }
+    if (WA) { e.preventDefault(); trk('whatsapp'); abreApp(waLink(svc)); return; }
     if (svc) sel.value = svc;
   });
   renderLP(null, null);
@@ -435,8 +445,8 @@ html{overflow-x:hidden}
     trk('share');
     var msg = function (t) { var d = document.createElement('div'); d.className = 'toast-s'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); };
     if (navigator.share) { navigator.share({ title: title, text: text, url: url }).catch(function () {}); return; }
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { msg('Link copiado. É só colar e enviar.'); }, function () { window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank', 'noopener'); }); return; }
-    window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank', 'noopener');
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { msg('Link copiado. É só colar e enviar.'); }, function () { abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url)); }); return; }
+    abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url));
   });
   function fill(c) {
     var s = (c && c.settings) || {};
