@@ -112,6 +112,7 @@ window.TVS_PANEL_START = function () {
       lead: 'Fotos e vídeos verticais que aparecem em bolinhas no topo do site, como no Instagram. Saem do ar sozinhos no prazo que você escolher.',
       fields: [
         { type: 'media', name: 'file', accept: 'both', label: 'Foto ou vídeo do story', ori: 'v', required: true },
+        { type: 'text', name: 'title', label: 'Título do story (opcional)', max: 60, ph: 'Ex.: Promoção de verão', hint: 'Aparece em destaque no story e embaixo da bolinha.' },
         { type: 'text', name: 'caption', label: 'Legenda (opcional)', max: 120 },
         { type: 'seg', name: 'duration', label: 'Fica no ar por', opts: [['24', '24 horas'], ['48', '2 dias'], ['72', '3 dias'], ['168', '7 dias'], ['0', 'Sempre']], def: '24' },
         { type: 'chktext', name: 'link', chk: 'useLink', chkDef: '', label: 'Link do site', inputType: 'url', ph: 'https://...', hint: 'Marque a caixinha para o botão do link aparecer no story.' },
@@ -126,6 +127,7 @@ window.TVS_PANEL_START = function () {
       lead: 'Grave ou envie fotos e vídeos de até 3 minutos. Eles aparecem em bolinhas na landing page do Studio, logo acima dos produtos, e saem do ar sozinhos no prazo escolhido.',
       fields: [
         { type: 'media', name: 'file', accept: 'both', label: 'Foto ou vídeo do story (até 3 minutos)', ori: 'v', required: true },
+        { type: 'text', name: 'title', label: 'Título do story (opcional)', max: 60, ph: 'Ex.: Promoção de verão', hint: 'Aparece em destaque no story e embaixo da bolinha.' },
         { type: 'text', name: 'caption', label: 'Legenda (opcional)', max: 120 },
         { type: 'seg', name: 'duration', label: 'Fica no ar por', opts: [['12', '12 horas'], ['24', '24 horas'], ['36', '36 horas'], ['48', '48 horas'], ['0', 'Fixo']], def: '24' },
         { type: 'chktext', name: 'link', chk: 'useLink', chkDef: '', label: 'Link do site', inputType: 'url', ph: 'https://...', hint: 'Marque a caixinha para o botão do link aparecer no story.' },
@@ -5094,7 +5096,7 @@ window.TVS_PANEL_START = function () {
       '<div class="progress" hidden><i></i></div><div class="form-msg err" id="formErr" hidden role="alert"></div>' +
       '<button class="btn btn-primary btn-block" type="submit">' + (item ? 'Salvar alterações' : FORM.col === 'advertisers' ? 'Salvar anunciante' : 'Publicar') + '</button></form></div>';
   }
-  function syncValues() { var f = $('#itemForm'); if (f) { var nv = values(f); Object.keys(nv).forEach(function (k) { FORM.values[k] = nv[k]; }); COLS[FORM.col].fields.forEach(function (fd) { if (fd.type === 'check' && !(fd.name in nv)) FORM.values[fd.name] = ''; }); } }
+  function syncValues() { var f = $('#itemForm'); if (f) { var nv = values(f); Object.keys(nv).forEach(function (k) { FORM.values[k] = nv[k]; }); COLS[FORM.col].fields.forEach(function (fd) { if (fd.chk && !(fd.chk in nv)) FORM.values[fd.chk] = ''; if (fd.type === 'check' && !(fd.name in nv)) FORM.values[fd.name] = ''; }); } }
 
   sheet.addEventListener('click', function (e) {
     var b = e.target.closest('[data-ctm]'); if (!b) return;
