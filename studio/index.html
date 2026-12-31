@@ -59,6 +59,35 @@ section{padding:64px 0}
 .pk .tag{position:absolute;top:16px;right:16px;padding:4px 10px;border-radius:999px;background:var(--orange);color:#160700;font-size:11px;font-weight:800}
 .pk h3{font:400 18px/1.2 var(--display);margin-top:4px}.pk .for{color:var(--muted);font-size:13.5px;margin-top:6px}.pk ul{flex:1}.pk .btn{margin-top:18px;width:100%}
 .steps{counter-reset:s}.step{counter-increment:s}.step:before{content:counter(s,decimal-leading-zero);display:block;font:400 26px/1 var(--display);background:var(--orange);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:10px}
+.pt-btn{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:22px 20px 18px;border-radius:24px;border:0;cursor:pointer;color:#160700;background:var(--orange);box-shadow:0 18px 44px -16px rgba(255,122,0,.75),inset 0 1px 0 rgba(255,255,255,.35);text-align:center;font:inherit;position:relative;overflow:hidden}
+.pt-btn::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-100%);animation:ptBr 4.5s ease-in-out infinite}
+@keyframes ptBr{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.pt-btn::after{display:none}}
+.pt-k{font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;opacity:.75}
+.pt-btn b{font:400 clamp(15px,4.4vw,26px)/1.3 var(--display);text-transform:uppercase;max-width:100%;overflow-wrap:break-word}
+.pt-ch{width:12px;height:12px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-top:4px;transition:transform .25s}
+.pt-btn[aria-expanded="true"] .pt-ch{transform:rotate(-135deg);margin-top:10px}
+#participacao{padding-top:26px;padding-bottom:26px}
+#participacao.pt-in{grid-column:1/-1;padding:10px 0 8px;background:none;width:0;min-width:100%}#participacao.pt-in>.wrap{padding:0;max-width:none}
+.pt-lead{color:var(--muted);text-align:center;margin:18px auto 0;max-width:560px}
+.pt-grid{display:grid;gap:16px;margin-top:20px}@media(min-width:900px){.pt-grid{grid-template-columns:repeat(3,1fr)}}
+.pt-c{position:relative;border-radius:22px;padding:30px 22px 22px;background:#141416;border:1px solid var(--line);display:flex;flex-direction:column}
+.pt-c.destaque{background:radial-gradient(120% 70% at 0% 0%,rgba(255,122,0,.24),transparent 60%),#16110c;border-color:rgba(255,122,0,.5)}
+.pt-c.prata{background:linear-gradient(135deg,#f4f5f7 0%,#c9ccd2 28%,#eef0f3 52%,#aeb2b9 78%,#e3e5e9 100%);border:0;color:#111}
+.pt-selo{position:absolute;top:0;left:22px;transform:translateY(-50%);padding:5px 10px;border-radius:7px;font-size:11.5px;font-weight:800;background:var(--orange);color:#160700}
+.pt-c.prata .pt-selo{background:#111;color:#fff}
+.pt-mk{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;opacity:.85}.pt-mk img{width:22px;height:22px;object-fit:contain}
+.pt-c h3{font:800 clamp(22px,6vw,28px)/1.15 var(--body);margin:12px 0 10px}
+.pt-c.destaque h3{background:var(--orange);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pt-c>p{color:var(--muted);font-size:14.5px;line-height:1.5}.pt-c.prata>p{color:#3a3d44}
+.pt-c ul{list-style:none;margin:16px 0 0;padding:16px 0 0;border-top:1px solid rgba(255,255,255,.1);display:grid;gap:8px;font-size:14.5px}
+.pt-c.prata ul{border-top-color:rgba(0,0,0,.15)}
+.pt-c li{position:relative;padding-left:16px}.pt-c li::before{content:"";position:absolute;left:2px;top:.6em;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75}
+.pt-pr{margin-top:18px;font:800 26px/1 var(--body)}.pt-pr small{font-size:13px;font-weight:600;opacity:.7;margin-left:6px}
+.pt-go{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:20px;padding:15px 18px;border-radius:999px;font-weight:800;font-size:15px;text-decoration:none;background:#f4f4f6;color:#111}
+.pt-c.destaque .pt-go{background:var(--orange);color:#160700}.pt-c.prata .pt-go{background:#111;color:#fff}
+.pt-go svg{width:18px;height:18px}
+.pt-nota{margin-top:12px;text-align:center;font-size:12px;color:var(--muted)}.pt-c.prata .pt-nota{color:#4a4d55}
 .car-t{text-align:center;text-transform:uppercase;font-size:clamp(17px,4.9vw,34px)!important;line-height:1.3!important;padding:0 18px;overflow-wrap:break-word}
 #carrossel{padding-top:34px;padding-bottom:34px;overflow:hidden;min-width:0;max-width:100%}
 #carrossel.car-in{grid-column:1/-1;padding:18px 0 8px;background:none;margin:0 -20px;max-width:none;width:0;min-width:calc(100% + 40px)}#carrossel.car-in>.wrap{max-width:none;padding:0}
@@ -208,6 +237,11 @@ html{overflow-x:hidden}
   <h2 class="h2 car-t" id="carT"></h2>
 </div><div class="car" id="carBox"><div class="car-track" id="carTrack"></div></div></section>
 
+<section id="participacao" style="display:none" aria-label="Sua marca na nossa programação"><div class="wrap">
+  <button type="button" class="pt-btn" id="ptBtn" aria-expanded="false" aria-controls="ptBox"><span class="pt-k">Para empresas</span><b id="ptT"></b><span class="pt-ch" aria-hidden="true"></span></button>
+  <div class="pt-box" id="ptBox" hidden><p class="pt-lead" id="ptL"></p><div class="pt-grid" id="ptGrid"></div></div>
+</div></section>
+
 <section id="portfolio"><div class="wrap">
   <p class="eyebrow reveal">Portfólio</p>
   <h2 class="h2 reveal">Produções que já estão no ar</h2>
@@ -333,7 +367,7 @@ html{overflow-x:hidden}
     LP_PF = L.showPortfolio !== false; var pfS = document.getElementById('portfolio'); if (pfS && !LP_PF) pfS.style.display = 'none';
     set('heroTxt', hero.sub); set('svcT', L.svcTitle); set('svcL', L.svcLead); set('pkT', L.prodTitle); set('pkL', L.prodLead); set('orcT', L.orcTitle); set('orcL', L.orcLead);
     var svcs = pr.items.filter(function (x) { return x && x.name; });
-    var estN = document.getElementById('estrutura'); if (estN && estN.parentNode) estN.parentNode.removeChild(estN); var carN0 = document.getElementById('carrossel'); if (carN0 && carN0.parentNode) carN0.parentNode.removeChild(carN0);
+    var estN = document.getElementById('estrutura'); if (estN && estN.parentNode) estN.parentNode.removeChild(estN); var carN0 = document.getElementById('carrossel'); if (carN0 && carN0.parentNode) carN0.parentNode.removeChild(carN0); var ptN0 = document.getElementById('participacao'); if (ptN0 && ptN0.parentNode) ptN0.parentNode.removeChild(ptN0);
     document.getElementById('svcGrid').innerHTML = svcs.map(function (x) {
       var pz = show && (+x.p1 || +x.p2 || +x.p4) ? '<span class="hrs">' + (+x.p1 ? '<span><small>1 hora</small>' + brl(x.p1) + '</span>' : '') + '<span><small>2 horas</small>' + brl(x.p2) + '</span><span><small>4 horas</small>' + brl(x.p4) + '</span></span>' : '<b>Sob consulta</b>';
       return '<article class="card pk reveal"><div class="ic">' + svg(PR_IC[x.id] || 'film') + '</div><h3>' + esc(x.name) + '</h3><p>' + esc(x.sub || '') + '</p><ul>' + lines(x.incl).map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul><div class="price">' + pz + '<a href="#orcamento" data-svc="' + esc(x.name) + '">Pedir orçamento</a></div></article>';
@@ -342,6 +376,7 @@ html{overflow-x:hidden}
     var gr = document.getElementById('svcGrid'), c1 = gr.children[0];
     if (estN) { estN.classList.add('est-in'); if (c1 && c1.nextSibling) gr.insertBefore(estN, c1.nextSibling); else gr.appendChild(estN); }
     if (carN0) { if (estN && estN.parentNode) { carN0.classList.add('car-in'); estN.parentNode.insertBefore(carN0, estN.nextSibling); } else { var pfS0 = document.getElementById('portfolio'); pfS0.parentNode.insertBefore(carN0, pfS0); } }
+    if (ptN0) { var antes = carN0 && carN0.parentNode ? carN0 : estN; if (antes && antes.parentNode && antes.parentNode.id === 'svcGrid') { ptN0.classList.add('pt-in'); antes.parentNode.insertBefore(ptN0, antes.nextSibling); } else { var pfS1 = document.getElementById('portfolio'); pfS1.parentNode.insertBefore(ptN0, pfS1); } }
     var pls = (pr.planos || []).filter(function (x) { return x && x.name; });
     document.getElementById('planos').style.display = pls.length ? '' : 'none';
     document.getElementById('plGrid').innerHTML = pls.map(function (pl) {
@@ -470,6 +505,33 @@ html{overflow-x:hidden}
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { msg('Link copiado. É só colar e enviar.'); }, function () { abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url)); }); return; }
     abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url));
   });
+  /* PARTICIPAÇÃO: "Sua marca na nossa programação" (editado na aba Pacotes → PARTICIPAÇÃO do painel) */
+  function ptRender(c) {
+    var sec = document.getElementById('participacao'); if (!sec) return;
+    var P = (c && c.participacao) || {}, L = (P.pacotes || []).filter(function (x) { return x && x.nome; });
+    if (!P.on || !L.length) { sec.style.display = 'none'; return; }
+    sec.style.display = '';
+    document.getElementById('ptT').textContent = P.titulo || 'SUA MARCA NA NOSSA PROGRAMAÇÃO!';
+    var lead = document.getElementById('ptL'); lead.textContent = P.lead || ''; lead.style.display = P.lead ? '' : 'none';
+    var logo = '/img/marca-simbolo.webp', waIc = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 13.9c-.2.6-1.3 1.2-1.8 1.3-.5 0-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.1 1.4z"/></svg>';
+    document.getElementById('ptGrid').innerHTML = L.map(function (x) {
+      var est = ['destaque', 'escuro', 'prata'].indexOf(x.estilo) > -1 ? x.estilo : 'escuro';
+      var it = String(x.itens || '').split(/\n+/).map(function (y) { return y.trim(); }).filter(Boolean);
+      var pr = P.showPrice && x.preco ? '<div class="pt-pr">' + esc(x.preco) + (x.periodo ? '<small>' + esc(x.periodo) + '</small>' : '') + '</div>' : '';
+      return '<article class="pt-c ' + est + '">' + (x.selo ? '<span class="pt-selo">' + esc(x.selo) + '</span>' : '') +
+        '<div class="pt-mk"><img src="' + logo + '" alt="">Televisão Studio</div><h3>' + esc(x.nome) + '</h3>' + (x.desc ? '<p>' + esc(x.desc) + '</p>' : '') +
+        (it.length ? '<ul>' + it.map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul>' : '') + pr +
+        '<a class="pt-go" href="#orcamento" data-pt="' + esc(x.nome) + '">' + waIc + 'Quero este formato</a>' +
+        '<p class="pt-nota">' + (pr ? 'Datas e condições pelo WhatsApp.' : 'Valores e datas sob consulta pelo WhatsApp.') + '</p></article>';
+    }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#ptBtn');
+    if (b) { var box = document.getElementById('ptBox'), ab = box.hidden; box.hidden = !ab; b.setAttribute('aria-expanded', ab ? 'true' : 'false'); if (ab) { trk('participacao'); setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); } return; }
+    var g = e.target.closest && e.target.closest('[data-pt]'); if (!g) return;
+    var msg = 'Olá! Tenho interesse em divulgar minha marca na programação.\nFormato: ' + g.getAttribute('data-pt');
+    if (WA) { e.preventDefault(); trk('whatsapp'); abreApp('https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent(msg)); }
+  });
   /* CARROSSEL: vídeos, fotos e espaços à venda passando sem parar (ligado/desligado na aba Pacotes do painel) */
   var carObs = null;
   function carRender(c) {
@@ -529,6 +591,7 @@ html{overflow-x:hidden}
     }).join('');
     pvBindLP();
     carRender(c);
+    ptRender(c);
     var tour = ((c && c.studios) || []).filter(function (x) { return x.fileKind === 'video' && media(x.file); })[0];
     var hv = document.getElementById('heroVid');
     if (tour && getComputedStyle(hv).display !== 'none' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { hv.src = media(tour.file); hv.play && hv.play().catch(function () {}); }

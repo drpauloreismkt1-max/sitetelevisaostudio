@@ -762,15 +762,65 @@ window.TVS_PANEL_START = function () {
   }
   document.addEventListener('change', function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-car-on')) carSalvar(e.target.checked); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-car-save]')) carSalvar(null); });
+  /* ---------- PARTICIPAÇÃO: "Sua marca na nossa programação" na landing page ---------- */
+  var PART_DEF = { on: false, showPrice: false, titulo: 'SUA MARCA NA NOSSA PROGRAMAÇÃO!', lead: 'Escolha como a sua marca entra na programação da Televisão Studio. Todos os formatos geram conteúdo para a TV e para as redes.', pacotes: [
+    { id: 'p1', estilo: 'destaque', selo: 'Mais procurado', nome: 'Convidado', desc: 'Você grava com a gente, conta como a sua empresa funciona e sai com o conteúdo do mês pronto.', itens: 'Entrevista exibida na programação da TV\nCortes verticais para as redes sociais\nFotos do dia da gravação', preco: '', periodo: '' },
+    { id: 'p2', estilo: 'escuro', selo: '', nome: 'Patrocinador do programa', desc: 'A sua marca apresenta um programa da Televisão Studio, com menção durante a conversa.', itens: 'Menção da marca durante o programa\nMarca na abertura e no encerramento\nMarca nos cortes do programa', preco: '', periodo: '' },
+    { id: 'p3', estilo: 'prata', selo: 'Exclusivo', nome: 'Patrocinador da temporada', desc: 'A sua marca acompanha todos os programas da temporada e é a única do seu segmento.', itens: 'Exclusividade de segmento\nPresença em todos os programas da temporada\nPresença nos posts de divulgação', preco: '', periodo: '' }] };
+  function partData() {
+    if (!ST.partD) { var c0 = ST.content && ST.content.participacao; ST.partD = JSON.parse(JSON.stringify(c0 && c0.pacotes ? c0 : PART_DEF)); }
+    return ST.partD;
+  }
+  function partPanel() {
+    var D = partData(), ES = [['destaque', 'Destaque (laranja)'], ['escuro', 'Escuro'], ['prata', 'Prateado']];
+    var sw = function (k, on, t1, t0, d1, d0) { return '<label class="car-sw"><input type="checkbox" data-part-k="' + k + '"' + (on ? ' checked' : '') + '><span class="car-tg" aria-hidden="true"></span><span><b>' + (on ? t1 : t0) + '</b><small>' + (on ? d1 : d0) + '</small></span></label>'; };
+    var f = function (i, k, lab, v, o) { o = o || {}; return '<label class="pk-f"' + (o.full ? ' style="flex:1 1 100%"' : '') + '><span>' + lab + '</span>' + (o.area ? '<textarea data-part-i="' + i + '" data-part-f="' + k + '" rows="' + (o.rows || 3) + '" maxlength="' + (o.max || 600) + '">' + esc(v || '') + '</textarea>' : '<input data-part-i="' + i + '" data-part-f="' + k + '" maxlength="' + (o.max || 60) + '" value="' + esc(v || '') + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>') + '</label>'; };
+    var h = '<div class="pk-box car-cfg"><h3>PARTICIPAÇÃO na landing page</h3>' +
+      sw('on', D.on, 'Ligado', 'Desligado', 'O botão “' + esc(D.titulo) + '” aparece na landing page, logo depois do carrossel.', 'Não aparece na landing page.') +
+      sw('showPrice', D.showPrice, 'Mostrando preços', 'Sem preços', 'Cada formato mostra o preço que estiver preenchido.', 'Os formatos aparecem com “Valores sob consulta pelo WhatsApp”.') +
+      '<div class="pk-row">' + f(-1, 'titulo', 'Texto do botão na landing page', D.titulo, { full: 1, max: 90 }) + f(-1, 'lead', 'Frase de apresentação (opcional)', D.lead, { full: 1, area: 1, rows: 2, max: 240 }) + '</div>' +
+      '<p class="hint">Ao tocar em “Quero este formato”, o cliente vai para o WhatsApp com a mensagem “Tenho interesse em divulgar minha marca na programação” e o nome do formato.</p></div>';
+    h += D.pacotes.map(function (x, i) {
+      return '<div class="pk-box part-ed part-' + esc(x.estilo) + '"><div class="part-ed-h"><h3>' + (i + 1) + '. ' + esc(x.nome || 'Novo formato') + '</h3><div class="acts">' +
+        '<button class="icon-btn" data-part-mv="-1" data-i="' + i + '" aria-label="Subir"' + (i === 0 ? ' disabled' : '') + '>' + ico('up') + '</button>' +
+        '<button class="icon-btn" data-part-mv="1" data-i="' + i + '" aria-label="Descer"' + (i === D.pacotes.length - 1 ? ' disabled' : '') + '>' + ico('down') + '</button>' +
+        '<button class="icon-btn danger" data-part-del="' + i + '" aria-label="Apagar formato">' + ico('trash') + '</button></div></div>' +
+        '<div class="pk-row"><label class="pk-f"><span>Estilo do cartão</span><select data-part-i="' + i + '" data-part-f="estilo">' + ES.map(function (e) { return '<option value="' + e[0] + '"' + (x.estilo === e[0] ? ' selected' : '') + '>' + e[1] + '</option>'; }).join('') + '</select></label>' +
+        f(i, 'selo', 'Selo (opcional)', x.selo, { max: 30, ph: 'Ex.: Mais procurado, Exclusivo' }) + '</div>' +
+        '<div class="pk-row">' + f(i, 'nome', 'Nome do formato', x.nome, { full: 1, max: 60 }) + f(i, 'desc', 'Descrição', x.desc, { full: 1, area: 1, rows: 3, max: 240 }) + f(i, 'itens', 'O que inclui (um por linha)', x.itens, { full: 1, area: 1, rows: 4, max: 600 }) + '</div>' +
+        '<div class="pk-row">' + f(i, 'preco', 'Preço (opcional)', x.preco, { max: 30, ph: 'Ex.: R$ 1.500' }) + f(i, 'periodo', 'Complemento do preço', x.periodo, { max: 40, ph: 'Ex.: por programa, por mês' }) + '</div></div>';
+    }).join('');
+    return h + '<div class="part-bar"><button class="btn btn-ghost" data-part-add>+ Adicionar formato</button><button class="btn btn-primary" data-part-save>Salvar participação</button></div>';
+  }
+  function partLer() {
+    var D = partData();
+    document.querySelectorAll('[data-part-f]').forEach(function (el) { var i = +el.getAttribute('data-part-i'), k = el.getAttribute('data-part-f'); if (i < 0) D[k] = el.value; else if (D.pacotes[i]) D.pacotes[i][k] = el.value; });
+    document.querySelectorAll('[data-part-k]').forEach(function (el) { D[el.getAttribute('data-part-k')] = el.checked; });
+    return D;
+  }
+  function partSalvar() {
+    var D = partLer();
+    return api({ action: 'part_save', data: JSON.stringify(D) }).then(function (j) { ST.partD = null; toast(j.msg || 'Salvo.'); render(); }).catch(function (er) { toast(er.message, true); });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-part-k')) partSalvar(); });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var b;
+    if (e.target.closest('[data-part-save]')) { partSalvar(); return; }
+    if (e.target.closest('[data-part-add]')) { var D = partLer(); D.pacotes.push({ id: 'p' + Date.now().toString(36), estilo: 'escuro', selo: '', nome: 'Novo formato', desc: '', itens: '', preco: '', periodo: '' }); render(); return; }
+    if ((b = e.target.closest('[data-part-del]'))) { if (!armed(b)) return; var D2 = partLer(); D2.pacotes.splice(+b.getAttribute('data-part-del'), 1); render(); toast('Formato removido. Toque em “Salvar participação” para confirmar.'); return; }
+    if ((b = e.target.closest('[data-part-mv]'))) { var D3 = partLer(), i = +b.getAttribute('data-i'), j = i + +b.getAttribute('data-part-mv'); if (j < 0 || j >= D3.pacotes.length) return; var t = D3.pacotes[i]; D3.pacotes[i] = D3.pacotes[j]; D3.pacotes[j] = t; render(); }
+  });
   function renderPacotes() {
     var D = pkDraft(), w = ST.pk, h = ''; if (D.pacotes && D.pacotes.sp && D.pacotes.sp.on) spLogo();
     h += '<div class="work-head"><h1>Pacotes</h1></div><p class="work-lead">Monte e baixe as propostas comerciais da Televisão Studio. Todos os valores e textos são editáveis, e a prévia da proposta muda na hora. Toque em “Salvar alterações” para guardar.</p>' +
       '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Espaço Publicitário</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
       '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>CRIATIVO STUDIO</b><small>Gravação de 1h, 2h ou 4h + cortes para redes sociais</small></button>' +
       '<button data-pk-w="contrato" aria-pressed="' + (w === 'contrato') + '"><b>Contrato</b><small>Contrato de veiculação com os dados do anunciante</small></button>' +
-      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button><button data-pk-w="tabela" aria-pressed="' + (w === 'tabela') + '"><b>Tabela sugerida</b><small>Preços de referência do mercado de Goiânia para o Studio</small></button><button data-pk-w="carrossel" aria-pressed="' + (w === 'carrossel') + '"><b>CARROSSEL</b><small>Vídeos e espaços à venda em movimento na landing page</small></button></div>';
+      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button><button data-pk-w="tabela" aria-pressed="' + (w === 'tabela') + '"><b>Tabela sugerida</b><small>Preços de referência do mercado de Goiânia para o Studio</small></button><button data-pk-w="carrossel" aria-pressed="' + (w === 'carrossel') + '"><b>CARROSSEL</b><small>Vídeos e espaços à venda em movimento na landing page</small></button><button data-pk-w="participacao" aria-pressed="' + (w === 'participacao') + '"><b>PARTICIPAÇÃO</b><small>Formatos para a marca do cliente entrar na programação</small></button></div>';
     if (w === 'studio') return h + lpPanel();
     if (w === 'carrossel') return h + carPanel();
+    if (w === 'participacao') return h + partPanel();
     if (w === 'tabela') return h + tabelaPanel();
     var f = '';
     if (w === 'contrato') f = ctrPanel(); else {

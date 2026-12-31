@@ -1873,7 +1873,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   /* ---------- Servidor (api.php): quando o portal está hospedado com o servidor ---------- */
   var SRV = { can: /^https?:$/.test(location.protocol) && !/claude/i.test(location.hostname), on: false, admin: false, local: false, tok: '', rev: 0, account: null, uploadMax: 0, timer: 0, busy: false, again: false, ready: null };
   try { SRV.tok = localStorage.getItem('tvs_tok') || ''; } catch (e) {}
-  var PUBK = ['settings', 'institucional', 'stories', 'commercials', 'programs', 'studioplus', 'videos', 'studios', 'carrossel', 'carrosselCfg', 'news', 'socials', 'grade', 'gradeWeek', 'highlights', 'poll', 'pollVotes', 'comments', 'expediente', 'live', 'tv'];
+  var PUBK = ['settings', 'institucional', 'stories', 'commercials', 'programs', 'studioplus', 'videos', 'studios', 'carrossel', 'carrosselCfg', 'participacao', 'news', 'socials', 'grade', 'gradeWeek', 'highlights', 'poll', 'pollVotes', 'comments', 'expediente', 'live', 'tv'];
   function ser(o) {
     return JSON.stringify(o, function (k, v) {
       if (typeof v !== 'string') return v;
@@ -2240,6 +2240,13 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
         if (!hd || typeof hd !== 'object' || !hd.numero || JSON.stringify(hd).length > 60000) fail('Contrato inválido.');
         c.contratos = (c.contratos || []).filter(function (x) { return x.numero !== hd.numero; }); c.contratos.unshift(hd); c.contratos = c.contratos.slice(0, 50);
         c.propContrato = Object.assign({}, c.propContrato || {}, { contratada: hd.contratada }); save(); return out({ msg: 'Contrato registrado.' });
+      }
+      if (a === 'part_save') { // PARTICIPAÇÃO: formatos de divulgação da marca na programação (landing page)
+        var pdx = null; try { pdx = JSON.parse(get('data') || 'null'); } catch (e) {}
+        if (!pdx || typeof pdx !== 'object' || !Array.isArray(pdx.pacotes) || JSON.stringify(pdx).length > 60000) fail('Dados da participação inválidos.');
+        c.participacao = { on: !!pdx.on, showPrice: !!pdx.showPrice, titulo: text(pdx.titulo, 90) || 'SUA MARCA NA NOSSA PROGRAMAÇÃO!', lead: text(pdx.lead, 240),
+          pacotes: pdx.pacotes.slice(0, 8).map(function (x) { return { id: text(x.id, 20) || id(), estilo: ['destaque', 'escuro', 'prata'].indexOf(x.estilo) > -1 ? x.estilo : 'escuro', selo: text(x.selo, 30), nome: text(x.nome, 60), desc: text(x.desc, 240), itens: text(x.itens, 600), preco: text(x.preco, 30), periodo: text(x.periodo, 40) }; }).filter(function (x) { return x.nome; }) };
+        save(); return out({ msg: 'Participação salva.' });
       }
       if (a === 'car_cfg') { // CARROSSEL da landing page: ligar/desligar e título
         c.carrosselCfg = { on: get('on') === '1', titulo: text(get('titulo'), 90) || 'GRAVE SEUS SONHOS E FORTALEÇA SUA MARCA!' };
@@ -2864,7 +2871,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = '416806758c', PAINEL_CSS_V = 'b953907db3', painelSt = 0, painelCb = [];
+  var PAINEL_V = 'a8b0904994', PAINEL_CSS_V = '7b00bb45b8', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {

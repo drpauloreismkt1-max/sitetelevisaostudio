@@ -1381,3 +1381,8 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .car-sw b{display:block;font-size:15px}.car-sw small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .car-head{margin-top:22px}.car-head h2{font-size:18px;margin:0}
 .mini .car-ph{background:linear-gradient(135deg,#ffb300,#ff7a00 48%,#ff3d00);color:#160700;font-weight:800;font-size:10px;line-height:1.15;text-align:center;padding:4px;display:grid;place-items:center}
+/* PARTICIPAÇÃO */
+.part-ed-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.part-ed-h h3{margin:0}.part-ed-h .acts{display:flex;gap:6px}
+.part-ed.part-destaque{border-color:rgba(255,122,0,.55)}.part-ed.part-prata{border-color:rgba(220,222,228,.55)}
+.part-ed select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:inherit;font:inherit;font-size:15px}
+.part-bar{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 30px}.part-bar .btn{flex:1 1 200px}
