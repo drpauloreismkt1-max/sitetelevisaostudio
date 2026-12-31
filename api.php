@@ -1471,6 +1471,52 @@ switch ($a) {
 
 
   /* ---------- Agentes de IA: entregam rascunhos na fila do painel ---------- */
+  case 'vid_pendentes':
+  case 'vid_chunk':
+  case 'vid_trocar':
+    // Equipe de vídeo: troca vídeos pesados (iPhone/câmera) por versões leves .mp4 que abrem rápido. O original fica guardado.
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    $vidRx = '~^uploads/\d{4}-\d{2}/[a-f0-9]{16,40}\.(mov|mp4|m4v|webm)$~i';
+    if ($a === 'vid_pendentes') {
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $achou = [];
+      $walk = function ($o) use (&$walk, &$achou, $vidRx) { if (is_array($o)) { foreach ($o as $v) $walk($v); } elseif (is_string($o) && preg_match($vidRx, $o) && !isset($achou[$o])) $achou[$o] = 1; };
+      if (is_array($st)) $walk($st['content'] ?? []);
+      $L = []; foreach (array_keys($achou) as $f) { $fp = __DIR__ . '/' . $f; if (!is_file($fp)) continue; $L[] = ['path' => $f, 'bytes' => filesize($fp), 'url' => 'https://portaltelevisaostudio.com.br/' . $f]; }
+      $ff = function_exists('shell_exec') ? trim((string)@shell_exec('command -v ffmpeg 2>/dev/null')) : '';
+      out(['ok' => true, 'pendentes' => $L, 'ffmpegNoServidor' => $ff !== '']);
+    }
+    $orig = (string)($_POST['path'] ?? '');
+    if (!preg_match($vidRx, $orig) || !is_file(__DIR__ . '/' . $orig)) fail('Vídeo original não encontrado.');
+    $id = substr(hash('sha256', $orig), 0, 32); $dir = "$D/partes/v$id";
+    if ($a === 'vid_chunk') {
+      $idx = (int)($_POST['index'] ?? -1); $cnt = (int)($_POST['count'] ?? 0);
+      if ($cnt < 1 || $cnt > 200 || $idx < 0 || $idx >= $cnt) fail('Envio inválido.');
+      $f = $_FILES['chunk'] ?? null;
+      if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || $f['size'] > 2 * 1048576) fail('Uma parte não chegou.');
+      if (!is_dir($dir)) @mkdir($dir, 0755, true); @file_put_contents("$dir/count", (string)$cnt);
+      if (!move_uploaded_file($f['tmp_name'], "$dir/$idx.part")) fail('Não foi possível salvar a parte.', 500);
+      out(['ok' => true]);
+    }
+    // vid_trocar: junta as partes, confere que é MP4 e troca a referência em todo o conteúdo
+    $cnt = (int)@file_get_contents("$dir/count"); $clean = function () use ($dir) { foreach (glob("$dir/*") ?: [] as $x) @unlink($x); @rmdir($dir); };
+    if ($cnt < 1) fail('Envio não encontrado.');
+    for ($i = 0; $i < $cnt; $i++) if (!is_file("$dir/$i.part")) { $clean(); fail('Faltou uma parte.'); }
+    $novo = preg_replace('~\.(mov|mp4|m4v|webm)$~i', '-w.mp4', $orig); $tmp = __DIR__ . '/' . $novo . '.tmp'; $out = fopen($tmp, 'wb');
+    for ($i = 0; $i < $cnt; $i++) { $in = fopen("$dir/$i.part", 'rb'); stream_copy_to_stream($in, $out); fclose($in); } fclose($out); $clean();
+    $h = (string)file_get_contents($tmp, false, null, 4, 4); $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: '';
+    if ($h !== 'ftyp' || !in_array($mime, ['video/mp4', 'video/quicktime', 'application/octet-stream'], true) || filesize($tmp) < 10000) { @unlink($tmp); fail('O arquivo enviado não é um MP4 válido.'); }
+    if (!@rename($tmp, __DIR__ . '/' . $novo)) { @unlink($tmp); fail('Não foi possível salvar o vídeo leve.', 500); }
+    @chmod(__DIR__ . '/' . $novo, 0644);
+    $res = locked(function () use ($orig, $novo) {
+      $troca = function ($o) use (&$troca, $orig, $novo, &$n) { if (is_array($o)) { foreach ($o as $k2 => $v) $o[$k2] = $troca($v); return $o; } if ($o === $orig) { $n++; return $novo; } return $o; };
+      $n = 0; $st = json_decode((string)(rdRaw('estado') ?? 'null'), true);
+      if (is_array($st) && isset($st['content'])) { $st['content'] = $troca($st['content']); wr('estado', $st); }
+      $pb = rd('publico') ?: []; if ($pb) { $pb = $troca($pb); wr('publico', $pb); }
+      $rv = $n ? bump() : 0; return ['n' => $n, 'rev' => $rv];
+    });
+    out(['ok' => true, 'novo' => $novo, 'trocas' => $res['n'], 'antes' => filesize(__DIR__ . '/' . $orig), 'depois' => filesize(__DIR__ . '/' . $novo)]);
+
   case 'arte_renomear':
     // dá nome novo às capas SVG do portal já recoloridas, para o celular do leitor não mostrar a versão antiga guardada (cache)
     $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
