@@ -114,8 +114,10 @@ window.TVS_PANEL_START = function () {
         { type: 'media', name: 'file', accept: 'both', label: 'Foto ou vídeo do story', ori: 'v', required: true },
         { type: 'text', name: 'caption', label: 'Legenda (opcional)', max: 120 },
         { type: 'seg', name: 'duration', label: 'Fica no ar por', opts: [['24', '24 horas'], ['48', '2 dias'], ['72', '3 dias'], ['168', '7 dias'], ['0', 'Sempre']], def: '24' },
-        { type: 'url', name: 'link', label: 'Botão com link (opcional)', hint: 'Ex.: link do WhatsApp, de um vídeo ou de uma promoção.' },
-        { type: 'text', name: 'linkText', label: 'Texto do botão', max: 30, ph: 'Saiba mais', showIf: function (v) { return !!v.link; } },
+        { type: 'chktext', name: 'link', chk: 'useLink', chkDef: '', label: 'Link do site', inputType: 'url', ph: 'https://...', hint: 'Marque a caixinha para o botão do link aparecer no story.' },
+        { type: 'text', name: 'linkText', label: 'Nome do botão do link (opcional)', max: 30, ph: 'Saiba mais', hint: 'Se deixar em branco, o botão fica “Saiba mais”.' },
+        { type: 'chktext', name: 'wa', chk: 'useWa', chkDef: '1', defFn: waPadrao, label: 'WhatsApp', inputType: 'tel', ph: '(62) 99999-9999', hint: 'Já vem com o WhatsApp do portal. Em anúncio de cliente, troque pelo número dele. Desmarque a caixinha para não mostrar o botão.' },
+        { type: 'text', name: 'waText', label: 'Nome do botão do WhatsApp (opcional)', max: 30, ph: 'Chamar no WhatsApp', hint: 'Se deixar em branco, o botão fica “Chamar no WhatsApp”.' },
         { type: 'check', name: 'renew', label: 'Republicar agora (volta para o início e conta o prazo de novo)', editOnly: true }
       ]
     },
@@ -126,8 +128,10 @@ window.TVS_PANEL_START = function () {
         { type: 'media', name: 'file', accept: 'both', label: 'Foto ou vídeo do story (até 3 minutos)', ori: 'v', required: true },
         { type: 'text', name: 'caption', label: 'Legenda (opcional)', max: 120 },
         { type: 'seg', name: 'duration', label: 'Fica no ar por', opts: [['12', '12 horas'], ['24', '24 horas'], ['36', '36 horas'], ['48', '48 horas'], ['0', 'Fixo']], def: '24' },
-        { type: 'url', name: 'link', label: 'Link do anunciante (opcional)', hint: 'Aparece um botão no story que leva o cliente para a página do anunciante: site, Instagram, WhatsApp ou loja.' },
-        { type: 'text', name: 'linkText', label: 'Nome do botão do link', max: 30, ph: 'Ex.: Conheça a loja', hint: 'É o que aparece escrito no botão. Se deixar em branco, fica “Saiba mais”.' },
+        { type: 'chktext', name: 'link', chk: 'useLink', chkDef: '', label: 'Link do site', inputType: 'url', ph: 'https://...', hint: 'Marque a caixinha para o botão do link aparecer no story.' },
+        { type: 'text', name: 'linkText', label: 'Nome do botão do link (opcional)', max: 30, ph: 'Saiba mais', hint: 'Se deixar em branco, o botão fica “Saiba mais”.' },
+        { type: 'chktext', name: 'wa', chk: 'useWa', chkDef: '1', defFn: waPadrao, label: 'WhatsApp', inputType: 'tel', ph: '(62) 99999-9999', hint: 'Já vem com o WhatsApp do portal. Em anúncio de cliente, troque pelo número dele. Desmarque a caixinha para não mostrar o botão.' },
+        { type: 'text', name: 'waText', label: 'Nome do botão do WhatsApp (opcional)', max: 30, ph: 'Chamar no WhatsApp', hint: 'Se deixar em branco, o botão fica “Chamar no WhatsApp”.' },
         { type: 'check', name: 'portal', label: 'Postar também nos stories do portal' },
         { type: 'check', name: 'renew', label: 'Republicar agora (volta para o início e conta o prazo de novo)', editOnly: true }
       ]
@@ -825,6 +829,7 @@ window.TVS_PANEL_START = function () {
     if ((b = e.target.closest('[data-part-del]'))) { if (!armed(b)) return; var D2 = partLer(); D2.pacotes.splice(+b.getAttribute('data-part-del'), 1); render(); toast('Formato removido. Toque em “Salvar participação” para confirmar.'); return; }
     if ((b = e.target.closest('[data-part-mv]'))) { var D3 = partLer(), i = +b.getAttribute('data-i'), j = i + +b.getAttribute('data-part-mv'); if (j < 0 || j >= D3.pacotes.length) return; var t = D3.pacotes[i]; D3.pacotes[i] = D3.pacotes[j]; D3.pacotes[j] = t; render(); }
   });
+  function waPadrao() { var d = String((ST.content && ST.content.settings && ST.content.settings.whatsapp) || '').replace(/\D/g, ''); if (d.length < 10 || /^(55)?11999990000$/.test(d)) d = '62994678645'; d = d.replace(/^55(?=\d{10,11}$)/, ''); return d.length === 11 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7) : d.length === 10 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6) : d; }
   /* ---------- STORIES da landing page (com colaboradores que só veem esta página) ---------- */
   function lpsPage() {
     var L = ST.content.lpstories || [], t = Math.floor(Date.now() / 1000), noAr = L.filter(function (x) { return !x.expires || x.expires > t; }).length;
@@ -4120,7 +4125,7 @@ window.TVS_PANEL_START = function () {
     if (col === 'news') return '<span class="tag">' + esc(({ cidade: 'Cidade', politica: 'Política', economia: 'Economia', esportes: 'Esportes', entretenimento: 'Entretenimento', saude: 'Saúde', horoscopo: 'Horóscopo', internacional: 'Internacional' })[it.ed] || 'Notícia') + '</span>' + (it.plantao ? '<span class="tag off">Plantão</span>' : '') + (it.sponsored ? '<span class="tag">Matéria publicitária</span>' : '') + esc([it.file ? 'com foto' : 'sem foto', it.video ? 'com vídeo' : '', it.created ? fmtDate(it.created) : ''].filter(Boolean).join(' · '));
     if (col === 'lpstories') {
       var l2 = it.expires ? left(it.expires) : 'fixo';
-      return (l2 === null ? '<span class="tag off">Fora do ar</span>' : '<span class="tag">' + (it.expires ? 'Sai do ar em ' + l2 : 'Fixo') + '</span>') + (it.portal ? '<span class="tag">Também no portal</span>' : '') + (it.link ? '<span class="tag">Com link</span>' : '') + esc(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
+      return (l2 === null ? '<span class="tag off">Fora do ar</span>' : '<span class="tag">' + (it.expires ? 'Sai do ar em ' + l2 : 'Fixo') + '</span>') + (it.portal ? '<span class="tag">Também no portal</span>' : '') + (it.link && it.useLink !== false ? '<span class="tag">Com link</span>' : '') + (it.useWa && it.wa ? '<span class="tag">WhatsApp</span>' : '') + esc(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
     }
     if (col === 'stories') {
       var l = it.expires ? left(it.expires) : 'fixo';
@@ -5055,6 +5060,7 @@ window.TVS_PANEL_START = function () {
       return '<label><input type="radio" name="' + fd.name + '" value="' + o[0] + '"' + (String(val) === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>'; }).join('') + '</div></div>';
     if (fd.type === 'select' && fd.name === 'advId') return advField(fd, val);
     if (fd.type === 'select') return '<div class="field" data-field="' + fd.name + '"><label for="f-' + fd.name + '">' + fd.label + '</label><select id="f-' + fd.name + '" name="' + fd.name + '">' + (fd.optsFn ? fd.optsFn() : fd.opts).map(function (o) { return '<option value="' + o[0] + '"' + (val === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+    if (fd.type === 'chktext') { var on = v[fd.chk] === '1'; return '<div class="field ck-field" data-field="' + fd.name + '"><label for="f-' + fd.name + '">' + fd.label + '</label><div class="ck-row"><label class="ck-box" title="Mostrar no story"><input type="checkbox" name="' + fd.chk + '" value="1"' + (on ? ' checked' : '') + ' aria-label="Mostrar ' + esc(fd.label) + ' no story"><span></span></label><input id="f-' + fd.name + '" name="' + fd.name + '" value="' + esc(val) + '" type="' + (fd.inputType === 'url' ? 'url' : 'text') + '"' + (fd.inputType === 'tel' ? ' inputmode="tel"' : ' inputmode="url"') + ' placeholder="' + esc(fd.ph || '') + '" maxlength="500"></div>' + (fd.hint ? '<p class="hint">' + fd.hint + '</p>' : '') + '</div>'; }
     if (fd.type === 'check') return '<div class="field" data-field="' + fd.name + '"><label class="check"><input type="checkbox" name="' + fd.name + '" value="1"' + (val === '1' || val === 'true' ? ' checked' : '') + '> ' + fd.label + '</label></div>';
     var hint = fd.hintFn ? fd.hintFn(v) : fd.hint;
     if (fd.type === 'textarea') return '<div class="field" data-field="' + fd.name + '"><label for="f-' + fd.name + '">' + fd.label + '</label><textarea id="f-' + fd.name + '" name="' + fd.name + '" maxlength="' + (fd.max || 500) + '">' + esc(val) + '</textarea></div>';
@@ -5067,6 +5073,7 @@ window.TVS_PANEL_START = function () {
     ST.fileKind = item ? item.fileKind : '';
     var v = {};
     cfg.fields.forEach(function (fd) { v[fd.name] = item && item[fd.name] != null ? String(item[fd.name]) : (fd.defFn ? fd.defFn() : (fd.def || '')); });
+    cfg.fields.forEach(function (fd) { if (!fd.chk) return; var iv = item ? item[fd.chk] : null; if (iv == null && item && fd.name === 'link') iv = item.link ? '1' : ''; v[fd.chk] = iv != null ? (iv === true || iv === '1' || iv === 'true' ? '1' : '') : (fd.chkDef || ''); });
     if (item && col === 'stories') v.duration = String(item.duration != null ? item.duration : 24);
     if (col === 'programs') { v.dur = item && item.dur ? window.TVS_TV.durTxt(item.dur) : ''; v.live = item && item.live ? '1' : ''; if (item && !item.source) v.source = 'youtube'; }
     if (col === 'studioplus') { v.dur = item && item.dur ? window.TVS_TV.durTxt(item.dur) : ''; v.horas = item && Array.isArray(item.horas) ? item.horas.join(', ') : ''; v.repetir = item && item.repetir === '0' ? '' : '1'; }

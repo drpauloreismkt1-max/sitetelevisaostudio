@@ -128,6 +128,8 @@ main{max-width:1180px;margin:0 auto;padding:0 var(--gutter);outline:none}
 .page-lead{color:var(--muted);margin-top:8px;max-width:62ch}
 
 /* ---------- Stories ---------- */
+.sv-btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.sv-btns .btn{flex:1 1 140px;max-width:260px}
+.sv-wa{background:#25D366;color:#062b14;font-weight:800;border:0}.sv-wa svg{width:18px;height:18px}
 .sts-ad{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 16px;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,rgba(255,179,0,.14),rgba(255,61,0,.1));border:1px solid rgba(255,122,0,.4);color:inherit;text-decoration:none}
 .sts-ad b{display:block;font:400 15px/1.3 var(--display);text-transform:uppercase}.sts-ad small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
 .sts-ad .sts-go{flex:none;padding:12px 16px;font-size:14px;pointer-events:none}.sts-ad .sts-go svg{width:18px;height:18px}
@@ -2184,6 +2186,13 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       v.src = src;
     });
   }
+  function stBotoes(it, get) { // botões do story: link do site e WhatsApp, cada um com a sua caixinha de marcar
+    it.useLink = !!get('useLink'); it.link = url(get('link')); it.linkText = text(get('linkText'), 30);
+    var w = String(get('wa') || '').replace(/\D/g, ''); if (w.length === 10 || w.length === 11) w = '55' + w;
+    it.useWa = !!get('useWa'); it.wa = /^\d{12,13}$/.test(w) ? w : ''; it.waText = text(get('waText'), 30);
+    if (it.useLink && !it.link) fail('Escreva o link do site (ex.: https://site.com.br) ou desmarque a caixinha do link.');
+    if (it.useWa && !it.wa) fail('Escreva o WhatsApp com DDD, ex.: (62) 99999-9999, ou desmarque a caixinha do WhatsApp.');
+  }
   function vidSeg(f) { // duração de um vídeo escolhido (em segundos); 0 se não der para ler
     return new Promise(function (res) {
       try {
@@ -2386,7 +2395,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           }).then(function (up) {
             if (up) { it.file = up.path; it.fileKind = up.kind; it.temp = !!up.temp; }
             if (!it.file) fail('Grave ou escolha uma foto ou vídeo para o story.');
-            it.caption = text(get('caption'), 120); it.link = url(get('link')); it.linkText = text(get('linkText'), 30); it.portal = !!get('portal'); it.source = 'upload'; it.orientation = 'v';
+            it.caption = text(get('caption'), 120); stBotoes(it, get); it.portal = !!get('portal'); it.source = 'upload'; it.orientation = 'v';
             var dur = parseInt(get('duration'), 10); if ([0, 12, 24, 36, 48].indexOf(dur) < 0) dur = 24;
             it.duration = dur; if (get('renew')) it.created = now();
             it.expires = dur ? it.created + dur * 3600 : 0;
@@ -2395,7 +2404,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           jobs = takeFile(get('file'), ['image', 'video']).then(function (up) {
             if (up) { it.file = up.path; it.fileKind = up.kind; it.temp = !!up.temp; }
             if (!it.file) fail('Escolha uma foto ou vídeo para o story.');
-            it.caption = text(get('caption'), 120); it.link = url(get('link')); it.linkText = text(get('linkText'), 30);
+            it.caption = text(get('caption'), 120); stBotoes(it, get);
             var dur = parseInt(get('duration'), 10); if ([0, 24, 48, 72, 168].indexOf(dur) < 0) dur = 24;
             it.duration = dur;
             if (get('renew')) it.created = now();
@@ -2899,7 +2908,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = 'a2e965adc6', PAINEL_CSS_V = 'f81a59f25b', painelSt = 0, painelCb = [];
+  var PAINEL_V = 'fc3363d21f', PAINEL_CSS_V = 'f5e6fa9a50', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {
@@ -3362,7 +3371,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     bars.forEach(function (b, j) { b.style.width = j < sv.i ? '100%' : '0'; });
     viewer.querySelector('.sv-head small').textContent = ago(s.created);
     var foot = viewer.querySelector('.sv-foot');
-    foot.innerHTML = (s.caption && !s.newsId ? '<p>' + esc(s.caption) + '</p>' : '') + (s.newsId ? '<button class="btn btn-primary" data-story-news="' + esc(s.newsId) + '">Ler a notícia</button>' : '') + (safeUrl(s.link) ? '<a class="btn btn-primary" href="' + esc(safeUrl(s.link)) + '" target="_blank" rel="noopener">' + esc(s.linkText || 'Saiba mais') + '</a>' : '');
+    foot.innerHTML = (s.caption && !s.newsId ? '<p>' + esc(s.caption) + '</p>' : '') + (s.newsId ? '<button class="btn btn-primary" data-story-news="' + esc(s.newsId) + '">Ler a notícia</button>' : '') + ((s.useLink !== false && safeUrl(s.link)) || (s.useWa && /^\d{12,13}$/.test(s.wa || '')) ? '<div class="sv-btns">' + (s.useLink !== false && safeUrl(s.link) ? '<a class="btn btn-primary" href="' + esc(safeUrl(s.link)) + '" target="_blank" rel="noopener">' + esc(s.linkText || 'Saiba mais') + '</a>' : '') + (s.useWa && /^\d{12,13}$/.test(s.wa || '') ? '<a class="btn sv-wa" href="https://wa.me/' + s.wa + '?text=' + encodeURIComponent('Olá! Vi o story no portal da Televisão Studio e quero mais informações.') + '" target="_blank" rel="noopener">' + socIcon('whatsapp') + esc(s.waText || 'Chamar no WhatsApp') + '</a>' : '') + '</div>' : '');
     var m = viewer.querySelector('.sv-media');
     sv.elapsed = 0; sv.paused = false;
     if (s.fileKind === 'image') {

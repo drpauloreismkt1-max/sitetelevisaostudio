@@ -1395,3 +1395,12 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .lps-eq li>span:nth-child(2){flex:1;min-width:0}.lps-eq b{display:block}.lps-eq small{color:var(--muted)}
 .lps-eq .avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ffb300,#ff3d00);color:#160700;font-weight:800;font-size:13px;flex:none}
 #lpsTeamForm{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+/* caixinha de marcar na frente do link e do WhatsApp (stories) */
+.ck-row{display:flex;align-items:center;gap:10px}.ck-row>input{flex:1;min-width:0}
+.ck-box{position:relative;flex:none;width:44px;height:44px;cursor:pointer}
+.ck-box input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.ck-box span{position:absolute;inset:0;border-radius:12px;border:2px solid var(--line-2,#444);background:rgba(255,255,255,.04);transition:background .15s,border-color .15s}
+.ck-box input:checked+span{background:linear-gradient(135deg,#ffb300,#ff7a00 48%,#ff3d00);border-color:transparent}
+.ck-box input:checked+span::after{content:"";position:absolute;left:15px;top:9px;width:9px;height:17px;border:solid #160700;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.ck-box input:focus-visible+span{outline:2px solid #ffb300;outline-offset:2px}
+.ck-row:has(input[type=checkbox]:not(:checked))>input{opacity:.5}
