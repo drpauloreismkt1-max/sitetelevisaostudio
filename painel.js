@@ -1035,9 +1035,16 @@ window.TVS_PANEL_START = function () {
     var D = ctrD(), f = '';
     if (p === 1) {
       var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
-      f = '<p class="hint" style="margin:0 0 10px">Toque no cliente do contrato. Nome, contato, endereço e espaços comprados entram sozinhos.</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
+      f = (ST.cm.cadCtr ? '<div class="cmc-cad" id="cmcCad"><b>Cadastrar cliente novo</b>' +
+          '<div class="field"><label>Nome do cliente ou da empresa</label><input name="cmcNome" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div>' +
+          '<div class="field"><label>WhatsApp</label><input name="cmcFone" type="tel" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div>' +
+          '<div class="field"><label>E-mail (opcional)</label><input name="cmcEmail" type="email" inputmode="email" maxlength="80" placeholder="cliente@email.com"></div>' +
+          '<div class="field"><label>Endereço (opcional)</label><input name="cmcEnd" maxlength="160" placeholder="Rua, número, bairro, cidade"></div>' +
+          '<div class="cm-acts"><button type="button" class="btn btn-primary" data-cmc-cadsave>Salvar e usar no contrato</button><button type="button" class="btn btn-ghost" data-cmc-cadfecha>Cancelar</button></div><p class="hint">Os espaços comprados o senhor marca no próximo passo.</p></div>'
+        : '<button type="button" class="cm-novocli" data-cmc-cadabre>+ Cadastrar cliente novo</button>') +
+        (A.length ? '<p class="hint" style="margin:14px 0 10px">Ou toque num cliente já cadastrado. Nome, contato, endereço e espaços comprados entram sozinhos.</p>' : '') + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
         '<div class="cm-picks">' + A.map(function (a) { var on = a.id === D.advId; return '<button type="button" class="cm-pick' + (on ? ' on' : '') + '" data-cmc-cli="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b><small>' + esc((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Sem espaços comprados informados') + '</small></span>' + (on ? '<i>✓</i>' : '') + '</button>'; }).join('') + '</div>' +
-        '<button type="button" class="cm-trocar" data-cmc-cadastrar>Cliente não está na lista? <b>+ Cadastrar na aba Clientes</b></button>';
+        '';
     } else if (p === 2) {
       var pac = D.modo === 'pacote';
       f = '<div class="cm-chips cmc-modo"><button type="button" data-cmc-modo="espacos"' + (!pac ? ' aria-pressed="true"' : '') + '>Valor por espaço</button><button type="button" data-cmc-modo="pacote"' + (pac ? ' aria-pressed="true"' : '') + '>Valor único do pacote</button></div>' +
@@ -1272,6 +1279,17 @@ window.TVS_PANEL_START = function () {
       pkDraft().contrato = null; ST.ctrSnap = ''; CTR_WA = null; ST.pkDirty = false; ST.cm.cs = 'lista'; render(); window.scrollTo(0, 0);
       toast(ed ? 'Alterações canceladas.' : 'Contrato cancelado. Quando quiser, toque em “+ Novo contrato”.'); return;
     }
+    var cd = e.target.closest && e.target.closest('[data-cmc-cadabre],[data-cmc-cadfecha],[data-cmc-cadsave]');
+    if (cd) {
+      if (!cd.hasAttribute('data-cmc-cadsave')) { ST.cm.cadCtr = cd.hasAttribute('data-cmc-cadabre'); render(); var bx = document.getElementById('cmcCad'); if (bx) { bx.scrollIntoView({ block: 'center' }); } return; }
+      var q = function (n) { var el = document.querySelector('#cmcCad [name=' + n + ']'); return el ? el.value.trim() : ''; }, nm = q('cmcNome');
+      if (!nm) { toast('Escreva o nome do cliente.', true); return; }
+      cd.disabled = true;
+      api({ action: 'cm_cli_add', name: nm, phone: q('cmcFone'), email: q('cmcEmail'), address: q('cmcEnd'), espacos: '[]' }).then(function (j) {
+        ST.cm.cadCtr = false; ctrPick(j.id); CTR_WA = null; ST.cm.cs = 2; toast('Cliente cadastrado. Agora marque os espaços que ele comprou.'); render(); window.scrollTo(0, 0);
+      }).catch(function (er) { cd.disabled = false; toast(er.message, true); });
+      return;
+    }
     var cc = e.target.closest && e.target.closest('[data-cmc-go],[data-cmc-next],[data-cmc-back],[data-cmc-cli],[data-cmc-modo],[data-cmc-pg],[data-cmc-ver],[data-cmc-cfgsave],[data-cmc-cadastrar]');
     if (cc) {
       var Dc = ctrD(), cur = +ST.cm.cs || 0, vai = function (x) { ST.cm.cs = x; render(); window.scrollTo(0, 0); };
@@ -1300,6 +1318,7 @@ window.TVS_PANEL_START = function () {
       var hc = pkClone(Ds); hc.criado = Math.floor(Date.now() / 1000); delete hc.q;
       api({ action: 'contrato_hist', data: JSON.stringify(hc) }).then(function () {
         ST.ctrSnap = cmCtrKey(ctrD()); pkSave(true).catch(function () {}); ST.pkDirty = false;
+        var av0 = cmAdv(Ds.advId); if (av0 && !(av0.espacos || []).length && ctrEspOk(Ds).length) api({ action: 'adv_espacos', advId: Ds.advId, espacos: JSON.stringify(ctrEspOk(Ds)) }).catch(function () {});
         toast('Contrato Nº ' + Ds.numero + ' salvo na ficha do cliente.'); render();
         var es = document.getElementById('cmCtrEst'); if (es) es.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }).catch(function (er) { sv.disabled = false; sv.textContent = old; toast(er.message, true); });
