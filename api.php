@@ -1254,6 +1254,7 @@ $ATV_ACT = [
   'upload_finish' => fn() => ['arquivo', 'Enviou arquivo (foto ou vídeo) para o painel'],
   'upload' => fn() => ['arquivo', 'Enviou arquivo (foto ou vídeo) para o painel'],
   'kit_dl' => fn() => ['download', 'Baixou/compartilhou: ' . mb_substr(trim(strip_tags((string)($_POST['o'] ?? ''))), 0, 200)],
+  'post_mark' => fn() => ['postagem', (($_POST['on'] ?? '1') === '1' ? 'Marcou como postado nas redes: ' : 'Desmarcou postagem: ') . mb_substr(trim(strip_tags((string)($_POST['t'] ?? ''))), 0, 160)],
 ];
 if (isset($ATV_ACT[$a])) {
   register_shutdown_function(function () use ($a, $ATV_ACT) {
@@ -2097,6 +2098,16 @@ switch ($a) {
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
     out(['ok' => true, 'id' => $res['id'], 'agendada' => !empty($res['agendada']) ? gradeHHMM((int)$res['agendada']) : null, 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id']]);
 
+  case 'post_get': // Cronograma de postagens: o que já foi postado nas redes (por matéria)
+    me(); $P = rd('postagens') ?: []; out(['ok' => true, 'feitos' => $P]);
+  case 'post_mark':
+    $u = me(); $nid = preg_replace('/[^a-f0-9]/', '', p('nid', 20)); if ($nid === '') fail('Matéria inválida.');
+    $on = p('on', 1) === '1';
+    $P = locked(function () use ($nid, $on, $u) {
+      $P = rd('postagens') ?: []; if ($on) $P[$nid] = ['by' => (string)($u['name'] ?? $u['user'] ?? ''), 'at' => time()]; else unset($P[$nid]);
+      $lim = time() - 15 * 86400; $P = array_filter($P, fn($x) => ($x['at'] ?? 0) >= $lim); wr('postagens', $P); return $P;
+    });
+    out(['ok' => true, 'feitos' => $P]);
   case 'kit_dl': // download ou compartilhamento de kit/arte/PDF feito no painel (o registro sai no gancho da atividade)
     me(); out(['ok' => true]);
 

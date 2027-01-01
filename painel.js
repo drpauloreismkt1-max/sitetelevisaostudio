@@ -2136,7 +2136,7 @@ window.TVS_PANEL_START = function () {
     if (t[0] === 'institucional') return tabAllowed(['settings']);
     if (t[0] === 'publico') return tabAllowed(['aovivo']);
     if (t[0] === 'sep') return !ST.viewAs;
-    if (t[0] === 'inicio' || t[0] === 'security') return true;
+    if (t[0] === 'inicio' || t[0] === 'security' || t[0] === 'postagens') return true;
     if (t[0] === 'expediente') return isOwner() && !ST.viewAs;
     if (ST.viewAs) return tmPerms(ST.viewAs).indexOf(t[0]) > -1;
     if (!isOwner() && ST.account && ST.account.user) { var meU = (ST.team || []).filter(function (u) { return String(u.user).toLowerCase() === String(ST.account.user).toLowerCase(); })[0]; if (meU) return tmPerms(meU).indexOf(t[0]) > -1; }
@@ -3791,18 +3791,80 @@ window.TVS_PANEL_START = function () {
   function kitLoad(dep, force) {
     var K = KITS[dep]; if (K.busy || (K.d && !force) || !(window.TVS_SRV && window.TVS_SRV.on())) return;
     K.busy = true;
-    window.TVS_SRV.req('kit_list', { dep: dep }).then(function (j) { K.busy = false; if (j.ok) { K.d = j.kits || []; K.err = ''; } else K.err = j.error || 'Não foi possível carregar os kits.'; if (ST.tab === (KITCFG[dep] || KITCFG.pr)[3]) render(); }).catch(function () { K.busy = false; K.err = 'Sem conexão com o servidor.'; });
+    window.TVS_SRV.req('kit_list', { dep: dep }).then(function (j) { K.busy = false; if (j.ok) { K.d = j.kits || []; K.err = ''; } else K.err = j.error || 'Não foi possível carregar os kits.'; if (ST.tab === (KITCFG[dep] || KITCFG.pr)[3] || ST.tab === 'postagens') render(); }).catch(function () { K.busy = false; K.err = 'Sem conexão com o servidor.'; });
   }
   function kitKey(x) { return x.dep + ':' + x.ext; }
-  function kitSection(dep) {
-    if (window.TVS_SRV && window.TVS_SRV.on()) kitLoad(dep);
-    var K = KITS[dep], L0 = K.d || [], NOVO = ['rd', 'bm', 'sj', 'cul'].indexOf(dep) >= 0, L = NOVO && !K.all ? L0.slice(0, 8) : L0, KC0 = KITCFG[dep] || KITCFG.pr;
-    var head = NOVO ? '<section class="kit-sec kit-box" id="kitbox-' + dep + '" style="border:2px solid ' + KC0[0] + ';border-radius:18px;padding:16px;margin:16px 0;background:linear-gradient(180deg,' + KC0[2] + ',transparent 70%)"><h2 class="sec-title" style="margin-top:0">📲 Kit de Mídia · matérias no ar (' + L0.length + ')</h2><p class="muted">Cada matéria publicada deste departamento com o seu kit para as redes sociais: telas verticais prontas para os stories e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>. As matérias antigas ganham um kit automático, feito só com o texto da própria matéria.</p>'
-      : '<section class="kit-sec"><h2 class="sec-title" style="margin-top:0">Kits de stories (' + L.length + ')</h2><p class="muted">Material de marketing de cada matéria, separado do texto do portal: telas verticais prontas para os stories, com gancho e chamada para o portal, e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>.</p>';
-    return head +
-      (K.err ? '<span class="rd-flag">' + esc(K.err) + '</span>' : '') + (!K.d && !K.err ? '<p class="muted">Carregando os kits…</p>' : '') +
-      (K.d && !L.length ? '<p class="muted">' + (NOVO ? 'Nenhuma matéria deste departamento no ar ainda. Cada matéria publicada aparece aqui com o seu kit.' : 'Nenhum kit ainda. Cada matéria nova chega com o seu kit.') + '</p>' : '') +
-      L.map(function (x) {
+  /* ---------- Cronograma de postagens (redes sociais): cada colaborador vê o seu turno com os kits prontos ---------- */
+  var PST = { d: null, busy: false, err: '', quem: '', dia: 0, extras: false };
+  var PST_T = [
+    { k: 'manha', n: 'Manhã', h: 'até 12h', ic: '☀️', p: 'salom', pn: 'Paulo Salomão', deps: [['rd', 3], ['bm', 2]] },
+    { k: 'tarde', n: 'Tarde', h: '12h às 18h', ic: '🌤️', p: 'catarina', pn: 'Catarina', deps: [['dm2', 2], ['fm', 3], ['sb', 2]] },
+    { k: 'noite1', n: 'Noite', h: 'a partir das 18h', ic: '🌙', p: 'salom', pn: 'Paulo Salomão', deps: [['rd', 2], ['bm', 1], ['sj', 3]] },
+    { k: 'noite2', n: 'Noite', h: 'a partir das 18h', ic: '🌙', p: 'catarina', pn: 'Catarina', deps: [['pr', 2], ['sb', 1]] }
+  ];
+  var PST_DEPS = ['rd', 'bm', 'dm2', 'fm', 'sb', 'sj', 'pr', 'cul'];
+  function pstDia(ts) { return new Date(ts * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
+  function pstHora() { return +new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }) % 24; }
+  function pstEu() { var n = String(ST.account.name || ST.account.user || '').toLowerCase(); return n.indexOf('salom') > -1 ? 'salom' : n.indexOf('catarina') > -1 ? 'catarina' : ''; }
+  function pstLoad(force) {
+    if (!(window.TVS_SRV && window.TVS_SRV.on())) return;
+    PST_DEPS.forEach(function (d) { kitLoad(d, force); });
+    if (PST.busy || (PST.d && !force)) return; PST.busy = true;
+    window.TVS_SRV.req('post_get', {}).then(function (j) { PST.busy = false; if (j.ok) { PST.d = j.feitos || {}; PST.err = ''; } else PST.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'postagens') render(); }).catch(function () { PST.busy = false; PST.err = 'Sem conexão com o servidor.'; });
+  }
+  function renderPostagens() {
+    pstLoad();
+    var srvOn = window.TVS_SRV && window.TVS_SRV.on(), eu = pstEu(), dono = isOwner();
+    if (!PST.quem) PST.quem = dono || !eu ? 'todos' : eu;
+    var diaTs = Math.floor(Date.now() / 1000) - PST.dia * 86400, dia = pstDia(diaTs), sexta = new Date(dia + 'T12:00:00').getDay() === 5, feitos = PST.d || {};
+    var turnos = PST_T.map(function (t) { var c = JSON.parse(JSON.stringify(t)); if (sexta && c.k === 'tarde') c.deps.push(['cul', 1]); return c; });
+    var carregando = PST_DEPS.some(function (d) { return !KITS[d].d && !KITS[d].err; });
+    // matérias do dia, por departamento, em ordem de publicação
+    var porDep = {}; PST_DEPS.forEach(function (d) { porDep[d] = (KITS[d].d || []).filter(function (x) { return x.pub && x.pub.id && pstDia(x.pub.created || x.at) === dia; }).sort(function (a, b) { return (a.pub.created || a.at) - (b.pub.created || b.at); }); });
+    var usado = {}, tot = 0, ok = 0;
+    turnos.forEach(function (t) { t.slots = []; t.deps.forEach(function (dq) { var L = porDep[dq[0]]; usado[dq[0]] = usado[dq[0]] || 0; for (var i = 0; i < dq[1]; i++) { var x = L[usado[dq[0]]++] || null; t.slots.push({ dep: dq[0], x: x }); } }); });
+    var h = pstHora(), agora = PST.dia ? '' : h < 12 ? 'manha' : h < 18 ? 'tarde' : 'noite';
+    var vis = turnos.filter(function (t) { return PST.quem === 'todos' || t.p === PST.quem; });
+    vis.forEach(function (t) { t.slots.forEach(function (s) { tot++; if (s.x && feitos[s.x.pub.id]) ok++; }); });
+    var extras = []; PST_DEPS.forEach(function (d) { porDep[d].slice(usado[d] || 0).forEach(function (x) { extras.push(x); }); });
+    var pct = tot ? Math.round(ok / tot * 100) : 0, R = 34, C = 2 * Math.PI * R;
+    var chip = function (k, n) { return '<button type="button" class="pst-chip' + (PST.quem === k ? ' on' : '') + '" data-pst-quem="' + k + '">' + n + '</button>'; };
+    var dtxt = new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); dtxt = dtxt.charAt(0).toUpperCase() + dtxt.slice(1);
+    var slotHtml = function (s) {
+      var C0 = KITCFG[s.dep] || KITCFG.pr;
+      if (!s.x) return '<div class="pst-slot vazio" style="--c:' + C0[0] + '"><span class="pst-dep" style="background:' + C0[0] + '">' + esc(C0[1]) + '</span><p>' + (PST.dia ? 'Não houve matéria para esta vaga.' : 'Aguardando a próxima matéria de <b>' + esc(C0[1]) + '</b>. O kit aparece aqui sozinho quando ela for ao ar.') + '</p></div>';
+      var f = feitos[s.x.pub.id], t = esc(s.x.pub.title || s.x.title);
+      var barra = '<div class="pst-st' + (f ? ' ok' : '') + '">' + (f ? '<span>✓ Postado' + (f.by ? ' por ' + esc(f.by) : '') + ' às ' + new Date(f.at * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) + '</span><button type="button" class="btn btn-ghost" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="0" data-t="' + t + '">Desfazer</button>'
+        : '<button type="button" class="btn btn-primary pst-go" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="1" data-t="' + t + '">Marcar como postado</button>') + '</div>';
+      return '<div class="pst-slot' + (f ? ' feito' : '') + '" style="--c:' + C0[0] + '"><span class="pst-dep" style="background:' + C0[0] + '">' + esc(C0[1]) + '</span>' + kitCard(s.x, barra) + '</div>';
+    };
+    return '<section class="pst-hero"><div class="pst-hl"><p class="pst-kick">📲 Redes sociais · Instagram</p><h1>Cronograma de postagens</h1><p>Os kits de mídia das matérias que já estão no ar, separados por turno e por colaborador. Abra o kit, salve no celular, poste e toque em <b>Marcar como postado</b>.</p>' +
+      '<div class="pst-days"><button type="button" class="pst-chip' + (!PST.dia ? ' on' : '') + '" data-pst-dia="0">Hoje</button><button type="button" class="pst-chip' + (PST.dia === 1 ? ' on' : '') + '" data-pst-dia="1">Ontem</button><span class="pst-date">' + esc(dtxt) + '</span></div></div>' +
+      '<div class="pst-ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="' + R + '" class="bg"/><circle cx="40" cy="40" r="' + R + '" class="fg" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct / 100)).toFixed(1) + '"/></svg><b>' + ok + '<small>/' + tot + '</small></b><span>postados</span></div></section>' +
+      (dono || !eu ? '<div class="pst-who">' + chip('todos', 'Todos') + chip('salom', 'Paulo Salomão') + chip('catarina', 'Catarina') + '</div>' : '') +
+      (!srvOn ? '<span class="rd-flag">Prévia: os kits aparecem quando o painel está ligado ao servidor.</span>' : PST.err ? '<span class="rd-flag">' + esc(PST.err) + '</span>' : carregando ? '<p class="muted">Carregando os kits…</p>' : '') +
+      '<div class="pst-grid">' + vis.map(function (t) {
+        var n = t.slots.length, d = t.slots.filter(function (s) { return s.x && feitos[s.x.pub.id]; }).length, atual = agora && t.k.indexOf(agora) === 0;
+        return '<section class="pst-turno' + (atual ? ' agora' : '') + '"><header><span class="pst-ic">' + t.ic + '</span><div><h2>' + t.n + (atual ? ' <em>AGORA</em>' : '') + '</h2><small>' + t.h + ' · ' + t.deps.map(function (dq) { return dq[1] + ' ' + esc((KITCFG[dq[0]] || KITCFG.pr)[1]); }).join(' · ') + '</small></div>' +
+          '<span class="pst-pes"><i>' + esc(t.pn.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</i>' + esc(t.pn) + '</span><span class="pst-cnt' + (d === n ? ' ok' : '') + '">' + d + '/' + n + '</span></header>' +
+          '<div class="pst-bar"><i style="width:' + (n ? Math.round(d / n * 100) : 0) + '%"></i></div>' +
+          t.slots.map(slotHtml).join('') + '</section>';
+      }).join('') + '</div>' +
+      (extras.length ? '<section class="pst-extra"><button type="button" class="btn btn-ghost" data-pst-extras>' + (PST.extras ? 'Esconder' : 'Ver') + ' matérias extras do dia (' + extras.length + ')</button>' + (PST.extras ? '<p class="muted">Matérias que passaram da cota do cronograma. Postar é opcional.</p>' + extras.map(function (x) { return slotHtml({ dep: x.dep, x: x }); }).join('') : '') + '</section>' : '') +
+      '<p class="muted pst-nota">Divisão: Paulo Salomão — manhã (Redação 3, Brasília e Mundo 2) e noite (Redação 2, Brasília e Mundo 1, Sertanejo 3). Catarina — tarde (DM2 em foco 2, Famosos & TV 3, Saúde & Bem-estar 2; às sextas, + Agenda Cultural 1) e noite (Dr. Paulo Reis 2, Saúde & Bem-estar 1). Cada matéria publicada vira um post.</p>';
+  }
+  document.addEventListener('click', function (e) {
+    var q = e.target.closest && e.target.closest('[data-pst-quem]'); if (q) { PST.quem = q.getAttribute('data-pst-quem'); render(); return; }
+    var dd = e.target.closest && e.target.closest('[data-pst-dia]'); if (dd) { PST.dia = +dd.getAttribute('data-pst-dia'); render(); return; }
+    if (e.target.closest && e.target.closest('[data-pst-extras]')) { PST.extras = !PST.extras; render(); return; }
+    var m = e.target.closest && e.target.closest('[data-pst-mark]');
+    if (m) {
+      if (!(window.TVS_SRV && window.TVS_SRV.on())) { toast('Disponível quando o painel está ligado ao servidor.', true); return; }
+      m.disabled = true; var on = m.getAttribute('data-on');
+      window.TVS_SRV.req('post_mark', { nid: m.getAttribute('data-pst-mark'), on: on, t: m.getAttribute('data-t') }).then(function (j) { if (!j.ok) { toast(j.error || 'Erro.', true); m.disabled = false; return; } PST.d = j.feitos || {}; toast(on === '1' ? 'Marcado como postado. 👏' : 'Postagem desmarcada.'); render(); }).catch(function () { toast('Sem conexão com o servidor.', true); m.disabled = false; });
+    }
+  });
+  function kitCard(x, extra) {
         var k = kitKey(x), open = KITOPEN === k, pub = x.pub, im = KITIMG[k];
         return '<article class="kit-c" id="kit-' + esc(k.replace(/[^a-zA-Z0-9]/g, '_')) + '"><div class="kit-top">' + (im && im.urls[0] ? '<img src="' + im.urls[0] + '" alt="">' : pub && pub.file ? '<img src="' + esc(pub.file) + '" alt="">' : '') +
           '<div class="t"><b>' + esc(pub ? pub.title : x.title) + '</b><small>' + prWhen(x.at) + ' · ' + (x.kit.telas.length + 2) + ' telas</small>' + (pub ? '<span class="kit-st ok">Matéria no ar</span>' : '<span class="kit-st wt">Matéria ainda não publicada</span>') + (x.auto ? ' <span class="kit-st wt">Kit automático</span>' : '') +
@@ -3811,8 +3873,17 @@ window.TVS_PANEL_START = function () {
           (open ? '<div class="kit-view">' + (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-kit-share="' + esc(k) + '">Salvar no celular</button><button class="btn btn-ghost" type="button" data-kit-copy="' + esc(k) + '">Copiar legenda</button>' + (pub ? '<button class="btn btn-ghost" type="button" data-kit-link="' + esc(pub.url) + '">Copiar link da matéria</button>' : '') + '</div>' +
             '<div class="kit-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + ' do kit"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tela-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' +
             '<div class="kit-leg">' + esc(kitLegenda(x)) + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram com o link da matéria, logo abaixo da seta.</p>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') + '</div>' : '') +
-          '</article>';
-      }).join('') + (NOVO && L0.length > 8 ? '<button class="btn btn-ghost" type="button" data-kit-all="' + dep + '">' + (K.all ? 'Mostrar menos' : 'Ver todas as ' + L0.length + ' matérias') + '</button>' : '') + '</section>';
+          (extra || '') + '</article>';
+  }
+  function kitSection(dep) {
+    if (window.TVS_SRV && window.TVS_SRV.on()) kitLoad(dep);
+    var K = KITS[dep], L0 = K.d || [], NOVO = ['rd', 'bm', 'sj', 'cul'].indexOf(dep) >= 0, L = NOVO && !K.all ? L0.slice(0, 8) : L0, KC0 = KITCFG[dep] || KITCFG.pr;
+    var head = NOVO ? '<section class="kit-sec kit-box" id="kitbox-' + dep + '" style="border:2px solid ' + KC0[0] + ';border-radius:18px;padding:16px;margin:16px 0;background:linear-gradient(180deg,' + KC0[2] + ',transparent 70%)"><h2 class="sec-title" style="margin-top:0">📲 Kit de Mídia · matérias no ar (' + L0.length + ')</h2><p class="muted">Cada matéria publicada deste departamento com o seu kit para as redes sociais: telas verticais prontas para os stories e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>. As matérias antigas ganham um kit automático, feito só com o texto da própria matéria.</p>'
+      : '<section class="kit-sec"><h2 class="sec-title" style="margin-top:0">Kits de stories (' + L.length + ')</h2><p class="muted">Material de marketing de cada matéria, separado do texto do portal: telas verticais prontas para os stories, com gancho e chamada para o portal, e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>.</p>';
+    return head +
+      (K.err ? '<span class="rd-flag">' + esc(K.err) + '</span>' : '') + (!K.d && !K.err ? '<p class="muted">Carregando os kits…</p>' : '') +
+      (K.d && !L.length ? '<p class="muted">' + (NOVO ? 'Nenhuma matéria deste departamento no ar ainda. Cada matéria publicada aparece aqui com o seu kit.' : 'Nenhum kit ainda. Cada matéria nova chega com o seu kit.') + '</p>' : '') +
+      L.map(kitCard).join('') + (NOVO && L0.length > 8 ? '<button class="btn btn-ghost" type="button" data-kit-all="' + dep + '">' + (K.all ? 'Mostrar menos' : 'Ver todas as ' + L0.length + ' matérias') + '</button>' : '') + '</section>';
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-kit-all]'); if (a) { var K = KITS[a.getAttribute('data-kit-all')]; K.all = !K.all; render(); return; }
@@ -4895,7 +4966,7 @@ window.TVS_PANEL_START = function () {
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['central', 'Central de Mídia', 'ads'], ['resumo', 'Resumo', 'news'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['saude', 'Saúde & Bem-estar', 'cross'], ['famosos', 'Famosos & TV', 'star'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['postagens', 'Cronograma de postagens', 'share'], ['central', 'Central de Mídia', 'ads'], ['resumo', 'Resumo', 'news'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['saude', 'Saúde & Bem-estar', 'cross'], ['famosos', 'Famosos & TV', 'star'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['lpstories', 'Stories da landing page', 'story'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['institucional', 'Quem somos e Política', 'news'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -4906,6 +4977,7 @@ window.TVS_PANEL_START = function () {
     if (ST.account.mustChange) { nav.innerHTML = ''; return; }
     nav.innerHTML = TABS.filter(tabAllowed).map(function (t) {
       if (t[0] === 'sep') return '<span class="sep"></span>';
+      if (t[0] === 'postagens') return '<button data-tab="postagens" class="pst-navbtn"' + (ST.tab === 'postagens' ? ' aria-current="page"' : '') + '>' + ico('share') + '<span>CRONOGRAMA DE POSTAGENS<small>Kits prontos para as redes</small></span></button>';
       if (t[0] === 'central') return '<button data-tab="central" class="cm-navbtn"' + (ST.tab === 'central' ? ' aria-current="page"' : '') + '>' + ico('ads') + '<span>CENTRAL DE MÍDIA<small>Conteúdo dos clientes</small></span></button>';
       if (t[0] === 'sertanejo') return '<button data-tab="sertanejo" class="sj-navbtn"' + (ST.tab === 'sertanejo' ? ' aria-current="page"' : '') + '>' + ico('star') + '<span>Sertanejo &amp; Rodeio<small>Departamento de eventos</small></span><span class="pr-nav24">8</span></button>';
       if (t[0] === 'prtv') return '<button data-tab="prtv" class="prtv-navbtn"' + (ST.tab === 'prtv' ? ' aria-current="page"' : '') + '>' + ico('tv') + '<span>Paulo Reis TV<small>Parceria · vídeos na Home</small></span></button>';
@@ -5361,7 +5433,7 @@ window.TVS_PANEL_START = function () {
     if (t === 'inicio' && !tabAllowed(['news']) && !tabAllowed(['pacotes']) && tabAllowed(['lpstories'])) t = ST.tab = 'lpstories';
     if (t === 'inicio' && !tabAllowed(['news']) && !tabAllowed(['pacotes']) && !tabAllowed(['lpstories']) && tabAllowed(['central'])) t = ST.tab = 'central'; // colaborador só dos Stories cai direto na página dele
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = t === 'central' ? renderCentral() : t === 'lpstories' ? lpsPage() : COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'saude' ? renderSb() : t === 'famosos' ? renderFm() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = t === 'postagens' ? renderPostagens() : t === 'central' ? renderCentral() : t === 'lpstories' ? lpsPage() : COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'saude' ? renderSb() : t === 'famosos' ? renderFm() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (GRD_TAB[t]) { var gs = gradeStrip(GRD_TAB[t]), fh = work.querySelector(':scope > [class*="hero"], :scope > .work-head'); if (gs) { if (fh) fh.insertAdjacentHTML('afterend', gs); else work.insertAdjacentHTML('afterbegin', gs); } }
     dptBar(t);
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');
