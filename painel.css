@@ -1536,3 +1536,10 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .cmc-li-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.cm-st.ok{color:#19c37d}.cm-st.agen{color:#6cb4ff}.cm-st.off{color:var(--muted)}
 .cmc-cancel{display:block;width:100%;margin:-16px 0 30px;padding:13px;border-radius:14px;border:1px solid rgba(255,80,80,.45);background:rgba(255,61,61,.08);color:#ff8a7a;font:700 15px/1 var(--body,inherit);cursor:pointer}
 .cmc-cad{padding:14px;border-radius:16px;border:1px dashed rgba(255,122,0,.6);background:rgba(255,122,0,.05)}.cmc-cad>b{display:block;margin-bottom:8px;color:#ffc46b;font-size:16px}
+/* painel nunca mais largo que a tela do celular (evita o iPhone "afastar" a página) */
+html,body{max-width:100%;overflow-x:clip}
+#work,#work>*{max-width:100%;min-width:0}
+.cm-form,.cmc-form,#cmCliForm,.cm-step,.pk-box{min-width:0;max-width:100%;box-sizing:border-box}
+.cm-chk,.cm-pick,.cm-cl,.cm-ctr,.cm-card{min-width:0;max-width:100%;box-sizing:border-box}
+.cm-chk small,.cm-chk b,.cm-pick b,.cm-pick small{overflow-wrap:anywhere}
+.cmc-esp .pk-f{margin:4px 12px 8px 50px;width:auto;max-width:calc(100% - 62px)}
