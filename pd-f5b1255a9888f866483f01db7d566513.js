@@ -3565,6 +3565,7 @@ window.TVS_PANEL_START = function () {
       regraOuro() +
       '<div class="rd-top"><div class="rd-stat"><b>' + pendDep('bm') + '</b><span>textos aguardando aprovação</span></div><div class="rd-stat"><b>' + pubN + '</b><span>publicadas pelo departamento</span></div><div class="rd-stat"><b id="rd-next">--:--:--</b><span>para o próximo ciclo (a cada 3 h)</span></div><div class="rd-stat"><b>' + BM_ORG.length + '</b><span>órgãos e temas cobertos</span></div></div>' +
       filaSection(c, 'bm') +
+      kitSection('bm') +
 //<fora>
       '<section class="rd-sec"><h2 class="sec-title">Cobertura por órgão</h2><div class="bm-orgs">' + BM_ORG.map(function (o) {
         var n = orgN(o[0]);
@@ -4288,11 +4289,11 @@ window.TVS_PANEL_START = function () {
     if (sh) { var im = TVPIMG[sh.getAttribute('data-tvp-share')]; if (!im) return; var tx0 = tvpFind(sh.getAttribute('data-tvp-share')); atvDl('kit da TV (artes horizontais) — ' + (tx0 ? tx0.titulo : '')); if (navigator.canShare && navigator.canShare({ files: im.files })) navigator.share({ files: im.files }).catch(function () {}); else im.urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = im.base + '-tv-' + (i + 1) + '.png'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); }); }
   });
   /* ---------- Kits de stories (DM2 em foco e Dr. Paulo Reis): telas 1080x1920 geradas no próprio celular ---------- */
-  var KITS = { pr: { d: null, busy: false, err: '' }, dm2: { d: null, busy: false, err: '' }, sb: { d: null, busy: false, err: '' }, fm: { d: null, busy: false, err: '' } }, KITOPEN = '', KITIMG = {};
+  var KITS = { pr: { d: null, busy: false, err: '' }, dm2: { d: null, busy: false, err: '' }, sb: { d: null, busy: false, err: '' }, fm: { d: null, busy: false, err: '' }, rd: { d: null, busy: false, err: '' }, bm: { d: null, busy: false, err: '' }, sj: { d: null, busy: false, err: '' }, cul: { d: null, busy: false, err: '' } }, KITCFG = { dm2: ['#2f8cff', 'DM2 em foco', 'rgba(47,140,255,.30)', 'dm2'], sb: ['#19c37d', 'Saúde & Bem-estar', 'rgba(25,195,125,.28)', 'saude'], fm: ['#ff2d87', 'Famosos & TV', 'rgba(255,45,135,.30)', 'famosos'], rd: ['#ff7a00', 'Redação', 'rgba(255,122,0,.30)', 'redacao'], bm: ['#d4a73a', 'Brasília e Mundo', 'rgba(212,167,58,.30)', 'brasilia'], sj: ['#b8863b', 'Sertanejo', 'rgba(184,134,59,.30)', 'sertanejo'], cul: ['#14b8a6', 'Agenda Cultural', 'rgba(20,184,166,.30)', 'cultura'], pr: ['#8b6bff', 'Dr. Paulo Reis', 'rgba(139,107,255,.28)', 'drpaulo'] }, KITOPEN = '', KITIMG = {};
   function kitLoad(dep, force) {
     var K = KITS[dep]; if (K.busy || (K.d && !force) || !(window.TVS_SRV && window.TVS_SRV.on())) return;
     K.busy = true;
-    window.TVS_SRV.req('kit_list', { dep: dep }).then(function (j) { K.busy = false; if (j.ok) { K.d = j.kits || []; K.err = ''; } else K.err = j.error || 'Não foi possível carregar os kits.'; if (ST.tab === (dep === 'pr' ? 'drpaulo' : dep === 'sb' ? 'saude' : dep === 'fm' ? 'famosos' : 'dm2')) render(); }).catch(function () { K.busy = false; K.err = 'Sem conexão com o servidor.'; });
+    window.TVS_SRV.req('kit_list', { dep: dep }).then(function (j) { K.busy = false; if (j.ok) { K.d = j.kits || []; K.err = ''; } else K.err = j.error || 'Não foi possível carregar os kits.'; if (ST.tab === (KITCFG[dep] || KITCFG.pr)[3]) render(); }).catch(function () { K.busy = false; K.err = 'Sem conexão com o servidor.'; });
   }
   function kitKey(x) { return x.dep + ':' + x.ext; }
   function kitSection(dep) {
@@ -4320,7 +4321,7 @@ window.TVS_PANEL_START = function () {
   function kitFit(c, txt, maxW, maxLines, size, min, weight) { var f; for (var sz = size; sz >= min; sz -= 4) { c.font = weight + ' ' + sz + 'px Manrope, sans-serif'; f = kitWrap(c, txt, maxW); if (f.length <= maxLines) return { sz: sz, lines: f }; } return { sz: min, lines: f.slice(0, maxLines) }; }
   function kitRR(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function kitMake(x) {
-    var W = 1080, H = 1920, dep = x.dep, accent = dep === 'dm2' ? '#2f8cff' : dep === 'sb' ? '#19c37d' : dep === 'fm' ? '#ff2d87' : '#8b6bff', depName = dep === 'dm2' ? 'DM2 em foco' : dep === 'sb' ? 'Saúde & Bem-estar' : dep === 'fm' ? 'Famosos & TV' : 'Dr. Paulo Reis';
+    var W = 1080, H = 1920, dep = x.dep, KC = KITCFG[dep] || KITCFG.pr, accent = KC[0], depName = KC[1];
     var telas = [{ k: 'capa' }].concat(x.kit.telas.map(function (t) { return { k: 'meio', t: t }; })).concat([{ k: 'fim' }]), total = telas.length;
     var fonts = document.fonts && document.fonts.load ? Promise.all(['800 80px Manrope', '400 50px Manrope', '700 50px Manrope', '32px Michroma'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
     return Promise.all([fonts, kitImgLoad((window.TVS_IMG && window.TVS_IMG.symbol) || ''), kitImgLoad(x.pub && x.pub.file ? x.pub.file : '')]).then(function (r) {
@@ -4329,7 +4330,7 @@ window.TVS_PANEL_START = function () {
         var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c = cv.getContext('2d');
         c.fillStyle = '#050507'; c.fillRect(0, 0, W, H);
         var g = c.createRadialGradient(W, 0, 0, W, 0, 900); g.addColorStop(0, 'rgba(255,122,0,.38)'); g.addColorStop(1, 'rgba(255,122,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-        var g2 = c.createRadialGradient(0, H, 0, 0, H, 900); g2.addColorStop(0, dep === 'dm2' ? 'rgba(47,140,255,.30)' : dep === 'sb' ? 'rgba(25,195,125,.28)' : dep === 'fm' ? 'rgba(255,45,135,.30)' : 'rgba(139,107,255,.28)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(0, 0, W, H);
+        var g2 = c.createRadialGradient(0, H, 0, 0, H, 900); g2.addColorStop(0, KC[2]); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(0, 0, W, H);
         // barrinhas de progresso dos stories
         var bw = (W - 144 - (total - 1) * 10) / total;
         for (var i = 0; i < total; i++) { c.fillStyle = i <= idx ? '#ffffff' : 'rgba(255,255,255,.28)'; kitRR(c, 72 + i * (bw + 10), 44, bw, 8, 4); c.fill(); }
@@ -4365,7 +4366,7 @@ window.TVS_PANEL_START = function () {
           y3 += bh + 60; c.font = '800 44px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('portaltelevisaostudio.com.br', 72, y3 + 44);
           c.font = '800 64px Manrope, sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('Toque no link', W / 2, 1400); c.font = '800 110px Manrope, sans-serif'; c.fillStyle = '#ff7a00'; c.fillText('↓', W / 2, 1530); c.textAlign = 'left';
         }
-        c.font = '400 28px Manrope, sans-serif'; c.fillStyle = 'rgba(255,255,255,.55)'; c.fillText(dep === 'dm2' || dep === 'sb' ? 'Conteúdo informativo. Não substitui a consulta médica.' : 'Conteúdo informativo. Converse com o seu médico.', 72, 1850);
+        c.font = '400 28px Manrope, sans-serif'; c.fillStyle = 'rgba(255,255,255,.55)'; c.fillText(dep === 'dm2' || dep === 'sb' ? 'Conteúdo informativo. Não substitui a consulta médica.' : dep === 'pr' ? 'Conteúdo informativo. Converse com o seu médico.' : 'Televisão Studio · portaltelevisaostudio.com.br', 72, 1850);
         return cv.toDataURL('image/png');
       });
     });
@@ -4711,6 +4712,7 @@ window.TVS_PANEL_START = function () {
       '<section class="rd-sec"><h2 class="sec-title">Cinema &amp; Teatro · filmes (' + (d.filmes || []).length + ')</h2><p style="color:var(--muted);margin:-4px 0 10px">Página <a href="/#cinema" target="_blank" rel="noopener" style="color:var(--accent)">Cinema &amp; Teatro</a>: os agentes atualizam as estreias toda quinta. Peças e dança vêm da Agenda Cultural (tipo teatro e dança).</p><div class="pr-card">' + ((d.filmes || []).length ? d.filmes.slice(0, 80).map(function (x) { return '<div class="gp-row"><div class="t"><b>' + esc(x.titulo) + '</b><small>Estreia ' + esc(x.estreia.split('-').reverse().join('/')) + ' · ' + (x.cinemas || 0) + ' cinema(s)' + (x.trailer ? ' · trailer' : '') + (x.status === 'saiu' ? ' · saiu de cartaz' : '') + '</small></div><button class="btn btn-ghost" type="button" data-cu="cine-del" data-id="' + esc(x.id) + '">Tirar</button></div>'; }).join('') : '<p style="color:var(--muted)">Os agentes cadastram os filmes na próxima rodada (estreias toda quinta-feira).</p>') + '</div></section>' +
 //</fora>
 //=equipe:       '<section class="rd-sec"><h2 class="sec-title">Cinema &amp; Teatro · filmes (' + (d.filmes || []).length + ')</h2><p style="color:var(--muted);margin:-4px 0 10px">Página <a href="/#cinema" target="_blank" rel="noopener" style="color:var(--accent)">Cinema &amp; Teatro</a>: as estreias são atualizadas toda quinta. Peças e dança vêm da Agenda Cultural (tipo teatro e dança).</p><div class="pr-card">' + ((d.filmes || []).length ? d.filmes.slice(0, 80).map(function (x) { return '<div class="gp-row"><div class="t"><b>' + esc(x.titulo) + '</b><small>Estreia ' + esc(x.estreia.split('-').reverse().join('/')) + ' · ' + (x.cinemas || 0) + ' cinema(s)' + (x.trailer ? ' · trailer' : '') + (x.status === 'saiu' ? ' · saiu de cartaz' : '') + '</small></div><button class="btn btn-ghost" type="button" data-cu="cine-del" data-id="' + esc(x.id) + '">Tirar</button></div>'; }).join('') : '<p style="color:var(--muted)">Os filmes entram na próxima atualização (estreias toda quinta-feira).</p>') + '</div></section>' +
+      kitSection('cul') +
       '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + (p.tipo === 'grande' ? ' · grande evento' : ' · matéria da semana') + '</small></div></div>'; }).join('') : '<p class="muted">A primeira matéria sai na próxima sexta-feira, às 7h.</p>') + '</div></section>' +
 //<fora>
       '<div class="rd-grid"><section><h2 class="sec-title" style="margin-top:0">Equipe da Agenda Cultural</h2><div id="cu-team">' + grp('Comando · 1 agente', 0, 1) + grp('Pesquisa e checagem · 3 agentes', 1, 4) + grp('Matéria, imagem e agenda · 3 agentes', 4, 7) + grp('Cinema & Teatro · 2 agentes', 7, 9) + '</div></section>' +
@@ -4769,6 +4771,7 @@ window.TVS_PANEL_START = function () {
         '<p class="rd-team-h">Fila e agenda · 1 agente</p><div class="rd-team">' + agentCard(AG[SJ0 + 7], SJ0 + 7) + '</div>' +
       '</div><p class="muted" style="font-size:12px">As etapas animadas dos cartões são ilustrativas. A atividade ao lado é o registro real do departamento.</p></section><aside class="rd-feed"><h2>Atividade do departamento</h2><div class="rd-list">' + (d.log.length ? d.log.slice(0, 30).map(function (e) { return feedRow({ t: new Date(e.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), i: SJ0 + Math.max(0, Math.min(7, e.ag || 0)), m: esc(e.m), c: 'ok' }); }).join('') : '<p class="muted" style="padding:12px">A equipe começa às 7h41.</p>') + '</div></aside></div>' +
 //</fora>
+      kitSection('sj') +
       '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + '</small></div></div>'; }).join('') : '<p class="muted" style="margin:0">Nenhuma matéria ainda. A equipe começa na próxima rodada.</p>') + '</div></section>' +
       '<section class="rd-sec"><h2 class="sec-title">Agenda Sertaneja (' + d.agenda.length + ' eventos)</h2><div class="pr-card">' + (d.agenda.length ? d.agenda.slice(0, 80).map(function (e) { return '<div class="pr-it"><div style="min-width:0"><b>' + esc(e.titulo || e.artista) + '</b><small>' + esc(e.data.split('-').reverse().join('/')) + (e.hora ? ' ' + esc(e.hora) : '') + ' · ' + esc(e.cidade) + '/' + esc(e.uf) + (e.local ? ' · ' + esc(e.local) : '') + (e.status && e.status !== 'confirmado' ? ' · ' + esc(e.status) : '') + ' · <a href="' + esc(e.fonte) + '" target="_blank" rel="noopener nofollow">fonte</a></small></div><button class="btn btn-ghost" type="button" data-sj-del="' + esc(e.id) + '">Remover</button></div>'; }).join('') : '<p class="muted" style="margin:0">A agenda ainda está vazia. A equipe começa a preencher na próxima rodada.</p>') + '</div></section>' +
 
@@ -5493,6 +5496,7 @@ window.TVS_PANEL_START = function () {
 //=equipe:       '' +
       '<div class="rd-top"><div class="rd-stat"><b>' + fila.length + '</b><span>textos aguardando aprovação</span></div><div class="rd-stat"><b>' + rej.length + '</b><span>reprovados pelo Revisor Final</span></div><div class="rd-stat"><b id="rd-next">--:--:--</b><span>para o próximo ciclo (a cada 3 h)</span></div><div class="rd-stat"><b>' + fila.filter(function (x) { return !x.arteOk; }).length + '</b><span>artes aguardando aprovação</span></div></div>' +
       filaSection(c, 'rd') +
+      kitSection('rd') +
       (rej.length ? '<details class="rd-rej"><summary>Reprovados pela IA (' + rej.length + ') · toque para ver</summary>' + rej.map(function (r) {
         return '<article class="dr mini"><div class="dr-tags"><span class="tag">' + esc(EDN[r.ed] || '') + '</span><small>por ' + esc(AG[r.agent || 0] ? AG[r.agent || 0][0] : 'Redação') + ' · ' + fmtDate(r.created) + '</small></div><h3>' + esc(r.title) + '</h3><div class="dr-par no">' + miniAv(9, 'r' + r.id) + '<span>' + esc(r.iaNote) + '</span></div><div class="dr-acts"><button class="btn btn-ghost" data-rd-rescue="' + esc(r.id) + '">Resgatar para a fila</button></div></article>';
       }).join('') + '</details>' : '') +

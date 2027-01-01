@@ -2134,7 +2134,7 @@ switch ($a) {
       out(['ok' => true, 'id' => $id['id']]);
     }
     if ($a === 'kit_set') {
-      $dep = in_array($in['dep'] ?? '', ['pr', 'dm2', 'sb', 'fm'], true) ? $in['dep'] : fail('dep precisa ser pr, dm2, sb ou fm.');
+      $dep = in_array($in['dep'] ?? '', ['pr', 'dm2', 'sb', 'fm', 'rd', 'bm', 'sj', 'cul'], true) ? $in['dep'] : fail('dep precisa ser pr, dm2, sb, fm, rd, bm, sj ou cul.');
       $ext = preg_replace('/[^a-zA-Z0-9_.:-]/', '', (string)($in['ext'] ?? '')); $title = $tx($in['title'] ?? '', 140);
       $kit = kitLimpo($in['kit'] ?? null); if ($ext === '' || $title === '' || !$kit) fail('Faltam ext, title ou o kit (gancho e pelo menos 1 tela).');
       kitGravar($dep, $ext, $title, $kit, preg_replace('/[^a-f0-9]/', '', (string)($in['nid'] ?? '')));
@@ -2346,7 +2346,7 @@ switch ($a) {
     foreach ($L as &$x) $x['url'] = !empty($x['nid']) ? admUrl((string)$x['nid'], (string)$x['titulo']) : ''; unset($x);
     out(['ok' => true, 'hoje' => (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'), 'pautas' => array_slice($L, 0, 30)]);
   case 'kit_list':
-    me(); $dep = in_array(p('dep', 10), ['pr', 'dm2', 'sb', 'fm'], true) ? p('dep', 10) : 'dm2';
+    me(); $dep = in_array(p('dep', 10), ['pr', 'dm2', 'sb', 'fm', 'rd', 'bm', 'sj', 'cul'], true) ? p('dep', 10) : 'dm2';
     $K = array_values(array_filter(rd('kits') ?: [], fn($x) => ($x['dep'] ?? '') === $dep));
     usort($K, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0)); $K = array_slice($K, 0, 60);
     $news = (rd('publico') ?: [])['news'] ?? []; $byId = []; $byExt = []; $byTit = [];
