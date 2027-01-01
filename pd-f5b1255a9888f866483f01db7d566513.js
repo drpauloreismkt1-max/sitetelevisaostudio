@@ -4386,6 +4386,14 @@ window.TVS_PANEL_START = function () {
     for (var i = 0; i < n; i++) L.push(SM_MUS[(i + off) % n]);
     return '<div class="smx-mus"><h4>🎵 Sugestões de música</h4><p class="muted">Copie e procure na biblioteca de músicas do Instagram. A primeira é a sugestão do dia.</p>' + L.map(function (m, i) { var t = m[0] + ' – ' + m[1]; return '<div class="smx-mi' + (i === 0 ? ' top' : '') + '"><span><b>' + esc(m[0]) + '</b><small>' + esc(m[1]) + (i === 0 ? ' · sugestão do dia' : '') + '</small></span><button type="button" class="btn btn-ghost" data-sm-mus="' + esc(t) + '">Copiar</button></div>'; }).join('') + '<p class="muted" style="font-size:12px;margin-top:8px">Se a música não aparecer, a conta pode estar como comercial: nesse caso o Instagram libera só músicas livres de direitos.</p></div>';
   }
+  function musBib(aberta) { // biblioteca de músicas aprovadas, sempre visível no STUDIO NA MÍDIA e no Cronograma
+    var item = function (m) { var t = m[0] + ' – ' + m[1]; return '<div class="smx-mi"><span><b>' + esc(m[0]) + '</b><small>' + esc(m[1]) + '</small></span><button type="button" class="btn btn-ghost" data-sm-mus="' + esc(t) + '">Copiar</button></div>'; };
+    return '<details class="smx-card smx-bib"' + (aberta ? ' open' : '') + '><summary><span>🎵</span><b>Biblioteca de músicas</b><small>' + SM_MUS.length + ' aprovadas · toque para abrir ou fechar</small></summary>' +
+      '<p class="muted">Copie o nome e procure na biblioteca de músicas do Instagram ao postar.</p>' +
+      '<h4>📺 Studio na Mídia, Famosos & TV, Sertanejo e Agenda Cultural</h4>' + SM_MUS.map(item).join('') +
+      '<h4>💚 Saúde & Bem-estar, DM2 em foco e Dr. Paulo Reis</h4>' + KIT_MUS.A.map(function (i) { return item(SM_MUS[i]); }).join('') +
+      '<p class="muted" style="font-size:12px;margin-top:10px">Redação e Brasília e Mundo: sem música por enquanto. Matérias de morte, acidente, tragédia, polícia ou violência: nunca usar música. Se a música não aparecer no Instagram, a conta pode estar como comercial.</p></details>';
+  }
   function smLeg(p) { return (p.legenda || '') + (p.hashtags ? '\n\n' + p.hashtags : ''); }
   function smKit(cn) {
     var ab = SMD.aba[cn.id] || 'reels', im = SMIMG[cn.id];
@@ -4416,6 +4424,7 @@ window.TVS_PANEL_START = function () {
       (!srvOn ? '<span class="rd-flag">Prévia: os dados aparecem quando o painel está ligado ao servidor.</span>' : SMD.err ? '<span class="rd-flag">' + esc(SMD.err) + '</span>' : !SMD.d ? '<p class="muted">Carregando…</p>' : '') +
       '<section class="smx-card smx-today"><div class="smx-h"><h2>' + (cur ? (cur === hoje && !sel ? 'Conteúdo de hoje' : smDiaTxt(cur.dia)) : 'Conteúdo de hoje') + '</h2>' + (cur ? '<span class="smx-prod">' + esc(cur.produto) + '</span>' : '') + (sel ? '<button type="button" class="btn btn-ghost" data-sm-sel="">Voltar para hoje</button>' : '') + '</div>' +
       (cur ? '<h3 class="smx-g">“' + esc(cur.reels.gancho) + '”</h3>' + smKit(cur) : '<p class="muted">' + (d.fotos.length ? 'O conteúdo de hoje é criado pela equipe por volta das 10h30. Ele aparece aqui pronto para a Catarina postar às 19h.' : 'Comece enviando fotos e vídeos do estúdio no banco de material abaixo. A equipe cria um conteúdo novo por dia com esse material.') + '</p>') + '</section>' +
+      musBib(true) +
       '<div class="smx-bank">' +
       '<section class="smx-card"><div class="smx-h"><h2>📷 Fotos <small>' + d.fotos.length + '</small></h2><label class="btn btn-primary smx-add">+ Adicionar fotos<input type="file" accept="image/*" multiple data-sm-up="foto" hidden></label></div>' + (SMD.up === 'foto' ? '<p class="muted">Enviando…</p>' : '') +
         (d.fotos.length ? '<div class="smx-grid">' + d.fotos.slice(0, 60).map(function (x) { return thumb(x, 'f'); }).join('') + '</div>' : '<p class="muted">Nenhuma foto ainda. Envie fotos do estúdio, do cenário, das gravações e dos bastidores.</p>') + '</section>' +
@@ -4512,6 +4521,7 @@ window.TVS_PANEL_START = function () {
       '<div class="pst-ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="' + R + '" class="bg"/><circle cx="40" cy="40" r="' + R + '" class="fg" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct / 100)).toFixed(1) + '"/></svg><b>' + ok + '<small>/' + tot + '</small></b><span>postados</span></div></section>' +
       (dono || !eu ? '<div class="pst-who">' + chip('todos', 'Todos') + chip('salom', 'Paulo Salomão') + chip('catarina', 'Catarina') + '</div>' : '') +
       (!srvOn ? '<span class="rd-flag">Prévia: os kits aparecem quando o painel está ligado ao servidor.</span>' : PST.err ? '<span class="rd-flag">' + esc(PST.err) + '</span>' : carregando ? '<p class="muted">Carregando os kits…</p>' : '') +
+      musBib(false) +
       (espHtml ? '<div class="pst-grid" style="margin-bottom:16px">' + espHtml + '</div>' : '') +
       '<div class="pst-grid">' + vis.map(function (t) {
         var n = t.slots.length, d = t.slots.filter(function (s) { return s.x && feitos[s.x.pub.id]; }).length, atual = agora && t.k.indexOf(agora) === 0;

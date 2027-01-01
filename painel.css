@@ -1655,3 +1655,6 @@ html,body{max-width:100%;overflow-x:clip}
 .smx-mus{margin-top:16px;padding:14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}.smx-mus h4{margin:0 0 4px;font-size:16px}
 .smx-mi{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06)}.smx-mi span{display:flex;flex-direction:column}.smx-mi small{font-size:12px;color:rgba(255,255,255,.6)}
 .smx-mi.top b{color:#ffb300}.smx-mi .btn{padding:8px 14px;font-size:13px}
+.smx-bib summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}.smx-bib summary::-webkit-details-marker{display:none}
+.smx-bib summary span{font-size:24px}.smx-bib summary b{font-size:17px}.smx-bib summary small{margin-left:auto;font-size:12px;color:rgba(255,255,255,.55)}
+.smx-bib h4{margin:14px 0 4px;font-size:14px;color:#ffb300}.smx-bib{border-color:rgba(255,179,0,.45)}
