@@ -132,7 +132,7 @@ def capa(c, dst):
         f2, L2 = caber(d, c['sub'], 'semi.otf', W - 144, 2, 40, 32)
         y += 10
         for l in L2:
-            if y < H - 150:
+            if y + f2.size * 1.2 < H - 125:
                 d.text((72, y), l, font=f2, fill=(201, 203, 209)); y += int(f2.size * 1.3)
     d.text((72, H - 110), 'portaltelevisaostudio.com.br/studio', font=fonte('bold.otf', 38), fill=(255, 154, 46))
     im.save(dst)
