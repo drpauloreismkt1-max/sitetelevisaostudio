@@ -382,18 +382,25 @@ html{overflow-x:hidden}
 <script>
 (function () {
 
-  /* WhatsApp/Telegram no celular: abre o app na mesma aba (abrir em aba nova deixava uma página branca ao voltar) */
+  /* WhatsApp/Telegram: no celular o toque no próprio link abre o app direto (link universal) e a landing page continua aberta por trás.
+     Abrir por código (location.href) carregava a página verde do WhatsApp, que ficava no lugar da landing page ao voltar. */
   function tvsMob() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
   function tvsAppUrl(u) { return /^https:\/\/(wa\.me|api\.whatsapp\.com|t\.me|telegram\.me)\//.test(String(u || '')); }
-  /* Google Ads: todo contato pelo WhatsApp do comercial passa pela página /studio/obrigado/, que registra a conversão e abre o WhatsApp */
-  function tvsWaVia(u) { u = String(u || ''); return /^https:\/\/wa\.me\/\d{10,13}(\?|$)/.test(u) ? '/studio/obrigado/?w=' + encodeURIComponent(u) : u; }
-  function abreApp(u) { var v = tvsWaVia(u); if (tvsMob()) location.href = v; else window.open(v, '_blank', 'noopener'); }
+  /* Google Ads: cada contato pelo WhatsApp do comercial registra a conversão "Clique no WhatsApp - Studio" aqui mesmo, sem sair da página */
+  function tvsConv(u) { if (!/^https:\/\/wa\.me\/\d{10,13}(\?|$)/.test(String(u || ''))) return; try { if (window.gtag) gtag('event', 'conversion', { send_to: 'AW-18670312202/GaDhCOeJqNodEIq22cZF', value: 1.0, currency: 'BRL', transport_type: 'beacon' }); } catch (er) {} }
+  /* u = link do WhatsApp; e + a = o clique e o link tocado (no celular o próprio link passa a apontar para o WhatsApp e o toque segue normal) */
+  function abreApp(u, e, a) {
+    if (e && e.__tvsWa) return;
+    if (e) e.__tvsWa = true;
+    tvsConv(u);
+    if (tvsMob() && e && a && a.tagName === 'A') { a.setAttribute('href', u); a.removeAttribute('target'); return; }
+    if (e) e.preventDefault();
+    if (tvsMob()) location.href = u; else window.open(u, '_blank', 'noopener');
+  }
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented) return;
     var a = e.target.closest && e.target.closest('a[href]'); if (!a || !tvsAppUrl(a.href)) return;
-    if (tvsWaVia(a.href) !== a.href) { e.preventDefault(); abreApp(a.href); return; }
-    if (!tvsMob()) return;
-    e.preventDefault(); location.href = a.href;
+    abreApp(a.href, e, a);
   });
   var IC = {
     mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
@@ -496,7 +503,7 @@ html{overflow-x:hidden}
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-svc], a[href="#orcamento"]'); if (!a) return;
     var svc = a.getAttribute('data-svc') || '';
-    if (WA) { e.preventDefault(); trk('whatsapp'); abreApp(waLink(svc)); return; }
+    if (WA) { trk('whatsapp'); abreApp(waLink(svc), e, a); return; }
     if (svc) sel.value = svc;
   });
   renderLP(null, null);
@@ -665,7 +672,7 @@ html{overflow-x:hidden}
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-sts]'); if (b) { e.preventDefault(); stsOpen(+b.getAttribute('data-sts')); return; }
     var a = e.target.closest && e.target.closest('[data-sts-ad]'); if (!a) return;
-    if (WA) { e.preventDefault(); trk('whatsapp'); abreApp('https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent('Olá! Tenho interesse em anunciar minha marca nos Stories da Televisão Studio.')); }
+    if (WA) { trk('whatsapp'); abreApp('https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent('Olá! Tenho interesse em anunciar minha marca nos Stories da Televisão Studio.'), e, a); }
   });
   /* PARTICIPAÇÃO: "Sua marca na nossa programação" (editado na aba Pacotes → PARTICIPAÇÃO do painel) */
   function ptRender(c) {
@@ -692,7 +699,7 @@ html{overflow-x:hidden}
     if (b) { var box = document.getElementById('ptBox'), ab = box.hidden; box.hidden = !ab; b.setAttribute('aria-expanded', ab ? 'true' : 'false'); if (ab) { trk('participacao'); setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); } return; }
     var g = e.target.closest && e.target.closest('[data-pt]'); if (!g) return;
     var msg = 'Olá! Tenho interesse em divulgar minha marca na programação.\nFormato: ' + g.getAttribute('data-pt');
-    if (WA) { e.preventDefault(); trk('whatsapp'); abreApp('https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent(msg)); }
+    if (WA) { trk('whatsapp'); abreApp('https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent(msg), e, g); }
   });
   /* CARROSSEL: vídeos, fotos e espaços à venda passando sem parar (ligado/desligado na aba Pacotes do painel) */
   var carObs = null;
