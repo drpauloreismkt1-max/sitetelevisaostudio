@@ -793,6 +793,7 @@ function kitAuto(array $n, string $dep): ?array {
 }
 
 /* ---------- STUDIO NA MÍDIA: banco de fotos e vídeos da Televisão Studio e conteúdo comercial diário (Reels, Post e Stories) ---------- */
+const SM_INCL = ['podcast' => "Estúdio montado com cenário e iluminação profissional\n3 câmeras e microfones profissionais\nOperador técnico durante toda a gravação\nEdição simples: corte do início e do final e correções feitas durante a gravação\nArquivo final em vídeo, em alta qualidade", 'programa' => "Cenário de TV montado com iluminação profissional\n3 câmeras e microfones profissionais\nOperador técnico durante toda a gravação\nEdição simples: corte do início e do final e correções feitas durante a gravação\nPrograma entregue em vídeo, em alta qualidade", 'midias' => "Espaço com chroma-key\nFundo infinito branco\nVideomaker da Televisão Studio durante a gravação\nIluminação e microfones profissionais\nVídeos na vertical (9:16), prontos para as redes sociais", 'plus' => "Tudo do Mídias Sociais: chroma-key, fundo infinito branco e videomaker\nGravação de cortes de podcast\nTécnico de gravação durante toda a gravação, como no podcast e no programa\nIluminação e microfones profissionais\nVídeos na vertical (9:16), prontos para as redes sociais"];
 function smdep(): array {
   $S = rd('smidia') ?: [];
   return $S + ['fotos' => [], 'videos' => [], 'conteudos' => [], 'cfg' => ['link' => 'alterna', 'on' => true], 'log' => []];
@@ -2147,7 +2148,7 @@ switch ($a) {
     if ($a === 'sm_agent_state') {
       $S = smdep(); $hoje = smHoje(); $feito = false; foreach ($S['conteudos'] as $c) if (($c['dia'] ?? '') === $hoje) $feito = true;
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pc = is_array($st) ? ($st['content']['propPodcast'] ?? []) : []; $prods = [];
-      foreach ((array)($pc['prods'] ?? []) as $x) { if (!is_array($x)) continue; if (($x['id'] ?? '') === 'videoaulas' && empty($x['on'])) continue; $prods[] = ['id' => (string)($x['id'] ?? ''), 'nome' => (string)($x['name'] ?? ''), 'resumo' => (string)($x['sub'] ?? ''), 'inclui' => (string)($x['incl'] ?? '')]; }
+      foreach ((array)($pc['prods'] ?? []) as $x) { if (!is_array($x)) continue; if (($x['id'] ?? '') === 'videoaulas' && empty($x['on'])) continue; $prods[] = ['id' => (string)($x['id'] ?? ''), 'nome' => (string)($x['name'] ?? ''), 'resumo' => (string)($x['sub'] ?? ''), 'inclui' => trim((string)($x['incl'] ?? '')) !== '' ? (string)$x['incl'] : (SM_INCL[(string)($x['id'] ?? '')] ?? '')]; }
       $mp = fn($x) => ['id' => $x['id'], 'url' => $U . $x['file'], 'usos' => (int)($x['usos'] ?? 0), 'ultimoUso' => !empty($x['ultimo']) ? date('Y-m-d', (int)$x['ultimo']) : '', 'enviado' => date('Y-m-d', (int)$x['at'])];
       $pend = array_values(array_filter($S['conteudos'], fn($c) => ($c['reelsSt'] ?? '') === 'pendente'));
       $vById = []; foreach ($S['videos'] as $v) $vById[$v['id']] = $U . $v['file'];
