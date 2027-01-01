@@ -194,7 +194,9 @@ html{overflow-x:hidden}
 .esp-tag i{font-style:normal;font-weight:800;padding:3px 8px;border-radius:99px;font-size:11.5px}.esp-livre{background:rgba(25,195,125,.16);color:#3ee49b}.esp-uso{background:rgba(255,179,0,.16);color:#ffc46b}.esp-vl{background:#fff;color:#160700}
 .esp-ph{margin:18px 0;padding:10px 10px 16px;border:2.5px dashed #ff7a00;border-radius:16px;background:repeating-linear-gradient(135deg,rgba(255,122,0,.06) 0 12px,transparent 12px 24px)}
 .esp-ph-t{display:block;text-align:center;font-weight:900;font-size:18px;color:#ffc46b;padding:8px}.esp-ph-t small{display:block;font-weight:600;font-size:13px;opacity:.75;margin-top:4px}
-.esp-pisca{animation:espPisca 1.2s ease 3}@keyframes espPisca{50%{box-shadow:0 0 0 8px rgba(255,122,0,.35)}}
+.esp-pisca{animation:espPisca .9s ease-in-out 8}@keyframes espPisca{0%,100%{box-shadow:0 0 0 0 rgba(255,122,0,0)}50%{box-shadow:0 0 0 12px rgba(255,122,0,.55),0 0 40px 10px rgba(255,160,0,.45)}}
+.esp-pisca-tag{animation:espPiscaTag .9s ease-in-out 8}@keyframes espPiscaTag{50%{background:#ff7a00;color:#160700;transform:scale(1.04)}}
+.esp-aqui{background:#fff!important;color:#160700!important;animation:espAqui .9s ease-in-out 8}@keyframes espAqui{50%{transform:translateX(4px)}}
 .esp-bar{position:fixed;z-index:80;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:rgba(20,12,5,.96);border:1px solid rgba(255,122,0,.6);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .esp-bar-t{flex:1;min-width:0}.esp-bar-t b{display:block;color:#ffc46b;font-size:14px}.esp-bar-t small{opacity:.7;font-size:11.5px}
 .esp-bar button{padding:9px 12px;border-radius:99px;border:0;font-weight:800;font-size:13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}.esp-bar button[aria-pressed="true"]{background:#fff;color:#160700}
@@ -571,7 +573,7 @@ html{overflow-x:hidden}
     document.body.appendChild(b);
     b.addEventListener('click', function (e) { try { if (e.target.closest('[data-v]')) localStorage.setItem('tvs_esp_vl', vl ? '0' : '1'); if (e.target.closest('[data-s]')) localStorage.setItem('tvs_esp', '0'); } catch (er) {} espLP(); });
     var go = ''; try { go = localStorage.getItem('tvs_esp_go') || ''; } catch (e) {}
-    if (go === 'st_lp' || go === 'carrossel') { try { localStorage.removeItem('tvs_esp_go'); } catch (e) {} var el = document.querySelector('[data-esp="' + go + '"], [data-esp-ph="' + go + '"]'); if (el) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('esp-pisca'); }, 500); }
+    if (go === 'st_lp' || go === 'carrossel') { try { localStorage.removeItem('tvs_esp_go'); } catch (e) {} var el = document.querySelector('[data-esp="' + go + '"], [data-esp-ph="' + go + '"]'); if (el) { var tg = el.querySelector('.esp-tag'); if (tg) { tg.classList.add('esp-pisca-tag'); tg.insertAdjacentHTML('beforeend', '<i class="esp-aqui">👉 É este</i>'); } el.classList.add('esp-pisca'); setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 500); } }
   }
   function stsRender(c) {
     var sec = document.getElementById('lpstories'); if (!sec) return;
