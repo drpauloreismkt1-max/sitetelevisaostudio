@@ -499,7 +499,7 @@ html{overflow-x:hidden}
   }
   // "Pedir orçamento": com o WhatsApp do comercial cadastrado (painel > Informações do site), todos os botões abrem o WhatsApp com a mensagem pronta; sem número, levam ao formulário
   var WA = '';
-  function waLink(svc) { return 'https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent(svc ? 'Olá! Vi a página da Televisão Studio e tenho interesse em ' + svc + '.\nPode me passar valores e horários disponíveis?' : 'Olá! Vi a página da Televisão Studio e quero gravar com vocês.\nTenho interesse em:\n1️⃣ Podcast\n2️⃣ Entrevista ou programa\n3️⃣ Comercial ou vídeos para redes\n4️⃣ Transmissão ao vivo\n5️⃣ Videoaulas\nMeu interesse é o número: '); }
+  function waLink(svc) { return 'https://wa.me/' + (WA.length <= 11 ? '55' : '') + WA + '?text=' + encodeURIComponent(svc ? 'Olá! Vi a página da Televisão Studio e tenho interesse em ' + svc + '.\nPode me passar valores e horários disponíveis?' : 'Olá! Vi a página da Televisão Studio e quero gravar com vocês.\nTenho interesse em:\n1️⃣ Podcast\n2️⃣ Entrevista ou programa\n3️⃣ Vídeos para redes sociais\n4️⃣ Videoaulas\nMeu interesse é o número: '); }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-svc], a[href="#orcamento"]'); if (!a) return;
     var svc = a.getAttribute('data-svc') || '';
