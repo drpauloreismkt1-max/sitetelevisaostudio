@@ -850,6 +850,7 @@ window.TVS_PANEL_START = function () {
       '<input type="hidden" name="perfil" value="stories"><button class="btn btn-primary" type="submit">Adicionar colaborador</button></form></div>';
     return h;
   }
+  ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { if (document.getElementById('cmCtrEst')) setTimeout(cmCtrEstado, 0); }); });
   document.addEventListener('input', function (e) {
     if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-cm-busca')) { var q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.cm-pick[data-nome], .cm-cl[data-nome]').forEach(function (x) { x.style.display = !q || x.getAttribute('data-nome').indexOf(q) > -1 ? '' : 'none'; }); return; } if (e.target && e.target.id === 'lps-name') { var u = document.getElementById('lps-user'); if (u && !u.dataset.touched) u.value = suggestUser(e.target.value); } if (e.target && e.target.id === 'lps-user') e.target.dataset.touched = '1'; });
   document.addEventListener('submit', function (e) {
@@ -965,12 +966,40 @@ window.TVS_PANEL_START = function () {
       return '<details class="cm-old"><summary><b>' + esc(g) + '</b><span>' + grupos[g].length + '</span></summary>' + grupos[g].map(function (l) { return '<button type="button" class="cm-old-it" data-tab-go="' + aba[l[2]] + '"><span>' + esc(l[1]) + '</span><b>' + esc(l[0].title || l[0].caption || 'Sem título') + '</b></button>'; }).join('') + '</details>';
     }).join('') + '</section>';
   }
+  function cmCtrKey(D) { var x = pkClone(D); delete x.q; delete x.criado; return JSON.stringify(x); }
+  function cmCtrSalvo() { return !!ST.ctrSnap && ST.ctrSnap === cmCtrKey(ctrD()); }
+  function cmCtrFalta(D) { /* o que falta para salvar */
+    var f = [], v = D.modo === 'pacote' ? +D.valor || 0 : ctrSomaEsp(D);
+    if (!D.advId) f.push('escolha o cliente (bloco 1)');
+    if (!ctrEspOk(D).length) f.push('marque pelo menos um espaço (bloco 3)');
+    if (D.modo !== 'pacote' && ctrEspOk(D).some(function (k) { return !(+(D.espV || {})[k] > 0); })) f.push('coloque o valor de cada espaço marcado');
+    else if (!(v > 0)) f.push('coloque o valor');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(D.inicio || '')) f.push('escolha a data de início');
+    if (!(+D.meses >= 1)) f.push('escolha a duração');
+    return f;
+  }
+  function cmCtrEstado() { /* área de salvar: muda na hora enquanto o senhor preenche */
+    var D = ctrD(), ok = cmCtrSalvo(), falta = cmCtrFalta(D), cli = cmAdv(D.advId);
+    var h = ok ? '<div class="cm-ctr-ok"><b>✓ Contrato Nº ' + esc(D.numero) + ' salvo</b><small>Já está na ficha de ' + esc(cli ? cli.name : (D.cli || {}).nome || 'cliente') + ', em Clientes → Contratos.</small></div>' +
+        '<div class="cm-acts"><button type="button" class="btn btn-primary" data-cm-ctrpdf>Baixar contrato (PDF)</button><button type="button" class="btn btn-wa" data-ctr-wa>Enviar pelo WhatsApp</button><button type="button" class="btn btn-ghost" data-pk-view>Ver contrato</button></div>' +
+        '<button type="button" class="cm-novocli" data-cm-ctrnovo="">+ Preencher um novo contrato</button>'
+      : (ST.ctrSnap ? '<p class="cm-ctr-mod">Há alterações ainda não salvas neste contrato.</p>' : '') +
+        (falta.length ? '<ul class="cm-warn"><li>Para salvar, falta: ' + esc(falta.join('; ')) + '.</li></ul>' : '') +
+        '<button type="button" class="cm-novocli cm-salvar" data-cm-ctrsave' + (falta.length ? ' aria-disabled="true"' : '') + '>Salvar contrato</button>' +
+        '<p class="hint" style="text-align:center">Depois de salvar, aparecem os botões Baixar PDF e Enviar pelo WhatsApp, e o botão para preencher um novo contrato.</p>';
+    var el = document.getElementById('cmCtrEst'); if (el) el.innerHTML = h;
+    var tp = document.getElementById('cmCtrTop'); if (tp) tp.innerHTML = cmCtrTop(ok);
+    return h;
+  }
+  function cmCtrTop(ok) {
+    var D = ctrD();
+    return ok || !D.advId ? '<button type="button" class="btn btn-ghost" data-cm-ctrnovo="">+ Começar contrato novo</button>' : '<button type="button" class="btn btn-ghost" disabled>+ Começar contrato novo</button><small class="cm-lock">Salve o contrato atual primeiro (botão “Salvar contrato”, no fim da página).</small>';
+  }
   function cmContrato() { /* o mesmo contrato de Pacotes → Contrato, só de veiculação, com os espaços da Central */
     ST.pk = 'contrato'; var D = ctrD(); if (D.tipo === 'podcast') ctrNovo('');
     var f = ctrPanel().replace(/<div class="pk-seg ctr-tipo">[\s\S]*?<\/div>/, ''), pv = pkPages('contrato').map(function (svg, i) { return '<img src="' + svgUrl(svg) + '" alt="Página ' + (i + 1) + ' do contrato">'; }).join('');
-    return '<div class="cm-ctr-h"><p class="hint">Escolha o cliente: nome, contato, endereço e os espaços que ele comprou entram sozinhos. Ao baixar ou enviar pelo WhatsApp, o contrato fica salvo na ficha dele (Clientes).</p><button type="button" class="btn btn-ghost" data-cm-ctrnovo="">+ Começar contrato novo</button></div>' +
-      '<div class="pk-acts"><button class="btn btn-primary" data-pk-dl>Baixar contrato (PDF)</button><button class="btn btn-wa" data-ctr-wa>Enviar pelo WhatsApp</button><button class="btn btn-ghost" data-pk-view>Ver contrato</button><button class="btn btn-ghost" data-pk-save>Salvar alterações</button><span class="pk-dirty"' + (ST.pkDirty ? '' : ' hidden') + '>Alterações não salvas</span></div>' +
-      '<div class="pk-wrap"><form class="pk-form" onsubmit="return false">' + f + '</form><div class="pk-prev" id="pk-prev">' + pv + '</div></div>';
+    return '<div class="cm-ctr-h"><p class="hint">Escolha o cliente: nome, contato, endereço e os espaços que ele comprou entram sozinhos. Preencha e toque em <b>Salvar contrato</b>, no fim da página.</p><div class="cm-ctr-top" id="cmCtrTop">' + cmCtrTop(cmCtrSalvo()) + '</div></div>' +
+      '<div class="pk-wrap"><form class="pk-form" onsubmit="return false">' + f + '<div class="pk-box cm-ctr-est" id="cmCtrEst">' + cmCtrEstado() + '</div></form><div class="pk-prev" id="pk-prev">' + pv + '</div></div>';
   }
   function cmContratosCli(id) {
     var L = (ST.content.contratos || []).filter(function (x) { return x.advId === id; });
@@ -987,7 +1016,7 @@ window.TVS_PANEL_START = function () {
     if (!A.length) return topo + '<p class="muted">Nenhum cliente cadastrado ainda.</p>';
     return topo + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') + '<div class="cm-cls">' + A.map(function (a) {
       var cs = cmCamps().filter(function (x) { return x.advId === a.id; }), no = cs.filter(function (x) { var k = cmSt(x)[0]; return k === 'ok' || k === 'soon'; }).length, ve = cs.filter(function (x) { return cmSt(x)[0] === 'soon'; }).length;
-      return '<button type="button" class="cm-cl" data-cm-cli="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span class="cm-cl-n"><b>' + esc(a.name) + '</b><small>' + ((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Espaços comprados: não informado') + '</small></span><span class="cm-cl-k">' + no + ' no ar' + (ve ? ' · <i>' + ve + ' vencendo</i>' : '') + '</span></button>';
+      return '<button type="button" class="cm-cl" data-cm-cli="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span class="cm-cl-n"><b>' + esc(a.name) + '</b><small>' + ((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Espaços comprados: não informado') + '</small></span><span class="cm-cl-k">' + no + ' no ar' + (ve ? ' · <i>' + ve + ' vencendo</i>' : '') + (function () { var nc = (ST.content.contratos || []).filter(function (x) { return x.advId === a.id; }).length; return nc ? '<br><b class="cm-cl-ct">' + nc + (nc > 1 ? ' contratos' : ' contrato') + '</b>' : ''; })() + '</span></button>';
     }).join('') + '</div>';
   }
   function cmCliente(id) {
@@ -1155,13 +1184,33 @@ window.TVS_PANEL_START = function () {
     submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
   });
   document.addEventListener('click', function (e) {
+    var sv = e.target.closest && e.target.closest('[data-cm-ctrsave],[data-cm-ctrpdf]');
+    if (sv) {
+      var Ds = ctrD();
+      if (sv.hasAttribute('data-cm-ctrpdf')) { ctrBaixar(pkClone(Ds), sv); return; }
+      var fal = cmCtrFalta(Ds); if (fal.length) { toast('Para salvar, falta: ' + fal[0] + '.', true); return; }
+      if (Ds.modo !== 'pacote') Ds.valor = ctrSomaEsp(Ds);
+      var old = sv.textContent; sv.disabled = true; sv.textContent = 'Salvando…';
+      var hc = pkClone(Ds); hc.criado = Math.floor(Date.now() / 1000); delete hc.q;
+      api({ action: 'contrato_hist', data: JSON.stringify(hc) }).then(function () {
+        ST.ctrSnap = cmCtrKey(ctrD()); pkSave(true).catch(function () {}); ST.pkDirty = false;
+        toast('Contrato Nº ' + Ds.numero + ' salvo na ficha do cliente.'); render();
+        var es = document.getElementById('cmCtrEst'); if (es) es.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }).catch(function (er) { sv.disabled = false; sv.textContent = old; toast(er.message, true); });
+      return;
+    }
     var cq0 = e.target.closest && e.target.closest('[data-cm-ctrnovo],[data-cm-ctrdl],[data-cm-ctrwa],[data-cm-ctrab]');
     if (cq0) {
-      if (cq0.hasAttribute('data-cm-ctrnovo')) { ST.pk = 'contrato'; ctrNovo(cq0.getAttribute('data-cm-ctrnovo')); ST.cm.v = 'contrato'; render(); window.scrollTo(0, 0); return; }
+      if (cq0.hasAttribute('data-cm-ctrnovo')) {
+        var ida = cq0.getAttribute('data-cm-ctrnovo');
+        if (ST.cm.v === 'contrato' && ctrD().advId && !cmCtrSalvo() && !window.confirm('O contrato atual ainda não foi salvo. Descartar o que foi preenchido e começar outro?')) return;
+        ST.pk = 'contrato'; ctrNovo(ida); ST.ctrSnap = ''; ST.cm.v = 'contrato'; render(); window.scrollTo(0, 0); return;
+      }
       var nu = cq0.getAttribute('data-cm-ctrdl') || cq0.getAttribute('data-cm-ctrwa') || cq0.getAttribute('data-cm-ctrab'), hx = (ST.content.contratos || []).filter(function (x) { return x.numero === nu; })[0]; if (!hx) return;
       if (cq0.hasAttribute('data-cm-ctrdl')) { ctrBaixar(pkClone(hx), cq0); return; }
       if (cq0.hasAttribute('data-cm-ctrwa')) { ctrWa(hx, cq0); return; }
-      ST.pk = 'contrato'; pkDraft().contrato = pkClone(hx); CTR_WA = null; ST.cm.v = 'contrato'; render(); window.scrollTo(0, 0); toast('Contrato Nº ' + nu + ' aberto.'); return;
+      if (ST.cm.v === 'contrato' && ctrD().advId && !cmCtrSalvo() && !window.confirm('O contrato atual ainda não foi salvo. Descartar e abrir o contrato Nº ' + nu + '?')) return;
+      ST.pk = 'contrato'; pkDraft().contrato = pkClone(hx); delete pkDraft().contrato.criado; ST.ctrSnap = cmCtrKey(ctrD()); CTR_WA = null; ST.cm.v = 'contrato'; render(); window.scrollTo(0, 0); toast('Contrato Nº ' + nu + ' aberto.'); return;
     }
     var tq = e.target.closest && e.target.closest('[data-cm-trocar]');
     if (tq) { var dq = cmLer(); if (dq) { if (dq.advId === '__novo') dq.advId = ''; dq.trocar = true; } render(); return; }
