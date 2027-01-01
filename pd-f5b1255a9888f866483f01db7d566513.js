@@ -4392,7 +4392,14 @@ window.TVS_PANEL_START = function () {
     var a = e.target.closest && e.target.closest('[data-kit-all]'); if (a) { var K = KITS[a.getAttribute('data-kit-all')]; K.all = !K.all; render(); return; }
     var g = e.target.closest && e.target.closest('[data-kit-go]'); if (g) { e.preventDefault(); var el = document.getElementById('kitbox-' + g.getAttribute('data-kit-go')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
-  function kitLegenda(x) { var u = x.pub ? x.pub.url : 'portaltelevisaostudio.com.br'; return (x.kit.legenda || x.kit.gancho) + '\n\nLeia a matéria completa: ' + u + (x.kit.hashtags ? '\n\n' + x.kit.hashtags : ''); }
+  var KIT_TAGS = { A: ['#televisaostudio', '#saude', '#bemestar', '#saudegoias', '#informacaoquecuida'], B: ['#televisaostudio', '#entretenimento', '#agendagoiania', '#culturagoias', '#tvdigital'], C: ['#televisaostudio', '#noticias', '#goias', '#goiania', '#jornalismo'] };
+  function kitTags(x) { // 3 fixas do estilo da capa + 2 do assunto (da equipe); completa com as do estilo se faltar
+    var st = KIT_TAGS[KITSTY[kitKey(x)] || KIT_EST[x.dep] || 'A'], out = st.slice(0, 3);
+    String(x.kit.hashtags || '').toLowerCase().split(/[\s,]+/).forEach(function (t) { t = t.replace(/[^#a-z0-9_à-ú]/g, ''); if (!t) return; if (t[0] !== '#') t = '#' + t; if (t.length > 2 && out.length < 5 && out.indexOf(t) < 0) out.push(t); });
+    for (var i = 3; out.length < 5 && i < st.length; i++) if (out.indexOf(st[i]) < 0) out.push(st[i]);
+    return out.join(' ');
+  }
+  function kitLegenda(x) { var u = x.pub ? x.pub.url : 'portaltelevisaostudio.com.br'; return (x.kit.legenda || x.kit.gancho) + '\n\nLeia a matéria completa: ' + u + '\n\n' + kitTags(x); }
   function kitFind(k) { var dep = k.split(':')[0], L = (KITS[dep] && KITS[dep].d) || []; for (var i = 0; i < L.length; i++) if (kitKey(L[i]) === k) return L[i]; return null; }
   function kitImgLoad(src) { return new Promise(function (ok) { if (!src) return ok(null); var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src; }); }
   function kitWrap(c, txt, maxW) { var words = String(txt || '').split(/\s+/), lines = [], cur = ''; words.forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur); return lines; }
