@@ -4458,7 +4458,8 @@ window.TVS_PANEL_START = function () {
     { k: 'manha', n: '8h · Manhã', hr: 8, h: 'postar até as 8h', ic: '☀️', p: 'salom', pn: 'Paulo Salomão', deps: [['rd', 3], ['bm', 2]] },
     { k: 'tarde', n: '13h · Tarde', hr: 13, h: 'postar até as 13h', ic: '🌤️', p: 'catarina', pn: 'Catarina', deps: [['dm2', 2], ['fm', 3], ['sb', 2]] },
     { k: 'noite1', n: '19h · Noite', hr: 19, h: 'postar até as 19h', ic: '🌙', p: 'salom', pn: 'Paulo Salomão', deps: [['rd', 2], ['bm', 1], ['sj', 3]] },
-    { k: 'noite2', n: '19h · Noite', hr: 19, h: 'postar até as 19h', ic: '🌙', p: 'catarina', pn: 'Catarina', deps: [['pr', 2], ['sb', 1], ['sm', 1]] }
+    { k: 'noite2', n: '19h · Noite', hr: 19, h: 'postar até as 19h', ic: '🌙', p: 'catarina', pn: 'Catarina', deps: [['pr', 2], ['sb', 1]] },
+    { k: 'noite3', n: '19h · STUDIO NA MÍDIA', hr: 19, h: 'postar até as 19h · vaga compartilhada', ic: '📺', p: 'ambos', pn: 'Catarina ou Paulo Salomão', ini: '👥', deps: [['sm', 1]] }
   ];
   var PST_DEPS = ['rd', 'bm', 'dm2', 'fm', 'sb', 'sj', 'pr', 'cul'];
   function pstDia(ts) { return new Date(ts * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
@@ -4482,7 +4483,7 @@ window.TVS_PANEL_START = function () {
     var usado = {}, tot = 0, ok = 0;
     turnos.forEach(function (t) { t.slots = []; t.deps.forEach(function (dq) { var L = porDep[dq[0]]; usado[dq[0]] = usado[dq[0]] || 0; for (var i = 0; i < dq[1]; i++) { var x = L[usado[dq[0]]++] || null; t.slots.push({ dep: dq[0], x: x, hr: t.hr }); } }); });
     var h = pstHora(), agora = PST.dia === 0 ? (h < 8 ? 'manha' : h < 13 ? 'tarde' : h < 19 ? 'noite' : '') : PST.dia === -1 && h >= 19 ? 'manha' : '';
-    var vis = turnos.filter(function (t) { return PST.quem === 'todos' || t.p === PST.quem; });
+    var vis = turnos.filter(function (t) { return PST.quem === 'todos' || t.p === PST.quem || t.p === 'ambos'; });
     vis.forEach(function (t) { t.slots.forEach(function (s) { tot++; if (s.x && feitos[s.x.pub.id]) ok++; }); });
     var esp = (PST.ex || []).filter(function (e) { return e.dia === dia && (PST.quem === 'todos' || e.quem === PST.quem); }); esp.forEach(function (e) { tot++; if (feitos[e.id]) ok++; });
     var espHtml = esp.map(function (e) {
@@ -4515,12 +4516,12 @@ window.TVS_PANEL_START = function () {
       '<div class="pst-grid">' + vis.map(function (t) {
         var n = t.slots.length, d = t.slots.filter(function (s) { return s.x && feitos[s.x.pub.id]; }).length, atual = agora && t.k.indexOf(agora) === 0;
         return '<section class="pst-turno' + (atual ? ' agora' : '') + '"><header><span class="pst-ic">' + t.ic + '</span><div><h2>' + t.n + (atual ? ' <em>AGORA</em>' : '') + '</h2><small>' + t.h + ' · ' + t.deps.map(function (dq) { return dq[1] + ' ' + esc((KITCFG[dq[0]] || KITCFG.pr)[1]); }).join(' · ') + '</small></div>' +
-          '<span class="pst-pes"><i>' + esc(t.pn.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</i>' + esc(t.pn) + '</span><span class="pst-cnt' + (d === n ? ' ok' : '') + '">' + d + '/' + n + '</span></header>' +
+          '<span class="pst-pes"><i>' + esc(t.ini || t.pn.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</i>' + esc(t.pn) + '</span><span class="pst-cnt' + (d === n ? ' ok' : '') + '">' + d + '/' + n + '</span></header>' +
           '<div class="pst-bar"><i style="width:' + (n ? Math.round(d / n * 100) : 0) + '%"></i></div>' +
           t.slots.map(slotHtml).join('') + '</section>';
       }).join('') + '</div>' +
       (extras.length ? '<section class="pst-extra"><button type="button" class="btn btn-ghost" data-pst-extras>' + (PST.extras ? 'Esconder' : 'Ver') + ' matérias extras do dia (' + extras.length + ')</button>' + (PST.extras ? '<p class="muted">Matérias que passaram da cota do cronograma. Postar é opcional.</p>' + extras.map(function (x) { return slotHtml({ dep: x.dep, x: x }); }).join('') : '') + '</section>' : '') +
-      '<p class="muted pst-nota">Horários: 8h — Paulo Salomão (Redação 3, Brasília e Mundo 2). 13h — Catarina (DM2 em foco 2, Famosos & TV 3, Saúde & Bem-estar 2; às sextas, + Agenda Cultural 1). 19h — Paulo Salomão (Redação 2, Brasília e Mundo 1, Sertanejo 3) e Catarina (Dr. Paulo Reis 2, Saúde & Bem-estar 1, STUDIO NA MÍDIA 1). O dia do cronograma vai das 19h do dia anterior até as 19h: as matérias da noite e da madrugada abastecem o post das 8h, as da manhã o das 13h e as da tarde o das 19h. Cada matéria publicada vira um post.</p>';
+      '<p class="muted pst-nota">Horários: 8h — Paulo Salomão (Redação 3, Brasília e Mundo 2). 13h — Catarina (DM2 em foco 2, Famosos & TV 3, Saúde & Bem-estar 2; às sextas, + Agenda Cultural 1). 19h — Paulo Salomão (Redação 2, Brasília e Mundo 1, Sertanejo 3) e Catarina (Dr. Paulo Reis 2, Saúde & Bem-estar 1). STUDIO NA MÍDIA às 19h é uma vaga compartilhada: quem postar primeiro marca, e a vaga fica feita para os dois. O dia do cronograma vai das 19h do dia anterior até as 19h: as matérias da noite e da madrugada abastecem o post das 8h, as da manhã o das 13h e as da tarde o das 19h. Cada matéria publicada vira um post.</p>';
   }
   document.addEventListener('click', function (e) {
     var q = e.target.closest && e.target.closest('[data-pst-quem]'); if (q) { PST.quem = q.getAttribute('data-pst-quem'); render(); return; }
