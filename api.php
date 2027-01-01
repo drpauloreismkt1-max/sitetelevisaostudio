@@ -1382,8 +1382,7 @@ switch ($a) {
         $id = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$id); if ($id === '' || !is_array($ps)) continue;
         foreach ($ps as $pl => $o) {
           $pl = preg_replace('/[^a-z]/', '', (string)$pl); if ($pl === '' || !is_array($o)) continue;
-          $st[$id][$pl]['v'] = ($st[$id][$pl]['v'] ?? 0) + min(50, max(0, (int)($o['v'] ?? 0)));
-          $st[$id][$pl]['c'] = ($st[$id][$pl]['c'] ?? 0) + min(50, max(0, (int)($o['c'] ?? 0)));
+          foreach (['v', 'c', 'o', 'l', 'w'] as $kk) { $n = min(50, max(0, (int)($o[$kk] ?? 0))); if ($n || $kk === 'v' || $kk === 'c') $st[$id][$pl][$kk] = ($st[$id][$pl][$kk] ?? 0) + $n; } /* v exibições, o visualizações, l cliques no site, w cliques no WhatsApp, c total de cliques */
         }
       }
       wr('anuncios', $st);

@@ -909,12 +909,31 @@ window.TVS_PANEL_START = function () {
   }
   function fileUrl(p) { return /^(https?:|blob:|data:|\/)/.test(p) ? p : '/' + p; }
   function cmStats(cp) { /* exibições e cliques de cada espaço da publicação */
-    var S = adStats(), it = cp.items || {}, r = {}, add = function (k, o) { if (!o) return; r[k] = r[k] || { v: 0, c: 0 }; r[k].v += o.v || 0; r[k].c += o.c || 0; };
+    var S = adStats(), it = cp.items || {}, r = {}, add = function (k, o) { if (!o) return; r[k] = r[k] || cmZ(); ['v', 'o', 'l', 'w', 'c'].forEach(function (q) { r[k][q] += +o[q] || 0; }); };
+    if (it.mat && S[it.mat]) add('materia', S[it.mat].materia);
     if (it.com && S[it.com]) ['tv', 'news', 'art', 'live'].forEach(function (k) { add(k, S[it.com][k]); });
     if (it.stp && S[it.stp]) add('st_portal', S[it.stp].st);
     if (it.lps && S[it.lps]) { add('st_studio', S[it.lps].st); add('st_lp', S[it.lps].lp); }
     if (it.car && S[it.car]) add('carrossel', S[it.car].car);
     return r;
+  }
+  function cmZ() { return { v: 0, o: 0, l: 0, w: 0, c: 0 }; }
+  function cmSoma(lst) { var t = cmZ(); lst.forEach(function (x) { ['v', 'o', 'l', 'w', 'c'].forEach(function (q) { t[q] += x[q] || 0; }); }); return t; }
+  function cmPct(a, b) { return b ? (a / b * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—'; }
+  function cmMetBox(t, tit) { /* quadro de métricas */
+    var cl = t.c || (t.l + t.w);
+    return '<div class="cm-met">' + (tit ? '<b class="cm-met-t">' + tit + '</b>' : '') + '<div class="cm-met-g">' +
+      '<div><b>' + t.v + '</b><small>Exibições<br>(apareceu na tela)</small></div><div><b>' + t.o + '</b><small>Visualizações<br>(abriu ou assistiu)</small></div>' +
+      '<div><b>' + t.l + '</b><small>Cliques no<br>link do site</small></div><div><b>' + t.w + '</b><small>Cliques no<br>WhatsApp</small></div>' +
+      '<div><b>' + cl + '</b><small>Cliques<br>no total</small></div><div><b>' + cmPct(cl, t.v) + '</b><small>Taxa de cliques<br>(cliques ÷ exibições)</small></div></div></div>';
+  }
+  function cmDias(cp) { var h = ctToday(), ini = cp.ini || h, fim = cp.fim || h, d = function (a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000); }; return { no: Math.max(0, Math.min(d(ini, h), d(ini, fim)) + 1), faltam: Math.max(0, d(h, fim)) }; }
+  function cmMetricas() {
+    var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    var linhas = A.map(function (a) { var cs = cmCamps().filter(function (x) { return x.advId === a.id; }); var per = []; cs.forEach(function (cp) { var S = cmStats(cp); Object.keys(S).forEach(function (k) { per.push(S[k]); }); }); return { a: a, t: cmSoma(per), n: cs.length }; }).filter(function (x) { return x.n; });
+    var geral = cmSoma(linhas.map(function (x) { return x.t; }));
+    return '<p class="hint" style="margin:0 0 10px">Números desde o início de cada publicação feita pela Central. Toque no cliente para ver por espaço e enviar o relatório pelo WhatsApp.</p>' + cmMetBox(geral, 'Todos os clientes') +
+      (linhas.length ? linhas.sort(function (x, y) { return y.t.v - x.t.v; }).map(function (x) { var cl = x.t.c || (x.t.l + x.t.w); return '<button type="button" class="cm-metcli" data-cm-cli="' + esc(x.a.id) + '" data-cm-rel="1"><span class="avatar">' + esc(initials(x.a.name)) + '</span><span class="cm-cl-n"><b>' + esc(x.a.name) + '</b><small>' + x.t.v + ' exibições · ' + x.t.o + ' visualizações · ' + cl + ' cliques (site ' + x.t.l + ', WhatsApp ' + x.t.w + ') · taxa ' + cmPct(cl, x.t.v) + '</small></span><span class="cm-cl-go">›</span></button>'; }).join('') : '<p class="muted">Ainda não há publicações feitas pela Central.</p>');
   }
   function cmHomeBtn() { /* botão em destaque na Visão geral */
     var C0 = cmCamps(), no = C0.filter(function (x) { return cmSt(x)[0] === 'ok' || cmSt(x)[0] === 'soon'; }).length, ve = C0.filter(function (x) { return cmSt(x)[0] === 'soon'; }).length, pe = C0.filter(function (x) { return x.status === 'pendente'; }).length;
@@ -923,7 +942,7 @@ window.TVS_PANEL_START = function () {
   }
   function renderCentral() {
     var v = ST.cm.v, C0 = cmCamps(), cfg = ST.content.centralCfg || {};
-    var nav = [['clientes', '1 · Clientes'], ['contrato', '2 · Contrato'], ['novo', '3 · Publicar'], ['inicio', 'Resumo'], ['agenda', 'Agenda']];
+    var nav = [['clientes', '1 · Clientes'], ['contrato', '2 · Contrato'], ['novo', '3 · Publicar'], ['inicio', 'Resumo'], ['metricas', '📊 Métricas'], ['agenda', 'Agenda']];
     if (!ST.cmSync) { ST.cmSync = 1; api({ action: 'cm_sync' }).then(function (j) { if (j && j.n) { toast(j.msg); render(); } }).catch(function () {}); }
     var h = '<section class="cm-hero"><span class="cm-kick">' + ico('ads') + 'Espaços comerciais</span><h1>CENTRAL DE MÍDIA</h1><p>Siga as etapas: <b>1 · Clientes</b> (cadastro e espaços escolhidos), <b>2 · Contrato</b> e <b>3 · Publicar</b>. A publicação sai do ar sozinha no fim do período.</p></section>' +
       '<div class="cm-tabs">' + nav.map(function (n) { return '<button type="button" data-cm-v="' + n[0] + '"' + (v === n[0] || (v === 'cliente' && n[0] === 'clientes') ? ' aria-pressed="true"' : '') + '>' + n[1] + '</button>'; }).join('') + '</div>';
@@ -933,6 +952,7 @@ window.TVS_PANEL_START = function () {
     if (v === 'cliente') return h + cmCliente(ST.cm.adv);
     if (v === 'agenda') return h + cmAgenda();
     if (v === 'lixeira') return h + cmLixeira();
+    if (v === 'metricas') return h + cmMetricas();
     /* início */
     var s = { ok: 0, agen: 0, soon: 0, pend: 0 }; C0.forEach(function (x) { var k = cmSt(x)[0]; if (k in s) s[k]++; });
     h += '<div class="cm-stats"><div><b>' + (s.ok + s.soon) + '</b><span>no ar</span></div><div><b>' + s.agen + '</b><span>agendadas</span></div><div' + (s.soon ? ' class="warn"' : '') + '><b>' + s.soon + '</b><span>vencendo em até 5 dias</span></div><div' + (s.pend ? ' class="warn"' : '') + '><b>' + s.pend + '</b><span>esperando aprovação</span></div></div>';
@@ -952,7 +972,7 @@ window.TVS_PANEL_START = function () {
     return h;
   }
   function cmCard(cp, aprovar) {
-    var a = cmAdv(cp.advId), st = cmSt(cp), S = cmStats(cp), tv = 0, tc = 0; Object.keys(S).forEach(function (k) { tv += S[k].v; tc += S[k].c; });
+    var a = cmAdv(cp.advId), st = cmSt(cp), S = cmStats(cp), T = cmSoma(Object.keys(S).map(function (k) { return S[k]; })), tv = T.v, tc = T.c || (T.l + T.w), dd = cmDias(cp);
     var acts = '';
     if (aprovar && isOwner() && !ST.viewAs) acts = '<button class="btn btn-primary" data-cm-op="aprovar" data-id="' + esc(cp.id) + '">Aprovar e publicar</button><button class="btn btn-ghost danger-btn" data-cm-op="recusar" data-id="' + esc(cp.id) + '">Recusar</button>';
     else {
@@ -968,7 +988,9 @@ window.TVS_PANEL_START = function () {
       '<div class="cm-top"><button type="button" class="cm-cli" data-cm-cli="' + esc(cp.advId) + '">' + esc(a ? a.name : 'Cliente') + '</button><span class="cm-st">' + esc(st[1]) + '</span></div>' +
       '<b class="cm-tt">' + esc(cp.title || cp.mtTitle || 'Sem título') + '</b>' +
       '<div class="cm-esp">' + (cp.spaces || []).map(function (k) { return '<span>' + esc(cmEspNome(k)) + '</span>'; }).join('') + '</div>' +
-      '<small class="cm-per">' + ctBR(cp.ini) + ' a ' + ctBR(cp.fim) + (cp.naoRenovar ? ' · sai do ar no vencimento' : '') + ' · ' + tv + ' exibições · ' + tc + ' cliques</small>' +
+      '<small class="cm-per">' + ctBR(cp.ini) + ' a ' + ctBR(cp.fim) + (cp.naoRenovar ? ' · sai do ar no vencimento' : '') + '</small>' +
+      '<details class="cm-metd"><summary>📊 ' + tv + ' exibições · ' + T.o + ' visualizações · ' + tc + ' cliques</summary>' + cmMetBox(T) + '<p class="hint">No ar há ' + dd.no + (dd.no === 1 ? ' dia' : ' dias') + ' · faltam ' + dd.faltam + (dd.faltam === 1 ? ' dia' : ' dias') + ' · média de ' + (dd.no ? Math.round(tv / dd.no) : 0) + ' exibições por dia</p>' +
+      (Object.keys(S).length > 1 ? Object.keys(S).map(function (k) { var q = S[k]; return '<div class="cm-met-esp"><span>' + esc(cmEspNome(k)) + '</span><small>' + q.v + ' exib. · ' + q.o + ' visual. · ' + q.l + ' site · ' + q.w + ' WhatsApp</small></div>'; }).join('') : '') + '</details>' +
       '<div class="cm-acts">' + acts + '</div></div></article>';
   }
   function cmAntigos() { /* anúncios publicados antes da Central, organizados por cliente */
@@ -1158,12 +1180,14 @@ window.TVS_PANEL_START = function () {
     h += '<section class="cm-sec"><h2>Espaços escolhidos</h2>' + (esp.length ? '<div class="cmf-res">' + esp.map(function (k) { return '<div><span>' + esc(cmEspNome(k)) + '</span><b>' + (a.modoValor === 'mensal' ? '' : ctrMoney((a.valores || {})[k] || 0) + '/mês') + '</b></div>'; }).join('') + '<div class="tot"><span>' + (a.modoValor === 'mensal' ? 'Valor mensal único' : 'Total por mês') + '</span><b>' + ctrMoney(a.modoValor === 'mensal' ? a.valorMensal : esp.reduce(function (s0, k) { return s0 + (+(a.valores || {})[k] || 0); }, 0)) + '</b></div></div>' : '<p class="muted">Nenhum espaço informado.</p>') +
       '<div class="cm-acts"><button type="button" class="btn btn-primary" data-cm-cliedit="' + esc(id) + '">Editar cadastro</button><button type="button" class="btn btn-ghost danger-btn" data-cm-clidel="' + esc(id) + '">Excluir cliente</button></div></section>';
     /* relatório */
-    var tot = {}, tv = 0, tc = 0; cs.forEach(function (cp) { var S = cmStats(cp); Object.keys(S).forEach(function (k) { tot[k] = tot[k] || { v: 0, c: 0 }; tot[k].v += S[k].v; tot[k].c += S[k].c; tv += S[k].v; tc += S[k].c; }); });
-    var rel = 'Relatório de mídia · Televisão Studio\nCliente: ' + a.name + '\nAté ' + ctBR(ctToday()) + '\n\n' + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return '• ' + cmEspNome(k) + ': ' + tot[k].v + ' exibições, ' + tot[k].c + ' cliques'; }).join('\n') : 'Ainda sem exibições registradas.') + '\n\nTotal: ' + tv + ' exibições e ' + tc + ' cliques.\nObrigado pela parceria!';
+    var tot = {}; cs.forEach(function (cp) { var S = cmStats(cp); Object.keys(S).forEach(function (k) { tot[k] = cmSoma([tot[k] || cmZ(), S[k]]); }); });
+    var TT = cmSoma(Object.keys(tot).map(function (k) { return tot[k]; })), tcl = TT.c || (TT.l + TT.w);
+    var rel = 'Relatório de mídia · Televisão Studio\nCliente: ' + a.name + '\nAté ' + ctBR(ctToday()) + '\n\n' + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { var q = tot[k], c1 = q.c || (q.l + q.w); return '• ' + cmEspNome(k) + ': ' + q.v + ' exibições, ' + q.o + ' visualizações, ' + c1 + ' cliques (' + q.l + ' no site, ' + q.w + ' no WhatsApp)'; }).join('\n') : 'Ainda sem exibições registradas.') +
+      '\n\nTotal: ' + TT.v + ' exibições, ' + TT.o + ' visualizações e ' + tcl + ' cliques (' + TT.l + ' no site, ' + TT.w + ' no WhatsApp).\nTaxa de cliques: ' + cmPct(tcl, TT.v) + '.\nObrigado pela parceria!';
     var fone = String(a.phone || '').replace(/\D/g, ''); if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
     h += cmContratosCli(id);
-    h += '<section class="cm-sec"><h2>Relatório do cliente</h2><div class="cm-rel">' + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return '<div><span>' + esc(cmEspNome(k)) + '</span><b>' + tot[k].v + '</b><small>exibições</small><b>' + tot[k].c + '</b><small>cliques</small></div>'; }).join('') : '<p class="muted">Ainda sem exibições registradas.</p>') + '</div>' +
-      '<p class="hint">Contamos as exibições e os toques dos visitantes nos comerciais, stories e carrossel publicados pela Central.</p>' +
+    h += '<section class="cm-sec" id="cmRel"><h2>📊 Relatório do cliente</h2>' + cmMetBox(TT, 'Total') + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return cmMetBox(tot[k], esc(cmEspNome(k))); }).join('') : '<p class="muted">Ainda sem exibições registradas.</p>') +
+      '<p class="hint"><b>Exibições</b>: quantas vezes o anúncio apareceu na tela. <b>Visualizações</b>: quantas vezes alguém abriu o story, assistiu ao comercial ou abriu a matéria. <b>Cliques</b>: toques no link do site e no WhatsApp do cliente. Quem está logado no painel não entra na conta.</p>' +
       '<a class="btn btn-primary" href="https://wa.me/' + (fone.length >= 12 ? fone : '') + '?text=' + encodeURIComponent(rel) + '" target="_blank" rel="noopener">' + ico('share') + ' Enviar relatório pelo WhatsApp</a></section>';
     h += '<section class="cm-sec"><h2>Publicações ativas</h2>' + (at.length ? at.map(function (x) { return cmCard(x, x.status === 'pendente'); }).join('') : '<p class="muted">Nada no ar agora.</p>') + '</section>';
     h += '<section class="cm-sec"><h2>Histórico</h2>' + (hi.length ? hi.map(function (x) { return cmCard(x); }).join('') : '<p class="muted">Ainda sem publicações encerradas.</p>') + '</section>';
@@ -1443,7 +1467,7 @@ window.TVS_PANEL_START = function () {
     }
     var b = e.target.closest && e.target.closest('[data-cm-v],[data-cm-cli],[data-cm-nova],[data-cm-edit],[data-cm-op],[data-cm-todos],[data-cm-nenhum],[data-cm-cancel],[data-cm-advsave]'); if (!b) return;
     if (b.hasAttribute('data-cm-v')) { var nv = b.getAttribute('data-cm-v'); if (nv === 'novo') ST.cm.d = null; if (nv === 'contrato' && (ST.cm.v !== 'contrato' || ST.cm.cs === 'cfg')) { if (!(+ST.cm.cs && ctrD().advId && !cmCtrSalvo())) ST.cm.cs = 'lista'; } ST.cm.v = nv; render(); window.scrollTo(0, 0); return; }
-    if (b.hasAttribute('data-cm-cli')) { ST.cm.adv = b.getAttribute('data-cm-cli'); ST.cm.v = 'cliente'; render(); window.scrollTo(0, 0); return; }
+    if (b.hasAttribute('data-cm-cli')) { ST.cm.adv = b.getAttribute('data-cm-cli'); ST.cm.v = 'cliente'; render(); window.scrollTo(0, 0); if (b.hasAttribute('data-cm-rel')) setTimeout(function () { var rl = document.getElementById('cmRel'); if (rl) rl.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200); return; }
     if (b.hasAttribute('data-cm-nova')) { ST.cm.d = null; ST.cm.v = 'novo'; render(); var d0 = ST.cm.d; d0.advId = b.getAttribute('data-cm-nova'); d0.trocar = false; cmAdvPadrao(d0); render(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-cm-cancel')) { ST.cm.d = null; ST.cm.v = 'inicio'; render(); return; }
     if (b.hasAttribute('data-cm-todos') || b.hasAttribute('data-cm-nenhum')) { var on = b.hasAttribute('data-cm-todos'); document.querySelectorAll('#cmForm [data-cm-esp]').forEach(function (x) { x.checked = on; }); var dd = cmLer(); if ((dd.spaces.indexOf('materia') > -1) !== !!document.querySelector('.cm-mat')) render(); else cmAtualiza(); return; }

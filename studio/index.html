@@ -546,9 +546,9 @@ html{overflow-x:hidden}
     abreApp('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url));
   });
   /* STORIES da landing page: bolinhas acima dos produtos (só aparecem se houver story no ar) */
-  var ADP = {}, ADT = 0;
+  var ADP = {}, ADT = 0, ADV = {};
   function adst(id, pl, k) { /* Central de Mídia: exibições e cliques dos anúncios dos clientes */
-    var o = (ADP[id] = ADP[id] || {}); o[pl] = o[pl] || { v: 0, c: 0 }; o[pl][k]++;
+    var o = (ADP[id] = ADP[id] || {}); o[pl] = o[pl] || { v: 0, c: 0 }; o[pl][k] = (o[pl][k] || 0) + 1;
     clearTimeout(ADT); ADT = setTimeout(function () { var d = ADP; ADP = {}; try { var fd = new FormData(); fd.append('d', JSON.stringify(d)); fetch('/api.php?a=adstat', { method: 'POST', body: fd, keepalive: true }).catch(function () {}); } catch (e) {} }, 1500);
   }
   var STS = [];
@@ -580,6 +580,7 @@ html{overflow-x:hidden}
     var t = Math.floor(Date.now() / 1000);
     STS = ((c && c.lpstories) || []).filter(function (x) { return x && media(x.file) && !x.soHome && (!x.expires || x.expires > t) && (!x.camp || ((!x.ini || x.ini <= t) && (!x.fim || x.fim >= t))); });
     if (!STS.length) { sec.style.display = 'none'; return; }
+    STS.forEach(function (x) { if (x.camp && !ADV[x.id]) { ADV[x.id] = 1; adst(x.id, 'lp', 'v'); } });
     sec.style.display = '';
     var vis = {}; try { vis = JSON.parse(localStorage.getItem('tvs_lps_vis') || '{}') || {}; } catch (e) {}
     document.getElementById('stsBar').innerHTML = STS.map(function (x, i) {
@@ -596,7 +597,7 @@ html{overflow-x:hidden}
     var mostra = function () {
       clearTimeout(tm); cancelAnimationFrame(raf);
       if (idx < 0) idx = 0; if (idx >= STS.length) return fechar();
-      var x = STS[idx], f = media(x.file), lk = x.useLink !== false && /^https?:\/\//i.test(String(x.link || '')) ? String(x.link) : '', wa = x.useWa && /^\d{12,13}$/.test(String(x.wa || '')) ? String(x.wa) : ''; marca(x.id); if (x.camp) adst(x.id, 'lp', 'v');
+      var x = STS[idx], f = media(x.file), lk = x.useLink !== false && /^https?:\/\//i.test(String(x.link || '')) ? String(x.link) : '', wa = x.useWa && /^\d{12,13}$/.test(String(x.wa || '')) ? String(x.wa) : ''; marca(x.id); if (x.camp) adst(x.id, 'lp', 'o');
       box.innerHTML = '<div class="stv-m"><div class="stv-p">' + STS.map(function (_, k) { return '<i><b style="width:' + (k < idx ? 100 : 0) + '%"></b></i>'; }).join('') + '</div>' +
         '<div class="stv-h"><img src="/img/marca-simbolo.webp" alt="">Televisão Studio<button type="button" class="stv-x" aria-label="Fechar">✕</button></div>' +
         (x.fileKind === 'image' ? '<img src="' + esc(f) + '" alt="">' : '<video src="' + esc(f) + '" playsinline autoplay></video>') +
@@ -614,7 +615,7 @@ html{overflow-x:hidden}
     };
     box.addEventListener('click', function (e) {
       if (e.target.closest('.stv-x')) return fechar();
-      if (e.target.closest('.stv-l')) { var xc = STS[idx]; if (xc && xc.camp) adst(xc.id, 'lp', 'c'); }
+      var lk = e.target.closest('.stv-l, .stv-btns a, a[href*="wa.me"]'); if (lk) { var xc = STS[idx]; if (xc && xc.camp) { adst(xc.id, 'lp', /wa\.me|whatsapp/i.test(lk.getAttribute('href') || '') ? 'w' : 'l'); adst(xc.id, 'lp', 'c'); } }
       if (e.target.closest('.stv-nv.pv')) { idx = Math.max(0, idx - 1); return mostra(); }
       if (e.target.closest('.stv-nv.nx')) { idx++; return mostra(); }
     });
