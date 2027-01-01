@@ -201,6 +201,9 @@ html{overflow-x:hidden}
 .esp-bar-t{flex:1;min-width:0}.esp-bar-t b{display:block;color:#ffc46b;font-size:14px}.esp-bar-t small{opacity:.7;font-size:11.5px}
 .esp-bar button{padding:9px 12px;border-radius:99px;border:0;font-weight:800;font-size:13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}.esp-bar button[aria-pressed="true"]{background:#fff;color:#160700}
 </style>
+<!-- Google tag (gtag.js) · Google Ads da Televisão Studio (conversão "Clique no WhatsApp - Studio" é registrada em /studio/obrigado/) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18670312202"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','AW-18670312202');</script>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -349,10 +352,14 @@ html{overflow-x:hidden}
   /* WhatsApp/Telegram no celular: abre o app na mesma aba (abrir em aba nova deixava uma página branca ao voltar) */
   function tvsMob() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
   function tvsAppUrl(u) { return /^https:\/\/(wa\.me|api\.whatsapp\.com|t\.me|telegram\.me)\//.test(String(u || '')); }
-  function abreApp(u) { if (tvsMob()) location.href = u; else window.open(u, '_blank', 'noopener'); }
+  /* Google Ads: todo contato pelo WhatsApp do comercial passa pela página /studio/obrigado/, que registra a conversão e abre o WhatsApp */
+  function tvsWaVia(u) { u = String(u || ''); return /^https:\/\/wa\.me\/\d{10,13}(\?|$)/.test(u) ? '/studio/obrigado/?w=' + encodeURIComponent(u) : u; }
+  function abreApp(u) { var v = tvsWaVia(u); if (tvsMob()) location.href = v; else window.open(v, '_blank', 'noopener'); }
   document.addEventListener('click', function (e) {
-    if (!tvsMob() || e.defaultPrevented) return;
+    if (e.defaultPrevented) return;
     var a = e.target.closest && e.target.closest('a[href]'); if (!a || !tvsAppUrl(a.href)) return;
+    if (tvsWaVia(a.href) !== a.href) { e.preventDefault(); abreApp(a.href); return; }
+    if (!tvsMob()) return;
     e.preventDefault(); location.href = a.href;
   });
   var IC = {
