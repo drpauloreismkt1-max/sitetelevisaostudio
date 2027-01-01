@@ -945,7 +945,10 @@ window.TVS_PANEL_START = function () {
     h += cmAntigos();
     var nLx = (ST.content.lixeira || []).length; h += '<button type="button" class="cm-trocar" data-cm-v="lixeira">🗑 Lixeira' + (nLx ? ' (' + nLx + ')' : '') + ' · itens excluídos ficam 30 dias</button>';
     if (isOwner() && !ST.viewAs) h += '<section class="cm-sec"><h2>Configurações</h2><label class="car-sw"><input type="checkbox" data-cm-aprov' + (cfg.aprovacao ? ' checked' : '') + '><span class="car-tg" aria-hidden="true"></span><span><b>Aprovação do dono ' + (cfg.aprovacao ? 'ligada' : 'desligada') + '</b><small>' + (cfg.aprovacao ? 'O que os colaboradores publicarem espera a sua aprovação antes de ir ao ar.' : 'O que os colaboradores publicarem vai direto ao ar.') + '</small></span></label>' +
-      '<p class="hint">Para dar acesso só à Central a um colaborador: Equipe → Adicionar pessoa → perfil <b>Central de Mídia</b>.</p></section>';
+      '<p class="hint">Para dar acesso só à Central a um colaborador: Equipe → Adicionar pessoa → perfil <b>Central de Mídia</b>.</p>' +
+      '<div class="cm-precos"><h3>Tabela de preços dos espaços</h3><p class="hint">Aparece no site, no modo apresentação, quando o senhor toca em “Mostrar valores”. Deixe em branco o que não quiser mostrar.</p>' +
+      CM_ESP.map(function (e, i) { var pv = ((cfg.precos || {})[e[0]]) || 0; return '<div class="cm-preco"><span><b>' + (i + 1) + '</b>' + e[1] + '</span><div class="pk-money"><b>R$</b><input data-cm-preco="' + e[0] + '" type="text" inputmode="decimal" placeholder="0,00" value="' + esc(cmNumTxt(pv)) + '"></div></div>'; }).join('') +
+      '<button type="button" class="btn btn-primary" data-cm-precosave>Salvar tabela de preços</button></div></section>';
     return h;
   }
   function cmCard(cp, aprovar) {
@@ -1174,9 +1177,9 @@ window.TVS_PANEL_START = function () {
   }
   function cmAgenda() {
     var t = cmHoje();
-    return '<p class="hint" style="margin-bottom:12px">Quem está em cada espaço e até quando. “Livre” é espaço disponível para vender.</p>' + CM_ESP.map(function (e) {
+    return '<p class="hint" style="margin-bottom:12px">Quem está em cada espaço e até quando. “Livre” é espaço disponível para vender. <b>Ver no site</b> abre o site no modo apresentação, já no espaço.</p>' + CM_ESP.map(function (e) {
       var cs = cmCamps().filter(function (x) { var k = cmSt(x)[0]; return (x.spaces || []).indexOf(e[0]) > -1 && (k === 'ok' || k === 'soon' || k === 'agen' || k === 'pause'); }).sort(function (x, y) { return (x.iniTs || 0) - (y.iniTs || 0); });
-      return '<section class="cm-ag"><div class="cm-ag-h"><b>' + e[1] + '</b><small>' + e[2] + '</small>' + (cs.filter(function (x) { return x.iniTs <= t; }).length ? '' : '<span class="cm-livre">Livre agora</span>') + '</div>' +
+      return '<section class="cm-ag"><div class="cm-ag-h"><b>Espaço ' + (CM_ESP.indexOf(e) + 1) + ' · ' + e[1] + '</b><small>' + e[2] + '</small>' + '<button type="button" class="btn btn-ghost cm-versite" data-cm-versite="' + e[0] + '">Ver no site</button>' + (cs.filter(function (x) { return x.iniTs <= t; }).length ? '' : '<span class="cm-livre">Livre agora</span>') + '</div>' +
         (cs.length ? cs.map(function (x) { var a = cmAdv(x.advId), st = cmSt(x); return '<div class="cm-ag-it cm-' + st[0] + '"><b>' + esc(a ? a.name : 'Cliente') + '</b><span>' + ctBR(x.ini) + ' a ' + ctBR(x.fim) + '</span><small>' + esc(st[1]) + '</small></div>'; }).join('') : '<p class="muted" style="margin:6px 0 0">Nenhum cliente neste espaço.</p>') + '</section>';
     }).join('');
   }
@@ -1333,6 +1336,16 @@ window.TVS_PANEL_START = function () {
     submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
   });
   document.addEventListener('click', function (e) {
+    var vs = e.target.closest && e.target.closest('[data-cm-versite],[data-cm-precosave]');
+    if (vs) {
+      if (vs.hasAttribute('data-cm-precosave')) { var pj = {}; document.querySelectorAll('[data-cm-preco]').forEach(function (i) { var n = cmNum(i.value); if (n) pj[i.getAttribute('data-cm-preco')] = n; }); api({ action: 'central_cfg', precos: JSON.stringify(pj) }).then(function (j) { toast(j.msg); render(); }).catch(function (x) { toast(x.message, true); }); return; }
+      var ke = vs.getAttribute('data-cm-versite');
+      try { localStorage.setItem('tvs_esp', '1'); localStorage.setItem('tvs_esp_go', ke); if (window.TVS_STORE && window.TVS_STORE.espInfo) localStorage.setItem('tvs_espinfo', JSON.stringify({ t: Date.now(), r: window.TVS_STORE.espInfo() })); } catch (x) {}
+      if (ke === 'st_lp' || ke === 'carrossel') { location.href = '/studio/'; return; }
+      var hs = { tv: 'inicio', st_portal: 'inicio', st_studio: 'inicio', news: 'noticias', materia: 'noticias', art: 'noticias', live: 'aovivo', prog: 'aovivo' }[ke] || 'inicio';
+      try { history.replaceState(null, '', location.pathname + location.search + '#' + hs); } catch (x) {}
+      if (window.TVS_SW_UPDATE) window.TVS_SW_UPDATE(); window.TVS_SHOW('site'); return;
+    }
     var ce = e.target.closest && e.target.closest('[data-cm-clinovo],[data-cm-cliedit],[data-cm-clidel],[data-cmf-modo],[data-cmc-ren],[data-cmc-del],[data-cmc-autoon],[data-cmc-autooff],[data-cmc-reat],[data-cm-lix],[data-cm-pubcancel]');
     if (ce) {
       var att = function (n) { return ce.getAttribute(n); }, ok = function (j) { toast(j.msg); render(); }, er = function (x) { toast(x.message, true); };

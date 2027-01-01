@@ -705,6 +705,18 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .side{top:env(safe-area-inset-top,0px);padding-top:12px}
 .side .brand{padding-right:150px}
 .demo-switch[hidden]{display:none!important}
+#dsEsp[hidden]{display:none!important}#dsEsp[aria-pressed="true"]{background:linear-gradient(135deg,#ffb300,#ff3d00);color:#160700}
+.esp-on [data-esp]{outline:2.5px dashed #ff7a00;outline-offset:4px;border-radius:14px}
+.esp-tag{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 8px;padding:7px 10px;border-radius:12px;background:#1a0f05;border:1px solid rgba(255,122,0,.6);font-size:12.5px;line-height:1.2;color:#fff;position:relative;z-index:4}
+.esp-tag b{padding:3px 8px;border-radius:99px;background:linear-gradient(135deg,#ffb300,#ff3d00);color:#160700;font-weight:900}.esp-tag>span{font-weight:800}
+.esp-tag i{font-style:normal;font-weight:800;padding:3px 8px;border-radius:99px;font-size:11.5px}.esp-livre{background:rgba(25,195,125,.16);color:#3ee49b}.esp-uso{background:rgba(255,179,0,.16);color:#ffc46b}.esp-vl{background:#fff;color:#160700}
+.esp-tag.esp-in{position:absolute;top:8px;left:8px;right:8px;margin:0;z-index:6}
+.esp-ph{margin:14px 0;padding:0 0 14px;border:2.5px dashed #ff7a00;border-radius:16px;background:repeating-linear-gradient(135deg,rgba(255,122,0,.06) 0 12px,transparent 12px 24px)}.esp-ph .esp-tag{margin:10px}
+.esp-ph-t{display:block;text-align:center;font-weight:900;font-size:18px;color:#ffc46b;padding:10px}.esp-ph-t small{display:block;font-weight:600;font-size:13px;color:var(--muted);margin-top:4px}
+.esp-pisca{animation:espPisca 1.2s ease 3}@keyframes espPisca{50%{outline-color:#fff;box-shadow:0 0 0 8px rgba(255,122,0,.35)}}
+.esp-bar{position:fixed;z-index:70;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:rgba(20,12,5,.96);border:1px solid rgba(255,122,0,.6);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.esp-bar[hidden]{display:none}.esp-bar-t{flex:1;min-width:0}.esp-bar-t b{display:block;color:#ffc46b;font-size:14px}.esp-bar-t small{color:var(--muted);font-size:11.5px}
+.esp-bar button{padding:9px 12px;border-radius:99px;font-weight:800;font-size:13px;background:rgba(255,255,255,.08);color:#fff}.esp-bar button[data-espb="vl"][aria-pressed="true"]{background:#fff;color:#160700}
 html.srv-wait #main,html.srv-wait .tabbar{visibility:hidden}
 html.srv-wait body::after{content:'';position:fixed;left:50%;top:45%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid rgba(255,122,0,.25);border-top-color:#ff7a00;animation:srvspin .8s linear infinite;z-index:999}
 @keyframes srvspin{to{transform:rotate(360deg)}}
@@ -1680,7 +1692,7 @@ main,.work{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:ma
 </style>
 
 <div class="demo-switch" hidden role="group" aria-label="Alternar entre site e painel">
-  <button id="dsSite" aria-pressed="true">Site</button><button id="dsAdm" aria-pressed="false">Painel</button>
+  <button id="dsSite" aria-pressed="true">Site</button><button id="dsAdm" aria-pressed="false">Painel</button><button id="dsEsp" aria-pressed="false" title="Mostrar os espaços publicitários" aria-label="Mostrar os espaços publicitários">Espaços</button>
 </div>
 
 <div id="site">
@@ -2377,6 +2389,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           var nc = { id: id(), created: now(), name: cn, phone: text(get('phone'), 30), contact: text(get('contact'), 60), email: text(get('email'), 80), address: text(get('address'), 160), espacos: ce.filter(function (k) { return CM_ESP.indexOf(k) > -1; }) };
           c.advertisers.unshift(nc); save(); refresh(); return out({ msg: 'Cliente cadastrado.', id: nc.id });
         }
+        if (a === 'central_cfg' && get('precos')) { var pj = {}; try { pj = JSON.parse(get('precos')) || {}; } catch (e) {} c.centralCfg = c.centralCfg || {}; c.centralCfg.precos = {}; CM_ESP.forEach(function (k) { var v = Math.max(0, +pj[k] || 0); if (v) c.centralCfg.precos[k] = v; }); save(); refresh(); return out({ msg: 'Tabela de preços salva.' }); }
         if (a === 'central_cfg') { c.centralCfg = Object.assign({}, c.centralCfg || {}, { aprovacao: get('aprovacao') === '1' }); save(); refresh(); return out({ msg: c.centralCfg.aprovacao ? 'Aprovação do dono ligada: publicações dos colaboradores esperam a sua aprovação.' : 'Aprovação do dono desligada.' }); }
         if (a === 'adv_espacos') { var av = c.advertisers.filter(function (x) { return x.id === get('advId'); })[0]; if (!av) fail('Cliente não encontrado.'); var le = []; try { le = JSON.parse(get('espacos') || '[]'); } catch (e) {} av.espacos = le.filter(function (k) { return CM_ESP.indexOf(k) > -1; });
           var nApl = 0, nPul = 0, tAgora = now();
@@ -3020,6 +3033,16 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   })();
   window.TVS_STORE = {
     api: apiS,
+    espInfo: function () { /* Central de Mídia: quantos anúncios há em cada espaço agora (só no aparelho de quem está logado) */
+      var c = DB.content || {}, t = now(), K = ['tv', 'news', 'art', 'live', 'materia', 'st_portal', 'st_studio', 'st_lp', 'carrossel', 'prog'], r = {};
+      K.forEach(function (k) { r[k] = { n: 0 }; });
+      (c.campanhas || []).forEach(function (cp) { if (cp.status !== 'ativa' || (cp.iniTs && cp.iniTs > t) || (cp.fimTs && cp.fimTs < t)) return; (cp.spaces || []).forEach(function (k) { if (r[k]) r[k].n++; }); });
+      (c.commercials || []).forEach(function (it) { if (it.camp || it.paused) return; ['tv', 'news', 'art', 'live'].forEach(function (p) { if (it.pl_tv === undefined ? p === 'tv' : it['pl_' + p] === '1') r[p].n++; }); });
+      (c.news || []).forEach(function (n) { if (n.sponsored && !n.camp) r.materia.n++; });
+      (c.carrossel || []).forEach(function (x) { if (!x.camp && x.tipo !== 'espaco' && x.file && x.advId) r.carrossel.n++; });
+      var pr = (c.centralCfg || {}).precos || {}; K.forEach(function (k) { r[k].preco = +pr[k] || 0; });
+      return r;
+    },
     publicContent: function () {
       var c = DB.content, t = now();
       var p = {}; Object.keys(c).forEach(function (k) { p[k] = Array.isArray(c[k]) ? c[k].slice() : Object.assign({}, c[k]); });
@@ -3071,7 +3094,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = 'bc2e1e9610', PAINEL_CSS_V = '55b7c2c07d', painelSt = 0, painelCb = [];
+  var PAINEL_V = 'ee8fa2b26d', PAINEL_CSS_V = '5ba4f4388e', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {
@@ -3101,7 +3124,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     var a = mode === 'admin';
     if (!a && location.hash === '#painel-tvs') { try { history.replaceState(null, '', location.pathname + location.search + '#inicio'); } catch (e) {} }
     site.hidden = a; adm.hidden = !a;
-    document.body.classList.toggle('admin', a);
+    document.body.classList.toggle('admin', a); var bE0 = document.getElementById('dsEsp'); if (bE0) bE0.hidden = a || !(function () { try { return !!localStorage.getItem('tvs_tok'); } catch (e) { return false; } })(); var eb = document.getElementById('espBar'); if (eb && a) eb.hidden = true;
     bS.setAttribute('aria-pressed', String(!a)); bA.setAttribute('aria-pressed', String(a));
     if (a) { var p = document.getElementById('player'); p.hidden = true; p.innerHTML = ''; document.body.style.overflow = ''; if (window.TVS_ADMIN_RELOAD) window.TVS_ADMIN_RELOAD(); }
     else if (window.TVS_REFRESH) window.TVS_REFRESH();
@@ -3123,6 +3146,10 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   window.addEventListener('hashchange', abrirSecreto);
   window.TVS_OPEN_SECRET = abrirSecreto;
   bS.addEventListener('click', function () { window.TVS_SHOW('site'); });
+  var bE = document.getElementById('dsEsp');
+  function espBtn() { var on = false; try { on = localStorage.getItem('tvs_esp') === '1'; } catch (e) {} bE.setAttribute('aria-pressed', String(on)); bE.hidden = !temSessao() || document.body.classList.contains('admin'); }
+  bE.addEventListener('click', function () { var on = bE.getAttribute('aria-pressed') !== 'true'; try { localStorage.setItem('tvs_esp', on ? '1' : '0'); } catch (e) {} espBtn(); if (document.getElementById('site').hidden) window.TVS_SHOW('site'); else if (window.TVS_ESP_REFRESH) window.TVS_ESP_REFRESH(); });
+  var swUpd0 = window.TVS_SW_UPDATE; window.TVS_SW_UPDATE = function () { swUpd0(); espBtn(); }; espBtn();
   bA.addEventListener('click', function () { window.TVS_SHOW('admin'); });
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-demo-site]')) window.TVS_SHOW('site');
@@ -3622,14 +3649,56 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
   }
   function adSlot(p, emptyTxt) {
     var list = (C.commercials || []).filter(function (it) { return adOnS(it, p); });
-    if (!list.length) return '<div class="ad-slot">' + (emptyTxt || 'Espaço para comercial') + '</div>';
+    if (!list.length) return '<div class="ad-slot" data-slot="' + p + '">' + (emptyTxt || 'Espaço para comercial') + '</div>';
     var i = AD.rot[p] = ((AD.rot[p] == null ? -1 : AD.rot[p]) + 1) % list.length, it = list[i], k = kindOf(it), src = thumbSrc(it), med;
     if (k === 'video' && file(it.file)) med = '<video src="' + esc(file(it.file)) + '" autoplay muted loop playsinline' + (src ? ' poster="' + esc(src) + '"' : '') + '></video>';
     else if (src) med = '<img src="' + esc(src) + '" alt="' + esc(it.title || 'Anúncio') + '" loading="lazy">';
     else med = '<div class="ad-ph">' + I.play + '</div>';
-    return '<button class="ad-box" data-ad="' + esc(it.id) + '" data-place="' + p + '" aria-label="Comercial: ' + esc(it.title || 'anúncio') + '"><span class="ad-lbl">Comercial</span><span class="ad-media">' + med + (k !== 'photo' && k !== 'video' ? '<span class="ad-play">' + I.play + '</span>' : '') + '</span>' +
+    return '<button class="ad-box" data-slot="' + p + '" data-ad="' + esc(it.id) + '" data-place="' + p + '" aria-label="Comercial: ' + esc(it.title || 'anúncio') + '"><span class="ad-lbl">Comercial</span><span class="ad-media">' + med + (k !== 'photo' && k !== 'video' ? '<span class="ad-play">' + I.play + '</span>' : '') + '</span>' +
       (it.title ? '<span class="ad-tt"><b>' + esc(it.title) + '</b>' + (it.description ? '<small>' + esc(it.description) + '</small>' : '') + (it.link ? '<em>Saiba mais ›</em>' : '') + '</span>' : '') + '</button>';
   }
+  /* ---------- Modo apresentação: destaca os espaços publicitários (só para quem está logado no painel) ---------- */
+  var ESP_L = [['tv', 'Comercial na TV'], ['news', 'Vitrine Notícias'], ['art', 'Rodapé da Matéria'], ['live', 'Vitrine Ao vivo'], ['materia', 'Matéria publicitária'], ['st_portal', 'Stories do portal'], ['st_studio', 'Stories do Studio'], ['st_lp', 'Stories da landing page'], ['carrossel', 'Carrossel'], ['prog', 'Participação na programação']];
+  function espLogado() { try { return !!localStorage.getItem('tvs_tok'); } catch (e) { return false; } }
+  function espOn() { try { return espLogado() && localStorage.getItem('tvs_esp') === '1'; } catch (e) { return false; } }
+  function espVl() { try { return localStorage.getItem('tvs_esp_vl') === '1'; } catch (e) { return false; } }
+  function espInfo() { var r = {}; try { r = window.TVS_STORE.espInfo ? window.TVS_STORE.espInfo() : {}; localStorage.setItem('tvs_espinfo', JSON.stringify({ t: Date.now(), r: r })); } catch (e) {} return r; }
+  function espTag(k, info) {
+    var i = 0; ESP_L.forEach(function (x, j) { if (x[0] === k) i = j; }); var o = info[k] || {};
+    return '<span class="esp-tag"><b>Espaço ' + (i + 1) + '</b><span>' + ESP_L[i][1] + '</span>' + (o.n ? '<i class="esp-uso">Em uso · ' + o.n + (o.n > 1 ? ' anúncios' : ' anúncio') + '</i>' : '<i class="esp-livre">Livre</i>') +
+      (espVl() && o.preco ? '<i class="esp-vl">R$ ' + Number(o.preco).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '/mês</i>' : '') + '</span>';
+  }
+  function espBox(k, info, txt) { return '<div class="esp-ph" data-esp-ph="' + k + '">' + espTag(k, info) + '<span class="esp-ph-t">Sua marca aqui<small>' + txt + '</small></span></div>'; }
+  function espMarca(el, k, info, dentro) { if (!el || el.hasAttribute('data-esp')) return; el.setAttribute('data-esp', k); el.insertAdjacentHTML(dentro ? 'afterbegin' : 'beforebegin', dentro ? espTag(k, info).replace('esp-tag', 'esp-tag esp-in') : espTag(k, info)); }
+  function espBar() {
+    var b = document.getElementById('espBar');
+    if (!espOn() || !document.getElementById('adm').hidden) { if (b) b.hidden = true; return; }
+    if (!b) { b = document.createElement('div'); b.id = 'espBar'; b.className = 'esp-bar'; document.body.appendChild(b); b.addEventListener('click', function (e) { var t = e.target.closest('[data-espb]'); if (!t) return; var a = t.getAttribute('data-espb'); try { if (a === 'vl') localStorage.setItem('tvs_esp_vl', espVl() ? '0' : '1'); if (a === 'sair') localStorage.setItem('tvs_esp', '0'); } catch (er) {} if (window.TVS_SW_UPDATE) window.TVS_SW_UPDATE(); render(); if (!player.hidden && player.getAttribute('data-nid')) openNews(player.getAttribute('data-nid')); }); }
+    b.hidden = false; b.innerHTML = '<span class="esp-bar-t"><b>Modo apresentação</b><small>Só o senhor e a equipe veem</small></span><button type="button" data-espb="vl" aria-pressed="' + espVl() + '">' + (espVl() ? 'Esconder valores' : 'Mostrar valores') + '</button><button type="button" data-espb="sair">Sair</button>';
+  }
+  function espMarcar(root) {
+    var on = espOn(); document.body.classList.toggle('esp-on', on); espBar(); if (!on) return;
+    root = root || main; var info = espInfo(), r = route();
+    if (root === main) {
+      if (r === 'inicio') {
+        var tvw = main.querySelector('.tv-wrap:not(.live-tv)'); espMarca(tvw, 'tv', info);
+        var stb = main.querySelector('.stories'); if (stb) espMarca(stb, 'st_portal', info); else if (tvw) (tvw.previousElementSibling && tvw.previousElementSibling.classList.contains('esp-tag') ? tvw.previousElementSibling : tvw).insertAdjacentHTML('beforebegin', espBox('st_portal', info, 'Stories em bolinhas, no topo da página inicial'));
+        var sth = main.querySelector('.sth'); if (sth) espMarca(sth, 'st_studio', info); else if (tvw) tvw.insertAdjacentHTML('afterend', espBox('st_studio', info, 'Cartões de stories logo abaixo da TV'));
+      }
+      if (r === 'aovivo') espMarca(main.querySelector('.live-tv'), 'prog', info);
+      ['news', 'live'].forEach(function (p) { espMarca(main.querySelector('[data-slot="' + p + '"]'), p, info); });
+      if (r === 'noticias' && !main.querySelector('.badge.spons')) { var ns = main.querySelector('[data-esp="news"]'); if (ns) ns.insertAdjacentHTML('afterend', espBox('materia', info, 'Matéria do cliente entre as notícias, com a etiqueta “Publicidade”')); }
+    }
+    espMarca(root.querySelector('[data-slot="art"]'), 'art', info);
+    root.querySelectorAll('.badge.spons').forEach(function (b) { var cd = b.closest('.news-card, article, a, button') || b.parentNode; espMarca(cd, 'materia', info, true); });
+    var go = ''; try { go = localStorage.getItem('tvs_esp_go') || ''; } catch (e) {}
+    if (go) {
+      var el = root.querySelector('[data-esp="' + go + '"], [data-esp-ph="' + go + '"]');
+      if (el) { try { localStorage.removeItem('tvs_esp_go'); } catch (e) {} var alvo = el.previousElementSibling && el.previousElementSibling.classList.contains('esp-tag') ? el.previousElementSibling : el; setTimeout(function () { alvo.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('esp-pisca'); }, 350); }
+      else if (go === 'art' && r === 'noticias' && root === main) { var n1 = newsAll().filter(function (n) { return !n.sponsored; })[0]; if (n1) setTimeout(function () { openNews(n1.id); }, 300); }
+    }
+  }
+  window.TVS_ESP_REFRESH = function () { render(); };
   function adSeen(root) { (root || document).querySelectorAll('[data-ad]').forEach(function (el) { if (el._seen) return; el._seen = 1; adCount(el.getAttribute('data-ad'), el.getAttribute('data-place'), 'v'); }); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-ad]'); if (!b) return;
@@ -4312,7 +4381,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
       '<div class="art-body">' + (semTexto ? '<p class="muted">Carregando a matéria…</p>' : paras) + '</div>' + adSlot('art') + '</div></article>';
     var reabrir = jaAberta;
     player.setAttribute('data-nid', n.id);
-    player.hidden = false; body.style.overflow = 'hidden'; if (!reabrir) adSeen(player);
+    player.hidden = false; body.style.overflow = 'hidden'; if (!reabrir) adSeen(player); espMarcar(player);
     if (!reabrir) player.querySelector('.modal-close').focus();
   }
   function newsMoreAdd() {
@@ -4649,7 +4718,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
     if (r === 'contato') bindForm();
     if (r === 'noticias') newsMoreBind(); else if (newsMoreObs) { newsMoreObs.disconnect(); newsMoreObs = null; }
     if (r === 'aovivo') { if (!kept) tvBindVid(); } else { clearTimeout(tvTimer); tvSound = false; }
-    bindPortal(); adSeen(main);
+    bindPortal(); adSeen(main); espMarcar(main);
     document.title = (r === 'inicio' ? 'TV Studio · ' : ({ noticias: 'Notícias', agenda: 'Agenda Sertaneja', aovivo: 'Ao vivo', programas: 'Cortes da TV', videos: 'Vídeos', studios: 'Studios', redes: 'Redes sociais', localizacao: 'Localização', contato: 'Contato', cinema: 'Cinema & Teatro', cultura: 'Agenda Cultural', guia: 'Guia Gastronômico' })[r] + ' | TV Studio · ') + (S.siteName || 'Televisão Studio');
   }
   /* audiência: contagem anônima (sem cookie). Quem está logado no painel não entra na conta. */

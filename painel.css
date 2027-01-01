@@ -1558,3 +1558,7 @@ html,body{max-width:100%;overflow-x:clip}
 .cmf .pk-money{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;background:#000;padding:0 12px}
 .cmf .pk-money input{flex:1;min-width:0;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:13px 0!important;color:inherit;font-size:16px}
 .cmf .pk-money b{color:#ffb300}
+.cm-precos{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.cm-precos h3{margin:0 0 4px;font-size:16px}
+.cm-preco{display:flex;align-items:center;gap:10px;margin:8px 0}.cm-preco>span{flex:1;min-width:0;font-size:14px}.cm-preco>span b{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:8px;border-radius:50%;background:linear-gradient(135deg,#ffb300,#ff3d00);color:#160700;font-size:12px}
+.cm-preco .pk-money{flex:0 0 140px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;background:#000;padding:0 10px}.cm-preco .pk-money input{flex:1;min-width:0;background:transparent!important;border:0!important;padding:11px 0!important;color:inherit;font-size:16px}.cm-preco .pk-money b{color:#ffb300}
+.cm-versite{margin-top:8px;padding:8px 12px;min-height:0;font-size:13px}
