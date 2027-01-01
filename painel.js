@@ -898,6 +898,8 @@ window.TVS_PANEL_START = function () {
   }
   function cmCtrsDe(id) { return (ST.content.contratos || []).filter(function (x) { return x.advId === id && x.tipo !== 'podcast'; }); }
   function cmCtrAtivo(id) { return cmCtrsDe(id).filter(function (x) { var p = cmCtrPer(x); return p && !p.parado; })[0]; }
+  function cmCtrUsado(num) { return cmCamps().some(function (x) { return x.ctrNum === num; }); }
+  function cmCtrLivre(id) { return cmCtrsDe(id).filter(function (x) { var p = cmCtrPer(x); return p && !p.parado && !cmCtrUsado(x.numero); })[0]; } /* contrato ativo que ainda não tem publicação */
   function cmCliSt(a) {
     var ct = cmCtrAtivo(a.id), cts = cmCtrsDe(a.id), pub = cmCamps().some(function (x) { return x.advId === a.id && ['ok', 'soon'].indexOf(cmSt(x)[0]) > -1; });
     return '<div class="cm-flow"><span class="ok">Cadastro ✓</span><span class="' + (ct ? 'ok' : cts.length ? 'warn' : 'no') + '">' + (ct ? 'Contrato ✓' : cts.length ? 'Contrato parado' : 'Falta contrato') + '</span><span class="' + (pub ? 'ok' : 'no') + '">' + (pub ? 'Publicado ✓' : 'Não publicado') + '</span></div>';
@@ -1177,7 +1179,9 @@ window.TVS_PANEL_START = function () {
     var esp = a.espacos || [];
     var ctA = cmCtrAtivo(id);
     var h = '<div class="cm-cli-h"><span class="avatar">' + esc(initials(a.name)) + '</span><div><h2>' + esc(a.name) + '</h2><small>' + esc([a.contact, a.phone, a.email, a.address].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small></div></div>' + cmCliSt(a) +
-      (ctA ? '<button type="button" class="cm-novocli" data-cm-nova="' + esc(id) + '">3 · Fazer publicação para este cliente</button>' : '<button type="button" class="cm-novocli" data-cm-ctrnovo="' + esc(id) + '">2 · Fazer o contrato deste cliente</button>');
+      (cmCtrLivre(id) ? '<button type="button" class="cm-novocli" data-cm-nova="' + esc(id) + '">3 · Publicar o contrato Nº ' + esc(cmCtrLivre(id).numero) + '</button>'
+        : ctA ? '<p class="cm-ctr-mod" style="margin:6px 0 8px">O contrato Nº ' + esc(ctA.numero) + ' já tem publicação. Para publicar de novo ou em outros espaços, faça um contrato novo (o cadastro já está pronto).</p><button type="button" class="cm-novocli" data-cm-ctrnovo="' + esc(id) + '">2 · Fazer novo contrato</button>'
+        : '<button type="button" class="cm-novocli" data-cm-ctrnovo="' + esc(id) + '">2 · Fazer o contrato deste cliente</button>');
     h += '<section class="cm-sec"><h2>Espaços escolhidos</h2>' + (esp.length ? '<div class="cmf-res">' + esp.map(function (k) { return '<div><span>' + esc(cmEspNome(k)) + '</span><b>' + (a.modoValor === 'mensal' ? '' : ctrMoney((a.valores || {})[k] || 0) + '/mês') + '</b></div>'; }).join('') + '<div class="tot"><span>' + (a.modoValor === 'mensal' ? 'Valor mensal único' : 'Total por mês') + '</span><b>' + ctrMoney(a.modoValor === 'mensal' ? a.valorMensal : esp.reduce(function (s0, k) { return s0 + (+(a.valores || {})[k] || 0); }, 0)) + '</b></div></div>' : '<p class="muted">Nenhum espaço informado.</p>') +
       '<div class="cm-acts"><button type="button" class="btn btn-primary" data-cm-cliedit="' + esc(id) + '">Editar cadastro</button><button type="button" class="btn btn-ghost danger-btn" data-cm-clidel="' + esc(id) + '">Excluir cliente</button></div></section>';
     /* relatório */
@@ -1280,11 +1284,11 @@ window.TVS_PANEL_START = function () {
   /* ---------- formulário: nova publicação / editar ---------- */
   function cmForm() {
     var d = ST.cm.d || (ST.cm.d = { advId: '', spaces: [], title: '', caption: '', ini: ctToday(), dur: '1m', useLink: false, link: '', linkText: '', useWa: true, wa: waPadrao(), waText: '', mtTitle: '', mtDesc: '', mtBody: '', mtEd: 'cidade', ori: '' });
-    var A = (ST.content.advertisers || []).filter(function (x) { return cmCtrAtivo(x.id) || (d.id && x.id === d.advId); }).sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
-    var temMat = d.spaces.indexOf('materia') > -1, ctd = d.advId ? cmCtrAtivo(d.advId) : null, pcd = ctd ? cmCtrPer(ctd) : null, DUR = (pcd ? [['ate:' + pcd.fim, 'Até o fim do contrato (' + ctBR(pcd.fim) + ')']] : []).concat(CM_DUR);
+    var A = (ST.content.advertisers || []).filter(function (x) { return cmCtrLivre(x.id) || (d.id && x.id === d.advId); }).sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    var temMat = d.spaces.indexOf('materia') > -1, ctd = d.ctrNum ? (ST.content.contratos || []).filter(function (x) { return x.numero === d.ctrNum; })[0] : null, pcd = ctd ? cmCtrPer(ctd) : null, DUR = (pcd ? [['ate:' + pcd.fim, 'Até o fim do contrato (' + ctBR(pcd.fim) + ')']] : []).concat(CM_DUR);
     var h = '<form class="cm-form" id="cmForm" autocomplete="off">' + (d.id ? '<p class="cm-editing">Editando a publicação de <b>' + esc((cmAdv(d.advId) || {}).name || '') + '</b>. <button type="button" class="lnk" data-cm-cancel>Cancelar edição</button></p>' : '') +
       '<section class="cm-step"><h2><span>1</span>Cliente</h2>' + cmCliPick(d, A) + '</section>' +
-      '<section class="cm-step"><h2><span>2</span>Onde vai aparecer</h2><p class="hint">Marque só os espaços que o cliente comprou: um, dois ou todos.</p><div class="cm-espgrid">' + CM_ESP.map(function (e, iN) { return '<label class="cm-chk"><input type="checkbox" data-cm-esp="' + e[0] + '"' + (d.spaces.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b><em class="cm-n">' + (iN + 1) + '</em>' + e[1] + '</b><small>' + e[2] + (e[3] === 'v' ? ' · vídeo em pé' : e[3] === 'h' ? ' · vídeo deitado' : e[3] === 'q' ? ' · quadrado' : '') + '</small></span></label>'; }).join('') + '</div>' +
+      '<section class="cm-step"><h2><span>2</span>Onde vai aparecer</h2><p class="hint">' + (ctd ? 'Só aparecem os espaços do <b>contrato Nº ' + esc(ctd.numero) + '</b>. Para outros espaços, faça um contrato novo.' : d.id ? 'Publicação feita antes dos contratos.' : 'Escolha o cliente primeiro.') + '</p><div class="cm-espgrid">' + CM_ESP.map(function (e, iN) { if (ctd ? (ctd.esp || []).indexOf(e[0]) < 0 : !d.id) return ''; return '<label class="cm-chk"><input type="checkbox" data-cm-esp="' + e[0] + '"' + (d.spaces.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b><em class="cm-n">' + (iN + 1) + '</em>' + e[1] + '</b><small>' + e[2] + (e[3] === 'v' ? ' · vídeo em pé' : e[3] === 'h' ? ' · vídeo deitado' : e[3] === 'q' ? ' · quadrado' : '') + '</small></span></label>'; }).join('') + '</div>' +
       '<div class="cm-sel-b"><button type="button" class="lnk" data-cm-todos>Marcar todos</button> · <button type="button" class="lnk" data-cm-nenhum>Desmarcar todos</button></div></section>' +
       '<section class="cm-step"><h2><span>3</span>Conteúdo do cliente</h2>' +
       '<div class="cm-up"><div class="cm-up-prev">' + cmMidia(d) + '</div><div><label class="btn btn-primary cm-up-btn">' + ico('plus') + (d.file || d.fileTmp ? ' Trocar vídeo ou foto' : ' Escolher vídeo ou foto') + '<input type="file" accept="image/*,video/*" data-cmx-file hidden></label><p class="hint">' + (d.fileName ? esc(d.fileName) + ' · ' + d.fileMB + ' MB' + (d.durS ? ' · ' + Math.floor(d.durS / 60) + ' min ' + Math.round(d.durS % 60) + ' s' : '') + (d.ori ? ' · ' + (d.ori === 'v' ? 'em pé' : 'deitado') : '') : 'Vídeo (MP4 ou MOV) ou foto (JPG ou PNG).') + '</p></div></div>' +
@@ -1302,11 +1306,11 @@ window.TVS_PANEL_START = function () {
     return h;
   }
   function cmCliPick(d, A) { /* só clientes com contrato ativo */
-    var card = function (a, on) { var ct = cmCtrAtivo(a.id), p = ct ? cmCtrPer(ct) : null; return '<button type="button" class="cm-pick' + (on ? ' on' : '') + '" data-cm-pick="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b><small>' + (ct ? 'Contrato Nº ' + esc(ct.numero) + ' · até ' + ctBR(p.fim) : 'Sem contrato ativo') + '</small></span>' + (on ? '<i>✓</i>' : '') + '</button>'; };
-    if (!A.length) return '<p class="muted">Nenhum cliente com contrato ativo. Só aparecem aqui clientes com contrato salvo.</p><button type="button" class="cm-novocli" data-cm-v="contrato">Ir para 2 · Contrato</button>';
+    var card = function (a, on) { var ct = on && ST.cm.d && ST.cm.d.ctrNum ? (ST.content.contratos || []).filter(function (x) { return x.numero === ST.cm.d.ctrNum; })[0] : cmCtrLivre(a.id), p = ct ? cmCtrPer(ct) : null; return '<button type="button" class="cm-pick' + (on ? ' on' : '') + '" data-cm-pick="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b><small>' + (ct ? 'Contrato Nº ' + esc(ct.numero) + ' · até ' + ctBR(p.fim) : 'Sem contrato ativo') + '</small></span>' + (on ? '<i>✓</i>' : '') + '</button>'; };
+    if (!A.length) return '<p class="muted">Nenhum contrato esperando publicação. Cada contrato vale para uma publicação: para publicar, faça um contrato na aba 2.</p><button type="button" class="cm-novocli" data-cm-v="contrato">Ir para 2 · Contrato</button>';
     var sel = A.filter(function (a) { return a.id === d.advId; })[0];
     if (sel && !d.trocar) return '<div class="cm-picks">' + card(sel, true) + '</div>' + (d.id ? '' : '<button type="button" class="cm-trocar" data-cm-trocar>Trocar cliente</button>');
-    return '<p class="hint" style="margin:0 0 8px">Só aparecem clientes com contrato ativo. Toque no cliente: os espaços e o período do contrato já vêm marcados.</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
+    return '<p class="hint" style="margin:0 0 8px">Só aparecem contratos que ainda não foram publicados. Toque no cliente: os espaços e o período do contrato já vêm marcados.</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
       '<div class="cm-picks">' + A.map(function (a) { return card(a, false); }).join('') + '</div>';
   }
   function cmNovoCliForm() {
@@ -1330,7 +1334,7 @@ window.TVS_PANEL_START = function () {
   function cmChecks(d) { /* conferência automática do material */
     var e = [], w = [], E = d.spaces, tem = function (k) { return E.indexOf(k) > -1; }, vert = ['st_portal', 'st_studio', 'st_lp'].some(tem), hor = ['tv', 'news', 'art', 'live'].some(tem);
     if (!d.advId) e.push('Escolha o cliente.');
-    else if (!d.id && d.advId !== '__novo' && !cmCtrAtivo(d.advId)) e.push('Este cliente não tem contrato ativo. Faça o contrato na aba 2 · Contrato.');
+    else if (!d.id && d.advId !== '__novo' && !d.ctrNum) e.push('Este cliente não tem contrato esperando publicação. Faça um contrato novo na aba 2 · Contrato.');
     if (d.advId === '__novo' && !String(d.novoNome || '').trim()) e.push('Escreva o nome do cliente novo.');
     if (!E.length) e.push('Marque pelo menos um espaço.');
     var soMat = E.every(function (k) { return k === 'materia' || k === 'prog'; });
@@ -1375,7 +1379,8 @@ window.TVS_PANEL_START = function () {
   function cmAtualiza() { var d = cmLer(); if (!d) return; var c1 = document.getElementById('cmCheck'), p1 = document.getElementById('cmPrev'), f1 = document.getElementById('cmFim'); if (c1) c1.innerHTML = cmCheckHtml(d); if (p1) p1.innerHTML = cmPrevHtml(d); if (f1) f1.innerHTML = cmFimTxt(d); }
   function cmAdvPadrao(d) { /* ao escolher o cliente: espaços comprados e WhatsApp dele */
     var a = cmAdv(d.advId); if (!a) return;
-    var ct = cmCtrAtivo(d.advId), pc = ct ? cmCtrPer(ct) : null;
+    var ct = d.id ? null : cmCtrLivre(d.advId), pc = ct ? cmCtrPer(ct) : null;
+    if (!d.id) d.ctrNum = ct ? ct.numero : '';
     if (!d.id && ct) { d.spaces = ctrEspOk(ct).slice(); d.ini = pc.ini > ctToday() ? pc.ini : ctToday(); d.dur = 'ate:' + pc.fim; }
     else if (!d.id && (a.espacos || []).length) d.spaces = a.espacos.slice();
     var fn = String(a.phone || '').replace(/\D/g, ''); if (fn.length >= 10) d.wa = a.phone;
@@ -1422,7 +1427,7 @@ window.TVS_PANEL_START = function () {
     var d = cmLer(), r = cmChecks(d);
     if (r.e.length) { toast(r.e[0], true); var c1 = document.getElementById('cmCheck'); if (c1) c1.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     var fd = new FormData(); fd.append('action', 'camp_save');
-    ['id', 'advId', 'novoNome', 'novoFone', 'novoEmail', 'novoEnd', 'title', 'caption', 'link', 'linkText', 'wa', 'waText', 'ini', 'dur', 'mtTitle', 'mtDesc', 'mtBody', 'mtEd', 'ori'].forEach(function (k) { if (d[k] != null) fd.append(k, d[k]); });
+    ['id', 'advId', 'ctrNum', 'novoNome', 'novoFone', 'novoEmail', 'novoEnd', 'title', 'caption', 'link', 'linkText', 'wa', 'waText', 'ini', 'dur', 'mtTitle', 'mtDesc', 'mtBody', 'mtEd', 'ori'].forEach(function (k) { if (d[k] != null) fd.append(k, d[k]); });
     if (d.useLink) fd.append('useLink', '1'); if (d.useWa) fd.append('useWa', '1');
     fd.append('spaces', JSON.stringify(d.spaces)); if (d.fileObj) fd.append('file', d.fileObj);
     if (cmPrecisaAprov()) fd.append('pend', '1');
@@ -1568,7 +1573,7 @@ window.TVS_PANEL_START = function () {
     if (b.hasAttribute('data-cm-todos') || b.hasAttribute('data-cm-nenhum')) { var on = b.hasAttribute('data-cm-todos'); document.querySelectorAll('#cmForm [data-cm-esp]').forEach(function (x) { x.checked = on; }); var dd = cmLer(); if ((dd.spaces.indexOf('materia') > -1) !== !!document.querySelector('.cm-mat')) render(); else cmAtualiza(); return; }
     if (b.hasAttribute('data-cm-edit')) {
       var cp = cmCamps().filter(function (x) { return x.id === b.getAttribute('data-cm-edit'); })[0]; if (!cp) return;
-      ST.cm.d = { id: cp.id, advId: cp.advId, spaces: (cp.spaces || []).slice(), title: cp.title || '', caption: cp.caption || '', ini: cp.ini, dur: cp.dur || '1m', useLink: !!cp.useLink, link: cp.link || '', linkText: cp.linkText || '', useWa: !!cp.useWa, wa: cp.wa ? String(cp.wa).replace(/^55/, '') : '', waText: cp.waText || '', mtTitle: cp.mtTitle || '', mtDesc: cp.mtDesc || '', mtBody: cp.mtBody || '', mtEd: cp.mtEd || 'cidade', file: cp.file, fileKind: cp.fileKind, ori: cp.ori || '' };
+      ST.cm.d = { id: cp.id, advId: cp.advId, ctrNum: cp.ctrNum || '', spaces: (cp.spaces || []).slice(), title: cp.title || '', caption: cp.caption || '', ini: cp.ini, dur: cp.dur || '1m', useLink: !!cp.useLink, link: cp.link || '', linkText: cp.linkText || '', useWa: !!cp.useWa, wa: cp.wa ? String(cp.wa).replace(/^55/, '') : '', waText: cp.waText || '', mtTitle: cp.mtTitle || '', mtDesc: cp.mtDesc || '', mtBody: cp.mtBody || '', mtEd: cp.mtEd || 'cidade', file: cp.file, fileKind: cp.fileKind, ori: cp.ori || '' };
       ST.cm.v = 'novo'; render(); window.scrollTo(0, 0); return;
     }
     if (b.hasAttribute('data-cm-advsave')) {
