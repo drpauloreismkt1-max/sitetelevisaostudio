@@ -942,7 +942,7 @@ window.TVS_PANEL_START = function () {
   }
   function renderCentral() {
     var v = ST.cm.v, C0 = cmCamps(), cfg = ST.content.centralCfg || {};
-    var nav = [['clientes', '1 · Clientes'], ['contrato', '2 · Contrato'], ['novo', '3 · Publicar'], ['inicio', 'Resumo'], ['metricas', '📊 Métricas'], ['agenda', 'Agenda']];
+    var nav = [['clientes', '1 · Clientes'], ['contrato', '2 · Contrato'], ['novo', '3 · Publicar'], ['mapa', '🗺 Mapa'], ['inicio', 'Resumo'], ['metricas', '📊 Métricas'], ['agenda', 'Agenda']];
     if (!ST.cmSync) { ST.cmSync = 1; api({ action: 'cm_sync' }).then(function (j) { if (j && j.n) { toast(j.msg); render(); } }).catch(function () {}); }
     var h = '<section class="cm-hero"><span class="cm-kick">' + ico('ads') + 'Espaços comerciais</span><h1>CENTRAL DE MÍDIA</h1><p>Siga as etapas: <b>1 · Clientes</b> (cadastro e espaços escolhidos), <b>2 · Contrato</b> e <b>3 · Publicar</b>. A publicação sai do ar sozinha no fim do período.</p></section>' +
       '<div class="cm-tabs">' + nav.map(function (n) { return '<button type="button" data-cm-v="' + n[0] + '"' + (v === n[0] || (v === 'cliente' && n[0] === 'clientes') ? ' aria-pressed="true"' : '') + '>' + n[1] + '</button>'; }).join('') + '</div>';
@@ -953,6 +953,7 @@ window.TVS_PANEL_START = function () {
     if (v === 'agenda') return h + cmAgenda();
     if (v === 'lixeira') return h + cmLixeira();
     if (v === 'metricas') return h + cmMetricas();
+    if (v === 'mapa') return h + cmMapa();
     /* início */
     var s = { ok: 0, agen: 0, soon: 0, pend: 0 }; C0.forEach(function (x) { var k = cmSt(x)[0]; if (k in s) s[k]++; });
     h += '<div class="cm-stats"><div><b>' + (s.ok + s.soon) + '</b><span>no ar</span></div><div><b>' + s.agen + '</b><span>agendadas</span></div><div' + (s.soon ? ' class="warn"' : '') + '><b>' + s.soon + '</b><span>vencendo em até 5 dias</span></div><div' + (s.pend ? ' class="warn"' : '') + '><b>' + s.pend + '</b><span>esperando aprovação</span></div></div>';
@@ -1193,6 +1194,75 @@ window.TVS_PANEL_START = function () {
     h += '<section class="cm-sec"><h2>Histórico</h2>' + (hi.length ? hi.map(function (x) { return cmCard(x); }).join('') : '<p class="muted">Ainda sem publicações encerradas.</p>') + '</section>';
     return h;
   }
+  /* ---------- MAPA de mídia: desenho das páginas com os espaços e os do cliente marcados ---------- */
+  var MP_PAGS = [
+    { t: 'Início', b: [['bar', 0, 34], ['g', 42, 20, 'Plantão'], ['st_portal', 70, 80], ['tv', 160, 170], ['st_studio', 340, 112], ['g', 462, 70, 'Notícias do dia'], ['g', 540, 38, ''], ['tab', 588, 32]] },
+    { t: 'Notícias', b: [['bar', 0, 34], ['g', 42, 36, 'Título da página'], ['g', 86, 20, 'Plantão'], ['g', 114, 130, 'Manchete'], ['news', 254, 96], ['materia', 360, 112], ['g', 482, 96, 'Mais notícias'], ['tab', 588, 32]] },
+    { t: 'Dentro da matéria', b: [['bar', 0, 34], ['g', 42, 120, 'Foto da matéria'], ['g', 170, 44, 'Título'], ['g', 222, 190, 'Texto da matéria'], ['art', 422, 110], ['g', 542, 38, ''], ['tab', 588, 32]] },
+    { t: 'Ao vivo', b: [['bar', 0, 34], ['g', 42, 30, 'Título da página'], ['prog', 80, 188], ['g', 278, 150, 'Grade de programação'], ['live', 438, 104], ['g', 552, 28, ''], ['tab', 588, 32]] },
+    { t: 'Landing page do Studio', b: [['bar', 0, 34], ['g', 42, 130, 'Capa do Studio'], ['g', 180, 30, 'Botões'], ['st_lp', 220, 80], ['g', 310, 86, 'Produtos'], ['g', 406, 60, 'Conheça o estúdio'], ['carrossel', 476, 112], ['g', 598, 22, '']] }
+  ];
+  function mpSVG(D) {
+    var W = PW, H = PH, sel = D ? ctrEspOk(D) : [], a = D ? cmAdv(D.advId) : null, nome = D ? (a ? a.name : (D.cli || {}).nome || 'Cliente') : '', per = D ? cmCtrPer(D) : null;
+    var o = [], T = function (x, y, t, sz, c, w, anc, f) { o.push('<text x="' + x + '" y="' + y + '" font-family="' + (f || FB) + '" font-size="' + sz + '" fill="' + c + '" font-weight="' + (w || 400) + '"' + (anc ? ' text-anchor="' + anc + '"' : '') + '>' + esc(t) + '</text>'); };
+    var corte = function (t, n) { t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+    o.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><defs><linearGradient id="og" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb300"/><stop offset="1" stop-color="#ff3d00"/></linearGradient><radialGradient id="pin" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ff8a80"/><stop offset=".45" stop-color="#e11d1d"/><stop offset="1" stop-color="#7a0000"/></radialGradient></defs>');
+    o.push('<rect width="' + W + '" height="' + H + '" fill="#07070a"/><rect x="0" y="0" width="' + W + '" height="8" fill="url(#og)"/>');
+    T(70, 86, 'MAPA DE MÍDIA', 46, '#ffffff', 900, '', FT); T(70, 122, 'Televisão Studio · portal e landing page', 22, '#ff9d3d', 700);
+    if (D) {
+      T(W - 70, 78, 'Cliente', 20, '#9aa0a6', 700, 'end'); T(W - 70, 118, corte(nome, 30), 36, '#c6ff3d', 900, 'end', FT);
+      T(70, 168, 'Contrato Nº ' + D.numero + (per ? ' · ' + ctBR(per.ini) + ' a ' + ctBR(per.fim) : '') + ' · ' + sel.length + (sel.length === 1 ? ' espaço contratado' : ' espaços contratados'), 22, '#e8e8ea', 700);
+      o.push('<g transform="translate(70,182)"><circle cx="10" cy="10" r="10" fill="url(#pin)"/><line x1="10" y1="20" x2="10" y2="34" stroke="#cfd2d6" stroke-width="3"/></g>'); T(98, 204, 'Alfinete vermelho = espaço contratado pelo cliente', 19, '#c6ff3d', 700);
+    } else T(70, 168, 'Os 10 espaços publicitários e onde cada um aparece. Toque num contrato para marcar os espaços do cliente.', 20, '#c9ccd1', 400);
+    var PHW = 340, PHH = 690, X0 = 70, GAP = 40, Y1 = 230, Y2 = 985, SW = 300, SH = 620;
+    MP_PAGS.forEach(function (pg, i) {
+      var col = i < 3 ? i : i - 3, px = X0 + col * (PHW + GAP), py = i < 3 ? Y1 : Y2, sx = px + 20, sy = py + 50;
+      T(px + PHW / 2, py + 24, pg.t, 24, '#ffffff', 800, 'middle');
+      o.push('<rect x="' + px + '" y="' + (py + 36) + '" width="' + PHW + '" height="' + (PHH - 36) + '" rx="40" fill="#16161a" stroke="#34343a" stroke-width="3"/><rect x="' + sx + '" y="' + sy + '" width="' + SW + '" height="' + SH + '" rx="22" fill="#0b0b0e"/>');
+      pg.b.forEach(function (b) {
+        var k = b[0], y = sy + b[1], h = b[2], x = sx + 10, w = SW - 20;
+        if (k === 'bar') { o.push('<rect x="' + sx + '" y="' + y + '" width="' + SW + '" height="' + h + '" rx="16" fill="#121216"/><circle cx="' + (sx + 24) + '" cy="' + (y + 17) + '" r="9" fill="url(#og)"/>'); T(sx + 40, y + 23, i === 4 ? 'Studio' : 'Televisão Studio', 15, '#ffffff', 800); return; }
+        if (k === 'tab') { o.push('<rect x="' + sx + '" y="' + y + '" width="' + SW + '" height="' + h + '" rx="14" fill="#121216"/>'); for (var q = 0; q < 6; q++) o.push('<circle cx="' + (sx + 25 + q * 50) + '" cy="' + (y + 16) + '" r="6" fill="' + (q === (i === 1 || i === 2 ? 1 : i === 3 ? 2 : 0) ? '#ff7a00' : '#3a3a40') + '"/>'); return; }
+        if (k === 'g') { o.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="10" fill="#1c1c21"/>'); if (b[3]) T(x + 12, y + Math.min(h - 8, 22), b[3], 14, '#6f737a', 600); return; }
+        var idx = 0; CM_ESP.forEach(function (e, j) { if (e[0] === k) idx = j; });
+        var dono = D && sel.indexOf(k) > -1, apag = D && !dono, cor = apag ? '#3a3a40' : '#ff7a00';
+        o.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="12" fill="' + (dono ? 'rgba(198,255,61,.13)' : apag ? '#141417' : 'rgba(255,122,0,.10)') + '" stroke="' + (dono ? '#c6ff3d' : cor) + '" stroke-width="' + (dono ? 4 : 2.5) + '"' + (dono ? '' : ' stroke-dasharray="9 6"') + '/>');
+        if (!dono) if (k === 'st_portal' || k === 'st_lp') for (var c2 = 0; c2 < 5; c2++) o.push('<circle cx="' + (x + 32 + c2 * 56) + '" cy="' + (y + h - 24) + '" r="17" fill="none" stroke="' + (apag ? '#2c2c31' : '#ff9d3d') + '" stroke-width="3"/>');
+        if (!dono) if (k === 'st_studio') for (var c3 = 0; c3 < 4; c3++) o.push('<rect x="' + (x + 12 + c3 * 68) + '" y="' + (y + 38) + '" width="58" height="' + (h - 48) + '" rx="8" fill="' + (apag ? '#1a1a1e' : '#2a1a0c') + '"/>');
+        if (!dono) if (k === 'carrossel') for (var c4 = 0; c4 < 3; c4++) o.push('<rect x="' + (x + 14 + c4 * 88) + '" y="' + (y + 40) + '" width="76" height="' + (h - 50) + '" rx="8" fill="' + (apag ? '#1a1a1e' : '#2a1a0c') + '"/>');
+        if (k === 'tv' || k === 'prog') o.push('<rect x="' + (x + 24) + '" y="' + (y + 44) + '" width="' + (w - 48) + '" height="' + (h - 64) + '" rx="16" fill="none" stroke="' + (apag ? '#2c2c31' : '#c9ccd1') + '" stroke-width="5"/>');
+        o.push('<rect x="' + (x + 8) + '" y="' + (y + 8) + '" width="' + (idx + 1 > 9 ? 36 : 28) + '" height="24" rx="12" fill="' + (apag ? '#2c2c31' : 'url(#og)') + '"/>'); T(x + 8 + (idx + 1 > 9 ? 18 : 14), y + 26, String(idx + 1), 15, apag ? '#8a8e95' : '#160700', 900, 'middle');
+        T(x + (idx + 1 > 9 ? 52 : 44), y + 26, corte(CM_ESP[idx][1], 31), 15, apag ? '#5e6168' : '#ffffff', 800);
+        if (dono) {
+          var ly = h < 100 ? y + h - 16 : y + Math.max(58, h / 2 + 10); o.push('<rect x="' + (x + 10) + '" y="' + (ly - 22) + '" width="' + (w - 20) + '" height="32" rx="10" fill="#0d1400" stroke="#c6ff3d" stroke-width="2"/>'); T(x + w / 2 + 12, ly, corte(nome, 24), 17, '#c6ff3d', 900, 'middle');
+          var pxn = x + w - 30, pyn = y - 6; o.push('<g><line x1="' + pxn + '" y1="' + (pyn + 12) + '" x2="' + (pxn - 10) + '" y2="' + (pyn + 44) + '" stroke="#d9dce0" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="' + (pxn - 11) + '" cy="' + (pyn + 46) + '" rx="6" ry="2.5" fill="rgba(0,0,0,.45)"/><circle cx="' + pxn + '" cy="' + pyn + '" r="14" fill="url(#pin)" stroke="#5a0000" stroke-width="1.5"/><circle cx="' + (pxn - 4) + '" cy="' + (pyn - 5) + '" r="4" fill="rgba(255,255,255,.75)"/></g>');
+        }
+      });
+    });
+    var lx = X0 + 2 * (PHW + GAP), ly0 = Y2 + 36;
+    o.push('<rect x="' + lx + '" y="' + ly0 + '" width="' + PHW + '" height="' + (PHH - 36) + '" rx="28" fill="#111114" stroke="#2a2a30" stroke-width="2"/>'); T(lx + 24, ly0 + 46, 'Os 10 espaços', 26, '#ffffff', 900, '', FT);
+    CM_ESP.forEach(function (e, j) {
+      var yy = ly0 + 92 + j * 52, dono = D && sel.indexOf(e[0]) > -1, apag = D && !dono;
+      o.push('<rect x="' + (lx + 22) + '" y="' + (yy - 20) + '" width="' + (j + 1 > 9 ? 38 : 30) + '" height="26" rx="13" fill="' + (apag ? '#2c2c31' : 'url(#og)') + '"/>'); T(lx + 22 + (j + 1 > 9 ? 19 : 15), yy - 1, String(j + 1), 15, apag ? '#8a8e95' : '#160700', 900, 'middle');
+      T(lx + 66, yy, corte(e[1], 28), 17, dono ? '#c6ff3d' : apag ? '#6f737a' : '#e8e8ea', dono ? 900 : 600);
+      if (dono) o.push('<circle cx="' + (lx + PHW - 30) + '" cy="' + (yy - 7) + '" r="9" fill="url(#pin)"/>');
+    });
+    T(W / 2, H - 22, 'portaltelevisaostudio.com.br · Mapa gerado em ' + ctBR(ctToday()), 18, '#6f737a', 600, 'middle');
+    o.push('</svg>'); return o.join('');
+  }
+  function mpAtual() { var n = ST.cm.mapa; return n ? (ST.content.contratos || []).filter(function (x) { return x.numero === n; })[0] : null; }
+  function mpNome(D) { var a = D ? cmAdv(D.advId) : null; return 'mapa-de-midia-televisao-studio' + (D ? '-' + slugify((a ? a.name : (D.cli || {}).nome || 'cliente') + '-' + D.numero) : '') ; }
+  function cmMapa() {
+    var D = mpAtual(), L = (ST.content.contratos || []).filter(function (x) { return x.tipo !== 'podcast'; }).slice().sort(function (a, b) { return (b.criado || 0) - (a.criado || 0); });
+    var a = D ? cmAdv(D.advId) : null;
+    return '<div class="mp-top">' + (D ? '<p><b class="mp-cli">' + esc(a ? a.name : (D.cli || {}).nome || 'Cliente') + '</b> · Contrato Nº ' + esc(D.numero) + '</p>' : '<p class="hint" style="margin:0">Mapa geral com os 10 espaços. Toque num contrato abaixo para marcar os espaços do cliente com o alfinete vermelho.</p>') + '</div>' +
+      '<div class="mp-img"><img src="' + svgUrl(mpSVG(D)) + '" alt="Mapa de mídia" data-mp-zoom></div><p class="hint" style="text-align:center;margin:6px 0 10px">Toque no mapa para ver em tela cheia.</p>' +
+      '<div class="cm-acts mp-acts"><button type="button" class="btn btn-primary" data-mp-png>Baixar imagem</button><button type="button" class="btn btn-ghost" data-mp-pdf>Baixar PDF</button><button type="button" class="btn btn-wa" data-mp-wa>Enviar pelo WhatsApp</button>' + (D ? '<button type="button" class="btn btn-ghost" data-mp-sel="">Ver mapa geral</button>' : '') + '</div>' +
+      '<h2 class="mp-h">Contratos</h2>' + (L.length ? L.map(function (x) { var ax = cmAdv(x.advId), on = D && D.numero === x.numero, p = cmCtrPer(x); return '<button type="button" class="mp-ct' + (on ? ' on' : '') + '" data-mp-sel="' + esc(x.numero) + '"><span class="mp-pin" aria-hidden="true"></span><span class="mp-ct-n"><b>' + esc(ax ? ax.name : (x.cli || {}).nome || 'Cliente') + '</b><small>Nº ' + esc(x.numero) + (p ? ' · ' + (p.parado ? 'parado' : 'até ' + ctBR(p.fim)) : '') + '</small><span class="mp-esp">' + ctrEspOk(x).map(function (k) { return '<i>' + esc(cmEspNome(k)) + '</i>'; }).join('') + '</span></span></button>'; }).join('') : '<p class="muted">Nenhum contrato salvo ainda. Faça um na aba 2 · Contrato.</p>');
+  }
+  var MP_WA = null;
+  function mpPng(D) { return svgToPng(mpSVG(D), PW, PH); }
+  function mpSalvar(blob, name) { return getDownloads().then(function (dl) { if (dl) return dl.save({ filename: name, data: blob }).then(function () { toast('Baixado: ' + name); }).catch(function (er) { if (er && (er.code === 'declined' || er.code === 'rate_limited')) return; pkFallback(blob, name); }); pkFallback(blob, name); }); }
   function cmLixeira() {
     var L = ST.content.lixeira || [], T = { cliente: 'Cliente', contrato: 'Contrato', publicacao: 'Publicação' };
     var h = '<button type="button" class="cm-trocar" data-cm-v="inicio" style="margin:0 0 12px">← Voltar ao Resumo</button><h2 style="margin:0 0 6px">Lixeira</h2><p class="hint">O que foi excluído fica aqui por 30 dias. Depois some de vez.</p>';
@@ -1360,6 +1430,31 @@ window.TVS_PANEL_START = function () {
     submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
   });
   document.addEventListener('click', function (e) {
+    var mp = e.target.closest && e.target.closest('[data-mp-sel],[data-mp-png],[data-mp-pdf],[data-mp-wa],[data-mp-zoom]');
+    if (mp) {
+      var Dm = mpAtual(), nm = mpNome(Dm);
+      if (mp.hasAttribute('data-mp-sel')) { ST.cm.mapa = mp.getAttribute('data-mp-sel'); MP_WA = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      if (mp.hasAttribute('data-mp-zoom')) { sheet.innerHTML = '<div class="sheet-box wide pk-sheet"><div class="sheet-head"><h2>Mapa de mídia</h2><button class="icon-btn" data-sheetclose aria-label="Fechar">' + ico('close') + '</button></div><div class="pk-full mp-full"><img src="' + mp.getAttribute('src') + '" alt="Mapa de mídia"></div></div>'; sheet.hidden = false; document.body.style.overflow = 'hidden'; return; }
+      var old = mp.textContent, fim = function () { mp.disabled = false; mp.textContent = old; };
+      if (mp.hasAttribute('data-mp-png')) { mp.disabled = true; mp.textContent = 'Gerando…'; mpPng(Dm).then(function (b) { return mpSalvar(b, nm + '.png'); }).catch(function () { toast('Não consegui gerar a imagem neste aparelho.', true); }).then(fim, fim); return; }
+      if (mp.hasAttribute('data-mp-pdf')) { mp.disabled = true; mp.textContent = 'Gerando…'; svgJpeg(mpSVG(Dm)).then(function (by) { return mpSalvar(pdfFromJpegs([by]), nm + '.pdf'); }).catch(function () { toast('Não consegui gerar o PDF neste aparelho.', true); }).then(fim, fim); return; }
+      if (mp.hasAttribute('data-mp-wa')) {
+        var ax = Dm ? cmAdv(Dm.advId) : null, fone = String((ax && ax.phone) || (Dm && Dm.cli && Dm.cli.tel) || '').replace(/\D/g, ''); if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
+        var msg = 'Olá' + (ax ? ', ' + ax.name : '') + '! Segue o mapa de mídia da Televisão Studio' + (Dm ? ' com os espaços do seu contrato (Nº ' + Dm.numero + '), marcados com o alfinete vermelho' : ' com os nossos espaços publicitários') + '.';
+        var key = (Dm ? Dm.numero : 'geral') + '|' + mpSVG(Dm).length;
+        if (MP_WA && MP_WA.key === key) {
+          var file = null; try { file = new File([MP_WA.blob], nm + '.png', { type: 'image/png' }); } catch (x) {}
+          var semShare = function () { pkFallback(MP_WA.blob, nm + '.png'); window.open('https://wa.me/' + (fone.length >= 12 ? fone : '') + '?text=' + encodeURIComponent(msg + '\n\n(O mapa vai anexo.)'), '_blank'); toast('A imagem foi baixada. Na conversa do WhatsApp, toque no clipe e anexe o arquivo.'); };
+          var bl = MP_WA.blob; MP_WA = null; mp.classList.remove('pronto'); mp.textContent = 'Enviar pelo WhatsApp';
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text: msg, title: 'Mapa de mídia' }).catch(function (er) { if (er && er.name === 'AbortError') return; MP_WA = { blob: bl }; semShare(); MP_WA = null; });
+          else { MP_WA = { blob: bl }; semShare(); MP_WA = null; }
+          return;
+        }
+        mp.disabled = true; mp.textContent = 'Preparando…';
+        mpPng(Dm).then(function (b) { MP_WA = { key: key, blob: b }; mp.disabled = false; mp.classList.add('pronto'); mp.textContent = 'Pronto! Toque de novo para enviar'; toast('Mapa pronto. Toque de novo em “Enviar pelo WhatsApp”.'); }).catch(function () { fim(); toast('Não consegui gerar a imagem neste aparelho.', true); });
+        return;
+      }
+    }
     var vs = e.target.closest && e.target.closest('[data-cm-versite],[data-cm-precosave]');
     if (vs) {
       if (vs.hasAttribute('data-cm-precosave')) { var pj = {}; document.querySelectorAll('[data-cm-preco]').forEach(function (i) { var n = cmNum(i.value); if (n) pj[i.getAttribute('data-cm-preco')] = n; }); api({ action: 'central_cfg', precos: JSON.stringify(pj) }).then(function (j) { toast(j.msg); render(); }).catch(function (x) { toast(x.message, true); }); return; }
