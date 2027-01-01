@@ -2136,6 +2136,7 @@ window.TVS_PANEL_START = function () {
     if (t[0] === 'institucional') return tabAllowed(['settings']);
     if (t[0] === 'publico') return tabAllowed(['aovivo']);
     if (t[0] === 'sep') return !ST.viewAs;
+    if (t[0] === 'studiomidia') return isOwner() && !ST.viewAs;
     if (t[0] === 'inicio' || t[0] === 'security' || t[0] === 'postagens') return true;
     if (t[0] === 'expediente') return isOwner() && !ST.viewAs;
     if (ST.viewAs) return tmPerms(ST.viewAs).indexOf(t[0]) > -1;
@@ -3787,20 +3788,163 @@ window.TVS_PANEL_START = function () {
     if (sh) { var im = TVPIMG[sh.getAttribute('data-tvp-share')]; if (!im) return; var tx0 = tvpFind(sh.getAttribute('data-tvp-share')); atvDl('kit da TV (artes horizontais) — ' + (tx0 ? tx0.titulo : '')); if (navigator.canShare && navigator.canShare({ files: im.files })) navigator.share({ files: im.files }).catch(function () {}); else im.urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = im.base + '-tv-' + (i + 1) + '.png'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); }); }
   });
   /* ---------- Kits de stories (DM2 em foco e Dr. Paulo Reis): telas 1080x1920 geradas no próprio celular ---------- */
-  var KITS = { pr: { d: null, busy: false, err: '' }, dm2: { d: null, busy: false, err: '' }, sb: { d: null, busy: false, err: '' }, fm: { d: null, busy: false, err: '' }, rd: { d: null, busy: false, err: '' }, bm: { d: null, busy: false, err: '' }, sj: { d: null, busy: false, err: '' }, cul: { d: null, busy: false, err: '' } }, KITCFG = { dm2: ['#2f8cff', 'DM2 em foco', 'rgba(47,140,255,.30)', 'dm2'], sb: ['#19c37d', 'Saúde & Bem-estar', 'rgba(25,195,125,.28)', 'saude'], fm: ['#ff2d87', 'Famosos & TV', 'rgba(255,45,135,.30)', 'famosos'], rd: ['#ff7a00', 'Redação', 'rgba(255,122,0,.30)', 'redacao'], bm: ['#d4a73a', 'Brasília e Mundo', 'rgba(212,167,58,.30)', 'brasilia'], sj: ['#b8863b', 'Sertanejo', 'rgba(184,134,59,.30)', 'sertanejo'], cul: ['#14b8a6', 'Agenda Cultural', 'rgba(20,184,166,.30)', 'cultura'], pr: ['#8b6bff', 'Dr. Paulo Reis', 'rgba(139,107,255,.28)', 'drpaulo'] }, KITOPEN = '', KITIMG = {};
+  var KITS = { pr: { d: null, busy: false, err: '' }, dm2: { d: null, busy: false, err: '' }, sb: { d: null, busy: false, err: '' }, fm: { d: null, busy: false, err: '' }, rd: { d: null, busy: false, err: '' }, bm: { d: null, busy: false, err: '' }, sj: { d: null, busy: false, err: '' }, cul: { d: null, busy: false, err: '' } }, KITCFG = { dm2: ['#2f8cff', 'DM2 em foco', 'rgba(47,140,255,.30)', 'dm2'], sb: ['#19c37d', 'Saúde & Bem-estar', 'rgba(25,195,125,.28)', 'saude'], fm: ['#ff2d87', 'Famosos & TV', 'rgba(255,45,135,.30)', 'famosos'], rd: ['#ff7a00', 'Redação', 'rgba(255,122,0,.30)', 'redacao'], bm: ['#d4a73a', 'Brasília e Mundo', 'rgba(212,167,58,.30)', 'brasilia'], sj: ['#b8863b', 'Sertanejo', 'rgba(184,134,59,.30)', 'sertanejo'], cul: ['#14b8a6', 'Agenda Cultural', 'rgba(20,184,166,.30)', 'cultura'], pr: ['#8b6bff', 'Dr. Paulo Reis', 'rgba(139,107,255,.28)', 'drpaulo'], sm: ['#ff7a00', 'STUDIO NA MÍDIA', 'rgba(255,122,0,.30)', 'studiomidia'] }, KITOPEN = '', KITIMG = {};
   function kitLoad(dep, force) {
     var K = KITS[dep]; if (K.busy || (K.d && !force) || !(window.TVS_SRV && window.TVS_SRV.on())) return;
     K.busy = true;
     window.TVS_SRV.req('kit_list', { dep: dep }).then(function (j) { K.busy = false; if (j.ok) { K.d = j.kits || []; K.err = ''; } else K.err = j.error || 'Não foi possível carregar os kits.'; if (ST.tab === (KITCFG[dep] || KITCFG.pr)[3] || ST.tab === 'postagens') render(); }).catch(function () { K.busy = false; K.err = 'Sem conexão com o servidor.'; });
   }
   function kitKey(x) { return x.dep + ':' + x.ext; }
+  /* ---------- STUDIO NA MÍDIA: banco de fotos e vídeos + conteúdo comercial diário (Reels, Post e Stories) ---------- */
+  var SMD = { d: null, busy: false, err: '', sel: '', aba: {}, up: '' }, SMIMG = {};
+  var SM_WA = 'https://wa.me/5562994678645', SM_LP = 'https://portaltelevisaostudio.com.br/studio/';
+  function smLoad(force) {
+    if (!(window.TVS_SRV && window.TVS_SRV.on()) || SMD.busy || (SMD.d && !force)) return; SMD.busy = true;
+    window.TVS_SRV.req('sm_state', {}).then(function (j) { SMD.busy = false; if (j.ok) { SMD.d = j; SMD.err = ''; } else SMD.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'studiomidia' || ST.tab === 'postagens') render(); }).catch(function () { SMD.busy = false; SMD.err = 'Sem conexão com o servidor.'; });
+  }
+  function smFoto(id) { var L = (SMD.d && SMD.d.fotos) || []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i].file; return ''; }
+  function smLink(c) { return c.link === 'lp' ? SM_LP : SM_WA + '?text=' + encodeURIComponent('Olá! Vi o story da Televisão Studio e quero saber mais sobre ' + (c.produto || 'os serviços do estúdio') + '.'); }
+  function smTV(c, x, y, w, h, r, b, img) { // moldura de TV da marca: laranja e prata, com antenas
+    var cx = x + w / 2; c.strokeStyle = '#c9cbd1'; c.lineWidth = 12; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx - 100, y - b); c.lineTo(cx - 190, y - b - 90); c.moveTo(cx + 100, y - b); c.lineTo(cx + 190, y - b - 90); c.stroke(); c.lineCap = 'butt';
+    c.fillStyle = '#e8e9ee'; [cx - 190, cx + 190].forEach(function (ax) { c.beginPath(); c.arc(ax, y - b - 90, 20, 0, 7); c.fill(); });
+    c.fillStyle = '#d2d4da'; c.beginPath(); c.ellipse(cx, y - b, 58, 32, 0, Math.PI, 0); c.fill();
+    var gr = c.createLinearGradient(x - b, 0, x + w + b, 0); gr.addColorStop(0, '#ffb300'); gr.addColorStop(.48, '#ff3d00'); gr.addColorStop(.52, '#c9cbd1'); gr.addColorStop(1, '#f4f4f6');
+    c.fillStyle = gr; kitRR(c, x - b, y - b, w + 2 * b, h + 2 * b, r + b); c.fill();
+    c.save(); kitRR(c, x, y, w, h, r); c.clip(); c.fillStyle = '#000'; c.fillRect(x, y, w, h);
+    if (img) { var sc = Math.max(w / img.width, h / img.height), iw = img.width * sc, ih = img.height * sc; c.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); }
+    c.restore();
+  }
+  function smFundo(c, W, H) {
+    c.fillStyle = '#050507'; c.fillRect(0, 0, W, H);
+    var g = c.createRadialGradient(W, 0, 0, W, 0, 1000); g.addColorStop(0, 'rgba(255,122,0,.42)'); g.addColorStop(1, 'rgba(255,122,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    var g2 = c.createRadialGradient(0, H, 0, 0, H, 900); g2.addColorStop(0, 'rgba(201,203,209,.16)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(0, 0, W, H);
+  }
+  function smMarca(c, logo, x, y, s) { if (logo) c.drawImage(logo, x, y, s, s); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = Math.round(s * .27) + 'px Michroma, sans-serif'; c.fillText('Televisão', x + s + 16, y + s * .33); c.font = Math.round(s * .37) + 'px Michroma, sans-serif'; c.fillText('Studio', x + s + 16, y + s * .73); c.textBaseline = 'alphabetic'; }
+  function smSelo(c, W, y) { c.font = '800 30px Manrope, sans-serif'; var t = 'STUDIO NA MÍDIA', tw = c.measureText(t).width; c.fillStyle = '#ff7a00'; kitRR(c, W - 72 - tw - 56, y, tw + 56, 58, 29); c.fill(); c.fillStyle = '#000'; c.fillText(t, W - 72 - tw - 28, y + 40); }
+  function smMake(cn) {
+    var fonts = document.fonts && document.fonts.load ? Promise.all(['800 80px Manrope', '400 50px Manrope', '32px Michroma'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
+    var fotos = cn.fotos.map(smFoto), pf = smFoto(cn.post.foto) || fotos[0];
+    return Promise.all([fonts, kitImgLoad((window.TVS_IMG && window.TVS_IMG.symbol) || ''), kitImgLoad(pf)].concat(fotos.map(kitImgLoad))).then(function (r) {
+      var logo = r[1], fpost = r[2], F = r.slice(3).filter(Boolean), out = { post: '', stories: [] };
+      // POST do feed 1080x1350
+      var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c = cv.getContext('2d');
+      smFundo(c, W, H); smMarca(c, logo, 72, 56, 90); smSelo(c, W, 72);
+      smTV(c, 130, 300, 820, 560, 56, 30, fpost || F[0]);
+      var f1 = kitFit(c, cn.post.titulo, W - 144, 3, 70, 48, 800), y = 960 + f1.sz * .2; c.fillStyle = '#fff'; f1.lines.forEach(function (l) { c.fillText(l, 72, y + f1.sz * .8); y += f1.sz * 1.1; });
+      if (cn.post.texto && y < 1220) { var f2 = kitFit(c, cn.post.texto, W - 144, 2, 38, 30, 400); y += 14; c.fillStyle = '#c9cbd1'; f2.lines.forEach(function (l) { if (y < 1250) c.fillText(l, 72, y + f2.sz); y += f2.sz * 1.3; }); }
+      c.font = '800 34px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('portaltelevisaostudio.com.br/studio', 72, 1300);
+      out.post = cv.toDataURL('image/png');
+      // STORIES 1080x1920: capa, telas e final com "Toque no link"
+      var T = cn.stories.telas, total = T.length + 2;
+      var tela = function (idx, fn) {
+        var cv2 = document.createElement('canvas'); cv2.width = 1080; cv2.height = 1920; var d = cv2.getContext('2d'); smFundo(d, 1080, 1920);
+        var bw = (1080 - 144 - (total - 1) * 10) / total; for (var i = 0; i < total; i++) { d.fillStyle = i <= idx ? '#fff' : 'rgba(255,255,255,.28)'; kitRR(d, 72 + i * (bw + 10), 44, bw, 8, 4); d.fill(); }
+        smMarca(d, logo, 72, 250, 96); smSelo(d, 1080, 268); fn(d); return cv2.toDataURL('image/png');
+      };
+      out.stories.push(tela(0, function (d) {
+        smTV(d, 130, 520, 820, 700, 60, 32, F[0]);
+        var fa = kitFit(d, cn.stories.gancho, 1080 - 144, 3, 88, 56, 800), yy = 1320 + fa.sz * .8; d.fillStyle = '#fff'; fa.lines.forEach(function (l) { d.fillText(l, 72, yy); yy += fa.sz * 1.1; });
+        d.fillStyle = '#ff7a00'; d.fillRect(72, yy - fa.sz * .4, 180, 12);
+        d.font = '700 40px Manrope, sans-serif'; d.fillStyle = '#ff9a2e'; d.fillText('Toque para continuar  ›', 72, 1790);
+      }));
+      T.forEach(function (t, i) {
+        out.stories.push(tela(i + 1, function (d) {
+          var im = (t.foto && F[cn.fotos.indexOf(t.foto)]) || F[(i + 1) % Math.max(1, F.length)] || F[0];
+          smTV(d, 170, 520, 740, 560, 56, 30, im);
+          var yy = 1200;
+          if (t.titulo) { var fb = kitFit(d, t.titulo, 1080 - 144, 2, 76, 52, 800); d.fillStyle = '#ffb300'; fb.lines.forEach(function (l) { d.fillText(l, 72, yy + fb.sz); yy += fb.sz * 1.12; }); yy += 30; }
+          var fc = kitFit(d, t.texto, 1080 - 144, 5, 52, 40, 400); d.fillStyle = '#fff'; fc.lines.forEach(function (l) { d.fillText(l, 72, yy + fc.sz); yy += fc.sz * 1.32; });
+          d.font = '700 40px Manrope, sans-serif'; d.fillStyle = '#ff9a2e'; d.fillText('Toque para continuar  ›', 72, 1790);
+        }));
+      });
+      out.stories.push(tela(total - 1, function (d) {
+        var fd = kitFit(d, cn.stories.cta, 1080 - 144, 3, 92, 60, 800), yy = 480; d.fillStyle = '#fff'; fd.lines.forEach(function (l) { d.fillText(l, 72, yy + fd.sz); yy += fd.sz * 1.1; });
+        smTV(d, 250, yy + 130, 580, 380, 48, 26, F[F.length - 1] || F[0]); yy += 130 + 380 + 90;
+        d.font = '800 40px Manrope, sans-serif'; d.fillStyle = '#ff9a2e'; d.fillText(cn.link === 'lp' ? 'portaltelevisaostudio.com.br/studio' : 'Fale com o comercial no WhatsApp', 72, yy);
+        d.font = '800 64px Manrope, sans-serif'; d.fillStyle = '#fff'; d.textAlign = 'center'; var ty = Math.min(1500, yy + 140); d.fillText('Toque no link', 540, ty); d.font = '800 110px Manrope, sans-serif'; d.fillStyle = '#ff7a00'; d.fillText('↓', 540, ty + 130); d.textAlign = 'left';
+      }));
+      return out;
+    });
+  }
+  function smPrep(cn) {
+    if (SMIMG[cn.id]) return; SMIMG[cn.id] = { busy: true };
+    var base = 'studio-na-midia-' + cn.dia;
+    smMake(cn).then(function (o) {
+      var toF = function (u, n) { return fetch(u).then(function (r) { return r.blob(); }).then(function (b) { return new File([b], n, { type: 'image/png' }); }); };
+      return Promise.all([toF(o.post, base + '-post.png')].concat(o.stories.map(function (u, i) { return toF(u, base + '-story-' + (i + 1) + '.png'); }))).then(function (fs) { SMIMG[cn.id] = { post: o.post, stories: o.stories, fpost: fs[0], fst: fs.slice(1) }; render(); });
+    }).catch(function () { SMIMG[cn.id] = { err: true }; render(); });
+  }
+  function smShare(files, urls, nomes) {
+    if (navigator.canShare && navigator.canShare({ files: files })) { navigator.share({ files: files }).catch(function () {}); return; }
+    urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = nomes[i]; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); });
+  }
+  function smLeg(p) { return (p.legenda || '') + (p.hashtags ? '\n\n' + p.hashtags : ''); }
+  function smKit(cn) {
+    var ab = SMD.aba[cn.id] || 'reels', im = SMIMG[cn.id];
+    if (ab !== 'reels') smPrep(cn);
+    var tab = function (k, n) { return '<button type="button" class="smx-tab' + (ab === k ? ' on' : '') + '" data-sm-aba="' + cn.id + '|' + k + '">' + n + '</button>'; };
+    var h = '<div class="smx-kit"><div class="smx-tabs">' + tab('reels', '🎞 Reels') + tab('post', '🖼 Post') + tab('stories', '📱 Stories') + '</div>';
+    if (ab === 'reels') {
+      h += cn.reelsSt === 'pronto' && cn.reelsFile ? '<div class="smx-reel"><video src="' + esc(cn.reelsFile) + '" controls playsinline preload="metadata"></video></div><div class="kit-acts"><button class="btn btn-primary" type="button" data-sm-save="' + cn.id + '|reels">Salvar vídeo no celular</button><button class="btn btn-ghost" type="button" data-sm-copy="' + cn.id + '|reels">Copiar legenda</button></div>'
+        : cn.reelsSt === 'pendente' ? '<div class="smx-wait">🎬 O editor de vídeo está montando o Reels na moldura de TV. Fica pronto em poucos minutos — volte aqui.</div>'
+        : '<div class="smx-wait">Neste dia não havia vídeo no banco. Envie vídeos do estúdio para os próximos conteúdos terem Reels.</div>';
+      h += '<div class="kit-leg">' + esc(smLeg(cn.reels)) + '</div>';
+    } else if (!im || im.busy) h += '<p class="muted" style="margin:14px 0">Montando as artes na moldura de TV…</p>';
+    else if (im.err) h += '<span class="rd-flag">Não foi possível montar as artes. Tente de novo.</span>';
+    else if (ab === 'post') h += '<div class="smx-post"><img src="' + im.post + '" alt="Post do feed"></div><div class="kit-acts"><button class="btn btn-primary" type="button" data-sm-save="' + cn.id + '|post">Salvar no celular</button><button class="btn btn-ghost" type="button" data-sm-copy="' + cn.id + '|post">Copiar legenda</button></div><div class="kit-leg">' + esc(smLeg(cn.post)) + '</div>';
+    else h += '<div class="kit-imgs">' + im.stories.map(function (u, i) { return '<figure><img src="' + u + '" alt="Story ' + (i + 1) + '"><figcaption>Tela ' + (i + 1) + '</figcaption></figure>'; }).join('') + '</div><div class="kit-acts"><button class="btn btn-primary" type="button" data-sm-save="' + cn.id + '|stories">Salvar as ' + im.stories.length + ' telas</button><button class="btn btn-ghost" type="button" data-sm-link="' + cn.id + '">Copiar link ' + (cn.link === 'lp' ? 'da landing page' : 'do WhatsApp') + '</button></div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram logo abaixo da seta, com o link ' + (cn.link === 'lp' ? 'da landing page do Studio' : 'do WhatsApp comercial (já leva uma mensagem pronta)') + '.</p>';
+    return h + '</div>';
+  }
+  function smDiaTxt(d) { var t = new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+  var SM_TEAM = [['Diretora de Marketing Comercial', 'Chefe do departamento: define a estratégia do dia e aprova tudo'], ['Estrategista de Conteúdo', 'Escolhe o produto do dia em rodízio e o ângulo da campanha'], ['Copywriter de Reels', 'Gancho forte para os primeiros 3 segundos'], ['Copywriter de Post e Stories', 'Textos curtos, claros e que levam ao contato'], ['Diretor de Arte', 'Aplica a moldura de TV e a identidade da marca'], ['Editor de Vídeo', 'Monta o Reels vertical com abertura e encerramento'], ['Especialista em Instagram', 'Hashtags, legenda e chamada para o link'], ['Curador do Banco de Material', 'Escolhe fotos e vídeos sem repetir os mais recentes'], ['Revisora Final', 'Sem preço, sem promessa e sem repetir textos dos dias anteriores']];
+  function renderStudioMidia() {
+    smLoad();
+    var srvOn = window.TVS_SRV && window.TVS_SRV.on(), d = SMD.d || { fotos: [], videos: [], conteudos: [], cfg: {}, log: [], hoje: '' }, L = d.conteudos || [];
+    var hoje = L.filter(function (c) { return c.dia === d.hoje; })[0], sel = SMD.sel ? L.filter(function (c) { return c.id === SMD.sel; })[0] : null, cur = sel || hoje || null;
+    var thumb = function (x, tipo) { return '<figure class="smx-th">' + (tipo === 'v' ? '<video src="' + esc(x.file) + '#t=0.5" muted playsinline preload="metadata"></video><i>▶</i>' : '<img src="' + esc(x.file) + '" alt="" loading="lazy">') + '<figcaption>' + (x.usos ? 'usada ' + x.usos + '×' : 'nova') + '</figcaption><button type="button" class="smx-del" data-sm-del="' + esc(x.id) + '" aria-label="Tirar do banco">×</button></figure>'; };
+    return '<section class="smx-hero"><div class="smx-ant"><i></i><i></i></div><div class="smx-screen">' +
+      '<p class="smx-kick">Departamento comercial · Televisão Studio</p><h1>STUDIO <span>NA MÍDIA</span></h1><p class="smx-lead">Conteúdo comercial todos os dias para <b>Reels</b>, <b>Post</b> e <b>Stories</b>, criado com as fotos e os vídeos do estúdio. A Catarina posta às 19h.</p>' +
+      '<div class="smx-stats"><div><b>' + d.fotos.length + '</b><span>fotos</span></div><div><b>' + d.videos.length + '</b><span>vídeos</span></div><div><b>' + L.length + '</b><span>conteúdos</span></div><div><b>' + (hoje ? '✓' : '…') + '</b><span>' + (hoje ? 'hoje pronto' : 'hoje às 10h30') + '</span></div></div></div></section>' +
+      (!srvOn ? '<span class="rd-flag">Prévia: os dados aparecem quando o painel está ligado ao servidor.</span>' : SMD.err ? '<span class="rd-flag">' + esc(SMD.err) + '</span>' : !SMD.d ? '<p class="muted">Carregando…</p>' : '') +
+      '<section class="smx-card smx-today"><div class="smx-h"><h2>' + (cur ? (cur === hoje && !sel ? 'Conteúdo de hoje' : smDiaTxt(cur.dia)) : 'Conteúdo de hoje') + '</h2>' + (cur ? '<span class="smx-prod">' + esc(cur.produto) + '</span>' : '') + (sel ? '<button type="button" class="btn btn-ghost" data-sm-sel="">Voltar para hoje</button>' : '') + '</div>' +
+      (cur ? '<h3 class="smx-g">“' + esc(cur.reels.gancho) + '”</h3>' + smKit(cur) : '<p class="muted">' + (d.fotos.length ? 'O conteúdo de hoje é criado pela equipe por volta das 10h30. Ele aparece aqui pronto para a Catarina postar às 19h.' : 'Comece enviando fotos e vídeos do estúdio no banco de material abaixo. A equipe cria um conteúdo novo por dia com esse material.') + '</p>') + '</section>' +
+      '<div class="smx-bank">' +
+      '<section class="smx-card"><div class="smx-h"><h2>📷 Fotos <small>' + d.fotos.length + '</small></h2><label class="btn btn-primary smx-add">+ Adicionar fotos<input type="file" accept="image/*" multiple data-sm-up="foto" hidden></label></div>' + (SMD.up === 'foto' ? '<p class="muted">Enviando…</p>' : '') +
+        (d.fotos.length ? '<div class="smx-grid">' + d.fotos.slice(0, 60).map(function (x) { return thumb(x, 'f'); }).join('') + '</div>' : '<p class="muted">Nenhuma foto ainda. Envie fotos do estúdio, do cenário, das gravações e dos bastidores.</p>') + '</section>' +
+      '<section class="smx-card"><div class="smx-h"><h2>🎬 Vídeos <small>' + d.videos.length + '</small></h2><label class="btn btn-primary smx-add">+ Adicionar vídeos<input type="file" accept="video/*" multiple data-sm-up="video" hidden></label></div>' + (SMD.up === 'video' ? '<p class="muted">Enviando… (vídeos grandes levam alguns minutos)</p>' : '') +
+        (d.videos.length ? '<div class="smx-grid">' + d.videos.slice(0, 40).map(function (x) { return thumb(x, 'v'); }).join('') + '</div>' : '<p class="muted">Nenhum vídeo ainda. Vídeos verticais curtos (até 30 segundos) viram os melhores Reels.</p>') + '</section></div>' +
+      (L.length > 1 || (L.length && !hoje) ? '<section class="smx-card"><div class="smx-h"><h2>Conteúdos anteriores</h2></div><div class="smx-list">' + L.slice(0, 20).map(function (c) { return '<button type="button" class="smx-it' + (cur && cur.id === c.id ? ' on' : '') + '" data-sm-sel="' + c.id + '"><span>' + esc(smDiaTxt(c.dia)) + '</span><b>' + esc(c.reels.gancho) + '</b><small>' + esc(c.produto) + ' · Reels ' + (c.reelsSt === 'pronto' ? '✓' : c.reelsSt === 'pendente' ? 'em montagem' : '—') + '</small></button>'; }).join('') + '</div></section>' : '') +
+      '';
+  }
+  document.addEventListener('change', function (e) {
+    var inp = e.target.closest && e.target.closest('[data-sm-up]'); if (!inp || !inp.files || !inp.files.length) return;
+    if (!(window.TVS_SRV && window.TVS_SRV.on() && window.TVS_SRV.upload)) { toast('Disponível quando o painel está ligado ao servidor.', true); return; }
+    var tipo = inp.getAttribute('data-sm-up'), fs = Array.prototype.slice.call(inp.files), ok = 0; SMD.up = tipo; render();
+    fs.reduce(function (p, f) { return p.then(function () { return window.TVS_SRV.upload(f).then(function (r) { if (!r || !r.path) return; return window.TVS_SRV.req('sm_add', { tipo: tipo, path: r.path }).then(function (j) { if (j.ok) ok++; }); }).catch(function (x) { toast((x && x.message) || 'Erro ao enviar.', true); }); }); }, Promise.resolve())
+      .then(function () { SMD.up = ''; toast(ok + (tipo === 'video' ? ' vídeo(s)' : ' foto(s)') + ' no banco do STUDIO NA MÍDIA.'); smLoad(true); render(); });
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-sm-aba],[data-sm-sel],[data-sm-del],[data-sm-save],[data-sm-copy],[data-sm-link],[data-sm-cfg]'); if (!t) return;
+    var L = (SMD.d && SMD.d.conteudos) || [], find = function (id) { for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; };
+    if (t.hasAttribute('data-sm-aba')) { var pa = t.getAttribute('data-sm-aba').split('|'); SMD.aba[pa[0]] = pa[1]; render(); return; }
+    if (t.hasAttribute('data-sm-sel')) { SMD.sel = t.getAttribute('data-sm-sel'); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (t.hasAttribute('data-sm-cfg')) { window.TVS_SRV.req('sm_cfg', { link: t.getAttribute('data-sm-cfg') }).then(function () { smLoad(true); toast('Configuração salva.'); }); return; }
+    if (t.hasAttribute('data-sm-del')) { if (!confirm('Tirar este material do banco? O arquivo continua guardado no servidor.')) return; window.TVS_SRV.req('sm_del', { id: t.getAttribute('data-sm-del') }).then(function () { smLoad(true); }); return; }
+    if (t.hasAttribute('data-sm-link')) { var cl = find(t.getAttribute('data-sm-link')); if (cl) { kitCopy(smLink(cl)); atvDl('link dos stories do STUDIO NA MÍDIA'); } return; }
+    var pp = (t.getAttribute('data-sm-save') || t.getAttribute('data-sm-copy')).split('|'), cn = find(pp[0]); if (!cn) return;
+    if (t.hasAttribute('data-sm-copy')) { kitCopy(smLeg(pp[1] === 'reels' ? cn.reels : cn.post)); atvDl('legenda do STUDIO NA MÍDIA (' + pp[1] + ')'); return; }
+    var im = SMIMG[cn.id]; atvDl('kit do STUDIO NA MÍDIA (' + pp[1] + ') — ' + cn.dia);
+    if (pp[1] === 'reels') { toast('Preparando o vídeo…'); fetch(cn.reelsFile).then(function (r) { return r.blob(); }).then(function (b) { var f = new File([b], 'studio-na-midia-' + cn.dia + '-reels.mp4', { type: 'video/mp4' }); smShare([f], [URL.createObjectURL(b)], [f.name]); }).catch(function () { toast('Não foi possível baixar o vídeo.', true); }); return; }
+    if (!im || !im.post) return;
+    if (pp[1] === 'post') smShare([im.fpost], [im.post], [im.fpost.name]); else smShare(im.fst, im.stories, im.fst.map(function (f) { return f.name; }));
+  });
   /* ---------- Cronograma de postagens (redes sociais): cada colaborador vê o seu turno com os kits prontos ---------- */
   var PST = { d: null, busy: false, err: '', quem: '', dia: 0, extras: false };
   var PST_T = [
     { k: 'manha', n: '8h · Manhã', hr: 8, h: 'postar até as 8h', ic: '☀️', p: 'salom', pn: 'Paulo Salomão', deps: [['rd', 3], ['bm', 2]] },
     { k: 'tarde', n: '13h · Tarde', hr: 13, h: 'postar até as 13h', ic: '🌤️', p: 'catarina', pn: 'Catarina', deps: [['dm2', 2], ['fm', 3], ['sb', 2]] },
     { k: 'noite1', n: '19h · Noite', hr: 19, h: 'postar até as 19h', ic: '🌙', p: 'salom', pn: 'Paulo Salomão', deps: [['rd', 2], ['bm', 1], ['sj', 3]] },
-    { k: 'noite2', n: '19h · Noite', hr: 19, h: 'postar até as 19h', ic: '🌙', p: 'catarina', pn: 'Catarina', deps: [['pr', 2], ['sb', 1]] }
+    { k: 'noite2', n: '19h · Noite', hr: 19, h: 'postar até as 19h', ic: '🌙', p: 'catarina', pn: 'Catarina', deps: [['pr', 2], ['sb', 1], ['sm', 1]] }
   ];
   var PST_DEPS = ['rd', 'bm', 'dm2', 'fm', 'sb', 'sj', 'pr', 'cul'];
   function pstDia(ts) { return new Date(ts * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
@@ -3820,7 +3964,7 @@ window.TVS_PANEL_START = function () {
     var turnos = PST_T.map(function (t) { var c = JSON.parse(JSON.stringify(t)); if (sexta && c.k === 'tarde') c.deps.push(['cul', 1]); return c; });
     var carregando = PST_DEPS.some(function (d) { return !KITS[d].d && !KITS[d].err; });
     // matérias do dia, por departamento, em ordem de publicação
-    var porDep = {}; PST_DEPS.forEach(function (d) { porDep[d] = (KITS[d].d || []).filter(function (x) { return x.pub && x.pub.id && pstDia((x.pub.created || x.at) + 18000) === dia; }).sort(function (a, b) { return (a.pub.created || a.at) - (b.pub.created || b.at); }); });
+    smLoad(); var porDep = { sm: ((SMD.d && SMD.d.conteudos) || []).filter(function (c) { return c.dia === dia; }).map(function (c) { return { sm: c, dep: 'sm', pub: { id: c.id, created: c.at, title: 'STUDIO NA MÍDIA · ' + c.produto } }; }) }; PST_DEPS.forEach(function (d) { porDep[d] = (KITS[d].d || []).filter(function (x) { return x.pub && x.pub.id && pstDia((x.pub.created || x.at) + 18000) === dia; }).sort(function (a, b) { return (a.pub.created || a.at) - (b.pub.created || b.at); }); });
     var usado = {}, tot = 0, ok = 0;
     turnos.forEach(function (t) { t.slots = []; t.deps.forEach(function (dq) { var L = porDep[dq[0]]; usado[dq[0]] = usado[dq[0]] || 0; for (var i = 0; i < dq[1]; i++) { var x = L[usado[dq[0]]++] || null; t.slots.push({ dep: dq[0], x: x, hr: t.hr }); } }); });
     var h = pstHora(), agora = PST.dia === 0 ? (h < 8 ? 'manha' : h < 13 ? 'tarde' : h < 19 ? 'noite' : '') : PST.dia === -1 && h >= 19 ? 'manha' : '';
@@ -3832,7 +3976,8 @@ window.TVS_PANEL_START = function () {
     var dtxt = new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); dtxt = dtxt.charAt(0).toUpperCase() + dtxt.slice(1);
     var slotHtml = function (s) {
       var C0 = KITCFG[s.dep] || KITCFG.pr;
-      if (!s.x) return '<div class="pst-slot vazio" style="--c:' + C0[0] + '"><span class="pst-dep" style="background:' + C0[0] + '">' + esc(C0[1]) + '</span><p>' + (PST.dia ? 'Não houve matéria para esta vaga.' : 'Aguardando a próxima matéria de <b>' + esc(C0[1]) + '</b>. O kit aparece aqui sozinho quando ela for ao ar.') + '</p></div>';
+      if (s.dep === 'sm' && s.x) { var fsm = feitos[s.x.pub.id], tsm = esc(s.x.pub.title); return '<div class="pst-slot' + (fsm ? ' feito' : '') + '" style="--c:#ff7a00"><span class="pst-dep" style="background:#ff7a00">STUDIO NA MÍDIA</span><div class="kit-c"><b>' + esc(s.x.sm.reels.gancho) + '</b><small class="muted" style="display:block">' + esc(s.x.sm.produto) + ' · Reels, Post e Stories</small>' + smKit(s.x.sm) + '<div class="pst-st' + (fsm ? ' ok' : '') + '">' + (fsm ? '<span>✓ Postado' + (fsm.by ? ' por ' + esc(fsm.by) : '') + '</span><button type="button" class="btn btn-ghost" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="0" data-t="' + tsm + '">Desfazer</button>' : '<button type="button" class="btn btn-primary pst-go" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="1" data-t="' + tsm + '">Marcar como postado</button>') + '</div></div></div>'; }
+      if (!s.x) return '<div class="pst-slot vazio" style="--c:' + C0[0] + '"><span class="pst-dep" style="background:' + C0[0] + '">' + esc(C0[1]) + '</span><p>' + (PST.dia ? 'Não houve matéria para esta vaga.' : s.dep === 'sm' ? 'O conteúdo do <b>STUDIO NA MÍDIA</b> fica pronto por volta das 10h30 e aparece aqui com o Reels, o Post e os Stories.' : 'Aguardando a próxima matéria de <b>' + esc(C0[1]) + '</b>. O kit aparece aqui sozinho quando ela for ao ar.') + '</p></div>';
       var f = feitos[s.x.pub.id], t = esc(s.x.pub.title || s.x.title);
       var atr = !f && s.hr && (PST.dia > 0 || (PST.dia === 0 && h >= s.hr + 1));
       var barra = '<div class="pst-st' + (f ? ' ok' : '') + '">' + (f ? '<span>✓ Postado' + (f.by ? ' por ' + esc(f.by) : '') + ' às ' + new Date(f.at * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) + '</span><button type="button" class="btn btn-ghost" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="0" data-t="' + t + '">Desfazer</button>'
@@ -3852,7 +3997,7 @@ window.TVS_PANEL_START = function () {
           t.slots.map(slotHtml).join('') + '</section>';
       }).join('') + '</div>' +
       (extras.length ? '<section class="pst-extra"><button type="button" class="btn btn-ghost" data-pst-extras>' + (PST.extras ? 'Esconder' : 'Ver') + ' matérias extras do dia (' + extras.length + ')</button>' + (PST.extras ? '<p class="muted">Matérias que passaram da cota do cronograma. Postar é opcional.</p>' + extras.map(function (x) { return slotHtml({ dep: x.dep, x: x }); }).join('') : '') + '</section>' : '') +
-      '<p class="muted pst-nota">Horários: 8h — Paulo Salomão (Redação 3, Brasília e Mundo 2). 13h — Catarina (DM2 em foco 2, Famosos & TV 3, Saúde & Bem-estar 2; às sextas, + Agenda Cultural 1). 19h — Paulo Salomão (Redação 2, Brasília e Mundo 1, Sertanejo 3) e Catarina (Dr. Paulo Reis 2, Saúde & Bem-estar 1). O dia do cronograma vai das 19h do dia anterior até as 19h: as matérias da noite e da madrugada abastecem o post das 8h, as da manhã o das 13h e as da tarde o das 19h. Cada matéria publicada vira um post.</p>';
+      '<p class="muted pst-nota">Horários: 8h — Paulo Salomão (Redação 3, Brasília e Mundo 2). 13h — Catarina (DM2 em foco 2, Famosos & TV 3, Saúde & Bem-estar 2; às sextas, + Agenda Cultural 1). 19h — Paulo Salomão (Redação 2, Brasília e Mundo 1, Sertanejo 3) e Catarina (Dr. Paulo Reis 2, Saúde & Bem-estar 1, STUDIO NA MÍDIA 1). O dia do cronograma vai das 19h do dia anterior até as 19h: as matérias da noite e da madrugada abastecem o post das 8h, as da manhã o das 13h e as da tarde o das 19h. Cada matéria publicada vira um post.</p>';
   }
   document.addEventListener('click', function (e) {
     var q = e.target.closest && e.target.closest('[data-pst-quem]'); if (q) { PST.quem = q.getAttribute('data-pst-quem'); render(); return; }
@@ -5004,7 +5149,7 @@ window.TVS_PANEL_START = function () {
     if (e.target.closest('[data-mkit]')) toast('Na versão publicada, este botão baixa o mídia kit em PDF com estes números.');
   });
   var TABS = [
-    ['inicio', 'Visão geral', 'home'], ['postagens', 'Cronograma de postagens', 'share'], ['central', 'Central de Mídia', 'ads'], ['resumo', 'Resumo', 'news'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['saude', 'Saúde & Bem-estar', 'cross'], ['famosos', 'Famosos & TV', 'star'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
+    ['inicio', 'Visão geral', 'home'], ['studiomidia', 'STUDIO NA MÍDIA', 'tv'], ['postagens', 'Cronograma de postagens', 'share'], ['central', 'Central de Mídia', 'ads'], ['resumo', 'Resumo', 'news'], ['administracao', 'Administração', 'shield'], ['atividade', 'Atividade da equipe', 'users'], ['assistente', 'Assistente IA', 'spark'], ['metrics', 'Dashboard', 'chart'], ['redacao', 'Redação', 'pen'], ['brasilia', 'Brasília e Mundo', 'globe'], ['drpaulo', 'Dr. Paulo Reis', 'cross'], ['dm2', 'DM2 em foco', 'cross'], ['saude', 'Saúde & Bem-estar', 'cross'], ['famosos', 'Famosos & TV', 'star'], ['gastro', 'Guia Gastronômico', 'star'], ['cultura', 'Agenda Cultural', 'star'], ['sertanejo', 'Sertanejo & Rodeio', 'tv'], ['plantao', 'Plantão', 'bolt'], ['aovivo', 'TV ao vivo', 'live'], ['shorts', 'Cortes da TV', 'film'], ['prtv', 'Paulo Reis TV', 'tv'], ['publico', 'Público', 'chat'], ['news', 'Notícias', 'news'], ['stories', 'Stories', 'story'], ['anunciantes', 'Anunciantes', 'ads'], ['pacotes', 'Pacotes', 'box'], ['producao', 'Produção', 'clap'], ['highlights', 'Destaques', 'star'],
     ['videos', 'Vídeos', 'film'], ['studios', 'Studios', 'cam'], ['lpstories', 'Stories da landing page', 'story'], ['socials', 'Redes sociais', 'share'],
     ['sep'], ['messages', 'Mensagens', 'mail'], ['settings', 'Informações do site', 'gear'], ['institucional', 'Quem somos e Política', 'news'], ['team', 'Equipe', 'users'], ['expediente', 'Expediente', 'news'], ['security', 'Segurança', 'lock']
   ];
@@ -5015,6 +5160,7 @@ window.TVS_PANEL_START = function () {
     if (ST.account.mustChange) { nav.innerHTML = ''; return; }
     nav.innerHTML = TABS.filter(tabAllowed).map(function (t) {
       if (t[0] === 'sep') return '<span class="sep"></span>';
+      if (t[0] === 'studiomidia') return '<button data-tab="studiomidia" class="smx-navbtn"' + (ST.tab === 'studiomidia' ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 3 4-3"/><rect x="3" y="6" width="18" height="14" rx="4"/><path d="M10 10l5 3-5 3z"/></svg><span>STUDIO NA MÍDIA<small>Reels · Post · Stories</small></span></button>';
       if (t[0] === 'postagens') return '<button data-tab="postagens" class="pst-navbtn"' + (ST.tab === 'postagens' ? ' aria-current="page"' : '') + '>' + ico('share') + '<span>CRONOGRAMA DE POSTAGENS<small>Kits prontos para as redes</small></span></button>';
       if (t[0] === 'central') return '<button data-tab="central" class="cm-navbtn"' + (ST.tab === 'central' ? ' aria-current="page"' : '') + '>' + ico('ads') + '<span>CENTRAL DE MÍDIA<small>Conteúdo dos clientes</small></span></button>';
       if (t[0] === 'sertanejo') return '<button data-tab="sertanejo" class="sj-navbtn"' + (ST.tab === 'sertanejo' ? ' aria-current="page"' : '') + '>' + ico('star') + '<span>Sertanejo &amp; Rodeio<small>Departamento de eventos</small></span><span class="pr-nav24">8</span></button>';
@@ -5471,7 +5617,7 @@ window.TVS_PANEL_START = function () {
     if (t === 'inicio' && !tabAllowed(['news']) && !tabAllowed(['pacotes']) && tabAllowed(['lpstories'])) t = ST.tab = 'lpstories';
     if (t === 'inicio' && !tabAllowed(['news']) && !tabAllowed(['pacotes']) && !tabAllowed(['lpstories']) && tabAllowed(['central'])) t = ST.tab = 'central'; // colaborador só dos Stories cai direto na página dele
     if (ST.viewAs && !tabAllowed([t])) { toast(ST.viewAs.name + ' não tem acesso a essa área.', true); t = ST.tab = 'inicio'; }
-    work.innerHTML = t === 'postagens' ? renderPostagens() : t === 'central' ? renderCentral() : t === 'lpstories' ? lpsPage() : COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'saude' ? renderSb() : t === 'famosos' ? renderFm() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
+    work.innerHTML = t === 'studiomidia' ? renderStudioMidia() : t === 'postagens' ? renderPostagens() : t === 'central' ? renderCentral() : t === 'lpstories' ? lpsPage() : COLS[t] ? renderList(t) : t === 'settings' ? renderSettings() : t === 'expediente' ? (isOwner() ? renderExpediente() : renderHome()) : t === 'security' ? renderSecurity() : t === 'messages' ? renderMessages() : t === 'team' ? renderTeam() : t === 'highlights' ? renderHighlights() : t === 'metrics' ? renderDashboard() : t === 'redacao' ? renderRedacao() : t === 'brasilia' ? renderBrasilia() : t === 'drpaulo' ? renderDrPaulo() : t === 'sertanejo' ? renderSertanejo() : t === 'dm2' ? renderDm2() : t === 'saude' ? renderSb() : t === 'famosos' ? renderFm() : t === 'gastro' ? renderGuia() : t === 'cultura' ? renderCultura() : t === 'resumo' ? renderResumo() : t === 'atividade' ? (isOwner() ? renderAtividade() : renderHome()) : t === 'administracao' ? renderAdministracao() : t === 'aovivo' ? renderTvHub() : t === 'publico' ? renderAoVivo() : t === 'shorts' ? renderShorts() : t === 'prtv' ? renderPrtv() : t === 'institucional' ? renderInst() : t === 'plantao' ? renderPlantao() : t === 'anunciantes' ? renderAnunciantes() : t === 'pacotes' ? renderPacotes() : t === 'producao' ? renderProducao() : t === 'assistente' ? renderAssist() : renderHome();
     if (GRD_TAB[t]) { var gs = gradeStrip(GRD_TAB[t]), fh = work.querySelector(':scope > [class*="hero"], :scope > .work-head'); if (gs) { if (fh) fh.insertAdjacentHTML('afterend', gs); else work.insertAdjacentHTML('afterbegin', gs); } }
     dptBar(t);
     if (ST.viewAs) work.insertAdjacentHTML('afterbegin', '<div class="va-bar"><span>' + ico('users') + 'Você está vendo o painel como <b>' + esc(ST.viewAs.name) + '</b> · ' + esc(tmProfName(ST.viewAs)) + '</span><button class="btn btn-primary" data-va-exit>Voltar ao meu painel</button></div>');

@@ -791,6 +791,16 @@ function kitAuto(array $n, string $dep): ?array {
   $desc = trim((string)($n['description'] ?? ''));
   return ['gancho' => $cut((string)$n['title'], 110), 'apoio' => $desc !== '' ? $cut($desc, 120) : '', 'telas' => $telas, 'cta' => 'Leia a matéria completa no portal', 'legenda' => $cut($desc !== '' ? $desc : $par[0], 600), 'hashtags' => $H[$dep] ?? '#televisaostudio'];
 }
+
+/* ---------- STUDIO NA MÍDIA: banco de fotos e vídeos da Televisão Studio e conteúdo comercial diário (Reels, Post e Stories) ---------- */
+function smdep(): array {
+  $S = rd('smidia') ?: [];
+  return $S + ['fotos' => [], 'videos' => [], 'conteudos' => [], 'cfg' => ['link' => 'alterna', 'on' => true], 'log' => []];
+}
+function smHoje(): string { return (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'); }
+function smLog(array &$S, int $ag, string $m): void { array_unshift($S['log'], ['t' => time(), 'ag' => $ag, 'm' => mb_substr($m, 0, 200)]); $S['log'] = array_slice($S['log'], 0, 80); }
+function smTxt($v, int $n): string { return mb_substr(trim(preg_replace('/[ \t]+/u', ' ', strip_tags((string)$v))), 0, $n); }
+function smTags($v): string { $o = []; foreach (preg_split('/[\s,]+/u', mb_strtolower((string)$v)) as $t) { $t = preg_replace('/[^#\p{L}\p{N}_]/u', '', $t); if ($t === '') continue; if ($t[0] !== '#') $t = '#' . $t; if (mb_strlen($t) > 2 && !in_array($t, $o, true)) $o[] = $t; } return implode(' ', array_slice($o, 0, 8)); }
 function kitGravar(string $dep, string $ext, string $title, array $kit, string $nid = ''): void {
   locked(function () use ($dep, $ext, $title, $kit, $nid) {
     $K = rd('kits') ?: []; $key = $dep . ':' . $ext; $old = $K[$key] ?? [];
@@ -1254,6 +1264,8 @@ $ATV_ACT = [
   'upload_finish' => fn() => ['arquivo', 'Enviou arquivo (foto ou vídeo) para o painel'],
   'upload' => fn() => ['arquivo', 'Enviou arquivo (foto ou vídeo) para o painel'],
   'kit_dl' => fn() => ['download', 'Baixou/compartilhou: ' . mb_substr(trim(strip_tags((string)($_POST['o'] ?? ''))), 0, 200)],
+  'sm_add' => fn() => ['studio', 'Enviou ' . (($_POST['tipo'] ?? '') === 'video' ? 'vídeo' : 'foto') . ' para o STUDIO NA MÍDIA'],
+  'sm_del' => fn() => ['studio', 'Tirou material do banco do STUDIO NA MÍDIA'],
   'post_mark' => fn() => ['postagem', (($_POST['on'] ?? '1') === '1' ? 'Marcou como postado nas redes: ' : 'Desmarcou postagem: ') . mb_substr(trim(strip_tags((string)($_POST['t'] ?? ''))), 0, 160)],
 ];
 if (isset($ATV_ACT[$a])) {
@@ -1507,7 +1519,7 @@ switch ($a) {
     if ($a === 'vid_pendentes') {
       $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $achou = [];
       $walk = function ($o) use (&$walk, &$achou, $vidRx) { if (is_array($o)) { foreach ($o as $v) $walk($v); } elseif (is_string($o) && preg_match($vidRx, $o) && !isset($achou[$o])) $achou[$o] = 1; };
-      if (is_array($st)) $walk($st['content'] ?? []);
+      if (is_array($st)) $walk($st['content'] ?? []); $walk(rd('smidia') ?: []);
       $L = []; foreach (array_keys($achou) as $f) { $fp = __DIR__ . '/' . $f; if (!is_file($fp)) continue; $L[] = ['path' => $f, 'bytes' => filesize($fp), 'url' => 'https://portaltelevisaostudio.com.br/' . $f]; }
       $ff = function_exists('shell_exec') ? trim((string)@shell_exec('command -v ffmpeg 2>/dev/null')) : '';
       out(['ok' => true, 'pendentes' => $L, 'ffmpegNoServidor' => $ff !== '']);
@@ -1551,6 +1563,7 @@ switch ($a) {
       $n = 0; $st = json_decode((string)(rdRaw('estado') ?? 'null'), true);
       if (is_array($st) && isset($st['content'])) { $st['content'] = $troca($st['content']); wr('estado', $st); }
       $pb = rd('publico') ?: []; if ($pb) { $pb = $troca($pb); wr('publico', $pb); }
+      $SM = rd('smidia'); if ($SM) wr('smidia', $troca($SM));
       $rv = $n ? bump() : 0; return ['n' => $n, 'rev' => $rv];
     });
     out(['ok' => true, 'novo' => $novo, 'trocas' => $res['n'], 'antes' => filesize(__DIR__ . '/' . $orig), 'depois' => filesize(__DIR__ . '/' . $novo)]);
@@ -2097,6 +2110,104 @@ switch ($a) {
     $sl = strtr(mb_strtolower($title, 'UTF-8'), ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ç'=>'c','ñ'=>'n']);
     $sl = trim((string)preg_replace('/[^a-z0-9]+/', '-', $sl), '-'); if (strlen($sl) > 70) $sl = rtrim(substr($sl, 0, 70), '-');
     out(['ok' => true, 'id' => $res['id'], 'agendada' => !empty($res['agendada']) ? gradeHHMM((int)$res['agendada']) : null, 'url' => 'https://portaltelevisaostudio.com.br/noticia.php?n=' . ($sl ?: 'noticia') . '-' . $res['id']]);
+
+  case 'sm_state': // STUDIO NA MÍDIA: banco de material e conteúdos (dono e equipe logada)
+    me(); $S = smdep();
+    out(['ok' => true, 'fotos' => $S['fotos'], 'videos' => $S['videos'], 'conteudos' => array_slice($S['conteudos'], 0, 40), 'cfg' => $S['cfg'], 'log' => array_slice($S['log'], 0, 40), 'hoje' => smHoje()]);
+  case 'sm_add':
+    owner(); $tipo = p('tipo', 10) === 'video' ? 'video' : 'foto'; $f = (string)($_POST['path'] ?? '');
+    $rx = $tipo === 'video' ? '~^uploads/\d{4}-\d{2}/[a-f0-9]{16,40}(-w)?\.(mp4|mov|m4v|webm)$~i' : '~^uploads/\d{4}-\d{2}/[a-f0-9]{16,40}\.(jpe?g|png|webp|gif)$~i';
+    if (!preg_match($rx, $f) || !is_file(__DIR__ . '/' . $f)) fail('Arquivo não encontrado. Envie de novo.');
+    $r = locked(function () use ($tipo, $f) {
+      $S = smdep(); $k = $tipo === 'video' ? 'videos' : 'fotos';
+      foreach ($S[$k] as $x) if ($x['file'] === $f) return ['dup' => true];
+      $it = ['id' => bin2hex(random_bytes(6)), 'file' => $f, 'at' => time(), 'usos' => 0, 'ultimo' => 0];
+      if ($tipo === 'foto') { $sz = @getimagesize(__DIR__ . '/' . $f); if ($sz) { $it['w'] = $sz[0]; $it['h'] = $sz[1]; } }
+      array_unshift($S[$k], $it); $S[$k] = array_slice($S[$k], 0, $tipo === 'video' ? 150 : 400);
+      wr('smidia', $S); return ['id' => $it['id']];
+    });
+    out(['ok' => true] + $r);
+  case 'sm_del':
+    owner(); $id = preg_replace('/[^a-f0-9]/', '', p('id', 20));
+    locked(function () use ($id) { $S = smdep(); foreach (['fotos', 'videos'] as $k) $S[$k] = array_values(array_filter($S[$k], fn($x) => $x['id'] !== $id)); wr('smidia', $S); });
+    out(['ok' => true]);
+  case 'sm_cfg':
+    owner(); $l = p('link', 10);
+    locked(function () use ($l) { $S = smdep(); if (in_array($l, ['wa', 'lp', 'alterna'], true)) $S['cfg']['link'] = $l; if (isset($_POST['on'])) $S['cfg']['on'] = p('on', 1) === '1'; wr('smidia', $S); });
+    out(['ok' => true]);
+
+  case 'sm_agent_state':
+  case 'sm_agent_save':
+  case 'sm_note':
+  case 'sm_reels_chunk':
+  case 'sm_reels_done':
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    $U = 'https://portaltelevisaostudio.com.br/';
+    if ($a === 'sm_agent_state') {
+      $S = smdep(); $hoje = smHoje(); $feito = false; foreach ($S['conteudos'] as $c) if (($c['dia'] ?? '') === $hoje) $feito = true;
+      $st = json_decode((string)(rdRaw('estado') ?? 'null'), true); $pc = is_array($st) ? ($st['content']['propPodcast'] ?? []) : []; $prods = [];
+      foreach ((array)($pc['prods'] ?? []) as $x) { if (!is_array($x)) continue; if (($x['id'] ?? '') === 'videoaulas' && empty($x['on'])) continue; $prods[] = ['id' => (string)($x['id'] ?? ''), 'nome' => (string)($x['name'] ?? ''), 'resumo' => (string)($x['sub'] ?? ''), 'inclui' => (string)($x['incl'] ?? '')]; }
+      $mp = fn($x) => ['id' => $x['id'], 'url' => $U . $x['file'], 'usos' => (int)($x['usos'] ?? 0), 'ultimoUso' => !empty($x['ultimo']) ? date('Y-m-d', (int)$x['ultimo']) : '', 'enviado' => date('Y-m-d', (int)$x['at'])];
+      $pend = array_values(array_filter($S['conteudos'], fn($c) => ($c['reelsSt'] ?? '') === 'pendente'));
+      $vById = []; foreach ($S['videos'] as $v) $vById[$v['id']] = $U . $v['file'];
+      out(['ok' => true, 'hoje' => $hoje, 'feitoHoje' => $feito, 'ligado' => !empty($S['cfg']['on']), 'linkPreferido' => $S['cfg']['link'] ?? 'alterna',
+        'fotos' => array_map($mp, $S['fotos']), 'videos' => array_map($mp, $S['videos']), 'produtos' => $prods,
+        'recentes' => array_map(fn($c) => ['dia' => $c['dia'], 'produto' => $c['produto'], 'link' => $c['link'], 'reels' => $c['reels'], 'post' => $c['post'], 'stories' => $c['stories']], array_slice($S['conteudos'], 0, 40)),
+        'reelsPendentes' => array_map(fn($c) => ['id' => $c['id'], 'video' => $vById[$c['video']] ?? '', 'gancho' => $c['reels']['gancho'], 'sub' => $c['reels']['sub'], 'produto' => $c['produto']], $pend),
+        'whatsapp' => 'https://wa.me/5562994678645', 'landing' => $U . 'studio/']);
+    }
+    if ($a === 'sm_note') { $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true) ?: $_POST; $m = smTxt($in['msg'] ?? '', 200); if ($m === '') fail('Mensagem vazia.'); locked(function () use ($m, $in) { $S = smdep(); smLog($S, max(0, min(8, (int)($in['ag'] ?? 0))), $m); wr('smidia', $S); }); out(['ok' => true]); }
+    if ($a === 'sm_agent_save') {
+      $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+      $R = (array)($in['reels'] ?? []); $P = (array)($in['post'] ?? []); $T = (array)($in['stories'] ?? []);
+      $telas = []; foreach (array_slice((array)($T['telas'] ?? []), 0, 4) as $x) { if (!is_array($x)) continue; $a1 = smTxt($x['titulo'] ?? '', 60); $b1 = smTxt($x['texto'] ?? '', 180); if ($a1 !== '' || $b1 !== '') $telas[] = ['titulo' => $a1, 'texto' => $b1, 'foto' => preg_replace('/[^a-f0-9]/', '', (string)($x['foto'] ?? ''))]; }
+      $c = ['id' => bin2hex(random_bytes(6)), 'dia' => smHoje(), 'at' => time(), 'produto' => smTxt($in['produto'] ?? '', 60), 'link' => ($in['link'] ?? '') === 'lp' ? 'lp' : 'wa',
+        'fotos' => array_values(array_filter(array_map(fn($v) => preg_replace('/[^a-f0-9]/', '', (string)$v), array_slice((array)($in['fotos'] ?? []), 0, 6)))),
+        'video' => preg_replace('/[^a-f0-9]/', '', (string)($in['video'] ?? '')),
+        'reels' => ['gancho' => smTxt($R['gancho'] ?? '', 70), 'sub' => smTxt($R['sub'] ?? '', 100), 'legenda' => mb_substr(trim(strip_tags((string)($R['legenda'] ?? ''))), 0, 900), 'hashtags' => smTags($R['hashtags'] ?? '')],
+        'post' => ['titulo' => smTxt($P['titulo'] ?? '', 80), 'texto' => smTxt($P['texto'] ?? '', 180), 'legenda' => mb_substr(trim(strip_tags((string)($P['legenda'] ?? ''))), 0, 900), 'hashtags' => smTags($P['hashtags'] ?? ''), 'foto' => preg_replace('/[^a-f0-9]/', '', (string)($P['foto'] ?? ''))],
+        'stories' => ['gancho' => smTxt($T['gancho'] ?? '', 80), 'telas' => $telas, 'cta' => smTxt($T['cta'] ?? '', 60) ?: 'Venha gravar na Televisão Studio!'],
+        'revisao' => smTxt($in['revisao'] ?? '', 300)];
+      if ($c['produto'] === '' || $c['reels']['gancho'] === '' || $c['post']['titulo'] === '' || $c['stories']['gancho'] === '' || count($telas) < 2 || !$c['fotos']) fail('Faltam produto, fotos, gancho do Reels, título do Post, gancho dos Stories ou pelo menos 2 telas.');
+      if (preg_match('/R\$\s?\d|\d+\s?reais|\bpre[cç]o|\bdesconto|\bpromo[cç][aã]o/ui', json_encode([$c['reels'], $c['post'], $c['stories']], JSON_UNESCAPED_UNICODE))) fail('Recusado: o conteúdo não pode ter preço, desconto ou promoção.');
+      $r = locked(function () use ($c) {
+        $S = smdep(); foreach ($S['conteudos'] as $x) if (($x['dia'] ?? '') === $c['dia']) return ['dup' => true];
+        $fid = array_column($S['fotos'], 'id'); $vid = array_column($S['videos'], 'id');
+        $c['fotos'] = array_values(array_filter($c['fotos'], fn($v) => in_array($v, $fid, true))); if (!$c['fotos']) return ['err' => 'Nenhuma das fotos existe no banco.'];
+        if ($c['video'] !== '' && !in_array($c['video'], $vid, true)) $c['video'] = '';
+        $c['reelsSt'] = $c['video'] !== '' ? 'pendente' : 'sem_video'; $c['reelsFile'] = '';
+        foreach ($S['fotos'] as &$x) if (in_array($x['id'], $c['fotos'], true) || $x['id'] === $c['post']['foto']) { $x['usos'] = (int)($x['usos'] ?? 0) + 1; $x['ultimo'] = time(); } unset($x);
+        foreach ($S['videos'] as &$x) if ($x['id'] === $c['video']) { $x['usos'] = (int)($x['usos'] ?? 0) + 1; $x['ultimo'] = time(); } unset($x);
+        array_unshift($S['conteudos'], $c); $S['conteudos'] = array_slice($S['conteudos'], 0, 120);
+        smLog($S, 0, 'Conteúdo do dia pronto: ' . $c['produto'] . ' — “' . mb_substr($c['reels']['gancho'], 0, 80) . '”'); wr('smidia', $S); return ['id' => $c['id'], 'reels' => $c['reelsSt']];
+      });
+      if (!empty($r['dup'])) out(['ok' => false, 'duplicado' => true, 'error' => 'O conteúdo de hoje já foi feito.']);
+      if (!empty($r['err'])) fail($r['err']);
+      out(['ok' => true] + $r);
+    }
+    $cid = preg_replace('/[^a-f0-9]/', '', (string)($_POST['id'] ?? '')); if ($cid === '') fail('Conteúdo inválido.');
+    $dir = "$D/partes/sm$cid";
+    if ($a === 'sm_reels_chunk') {
+      $idx = (int)($_POST['index'] ?? -1); $cnt = (int)($_POST['count'] ?? 0);
+      if ($cnt < 1 || $cnt > 200 || $idx < 0 || $idx >= $cnt) fail('Envio inválido.');
+      $f = $_FILES['chunk'] ?? null; if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || $f['size'] > 2 * 1048576) fail('Uma parte não chegou.');
+      if (!is_dir($dir)) @mkdir($dir, 0755, true); @file_put_contents("$dir/count", (string)$cnt);
+      if (!move_uploaded_file($f['tmp_name'], "$dir/$idx.part")) fail('Não foi possível salvar a parte.', 500);
+      out(['ok' => true]);
+    }
+    // sm_reels_done
+    $cnt = (int)@file_get_contents("$dir/count"); $clean = function () use ($dir) { foreach (glob("$dir/*") ?: [] as $x) @unlink($x); @rmdir($dir); };
+    if ($cnt < 1) fail('Envio não encontrado.');
+    for ($i = 0; $i < $cnt; $i++) if (!is_file("$dir/$i.part")) { $clean(); fail('Faltou uma parte.'); }
+    $sub = 'uploads/sm'; if (!is_dir(__DIR__ . '/' . $sub)) @mkdir(__DIR__ . '/' . $sub, 0755, true);
+    $novo = "$sub/$cid-reels-" . substr(bin2hex(random_bytes(3)), 0, 6) . '.mp4'; $tmp = __DIR__ . '/' . $novo . '.tmp'; $o = fopen($tmp, 'wb');
+    for ($i = 0; $i < $cnt; $i++) { $in = fopen("$dir/$i.part", 'rb'); stream_copy_to_stream($in, $o); fclose($in); } fclose($o); $clean();
+    if ((string)file_get_contents($tmp, false, null, 4, 4) !== 'ftyp' || filesize($tmp) < 10000) { @unlink($tmp); fail('O arquivo enviado não é um MP4 válido.'); }
+    if (!@rename($tmp, __DIR__ . '/' . $novo)) { @unlink($tmp); fail('Não foi possível salvar o Reels.', 500); } @chmod(__DIR__ . '/' . $novo, 0644);
+    $ok = locked(function () use ($cid, $novo) { $S = smdep(); $achou = false; foreach ($S['conteudos'] as &$c) if ($c['id'] === $cid) { $c['reelsFile'] = $novo; $c['reelsSt'] = 'pronto'; $achou = true; } unset($c); if ($achou) { smLog($S, 5, 'Reels montado e pronto para postar.'); wr('smidia', $S); } return $achou; });
+    if (!$ok) fail('Conteúdo não encontrado.');
+    out(['ok' => true, 'file' => $novo]);
 
   case 'post_get': // Cronograma de postagens: o que já foi postado nas redes (por matéria)
     me(); $P = rd('postagens') ?: []; out(['ok' => true, 'feitos' => $P]);
