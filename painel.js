@@ -2106,11 +2106,12 @@ window.TVS_PANEL_START = function () {
     ['Redação e ao vivo', ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo']],
     ['Comercial', ['central', 'anunciantes', 'pacotes', 'lpstories', 'metrics']],
     ['Produção', ['producao']],
-    ['Gestão', ['administracao', 'messages', 'settings', 'assistente', 'resumo']]
+    ['Gestão', ['administracao', 'messages', 'settings', 'assistente', 'resumo']],
+    ['STUDIO NA MÍDIA', ['studiomidia']]
   ];
   var TM_ALL = [].concat.apply([], TM_GROUPS.map(function (g) { return g[1]; }));
   var TM_PROF = {
-    admin: { n: 'Administrador', d: 'Acessa todas as áreas, menos a Equipe e o Resumo (o Resumo só com liberação do dono).', p: TM_ALL.filter(function (x) { return x !== 'resumo'; }), c: 'a' },
+    admin: { n: 'Administrador', d: 'Acessa todas as áreas, menos a Equipe e o Resumo (o Resumo só com liberação do dono).', p: TM_ALL.filter(function (x) { return x !== 'resumo' && x !== 'studiomidia'; }), c: 'a' },
     editor: { n: 'Editor', d: 'Aprova matérias, publica notícias e cuida do Plantão e do Ao vivo.', p: ['redacao', 'brasilia', 'drpaulo', 'sertanejo', 'plantao', 'aovivo', 'news', 'stories', 'highlights', 'programs', 'videos', 'messages', 'assistente'], c: 'e' },
     comercial: { n: 'Comercial', d: 'Central de Mídia, anunciantes, propostas e pacotes, e Dashboard.', p: ['central', 'anunciantes', 'pacotes', 'metrics', 'assistente'], c: 'c' },
     producao: { n: 'Produção', d: 'Roteiros, programas, vídeos, stories e studios.', p: ['producao', 'programs', 'videos', 'stories', 'studios', 'assistente'], c: 'p' },
@@ -2136,7 +2137,6 @@ window.TVS_PANEL_START = function () {
     if (t[0] === 'institucional') return tabAllowed(['settings']);
     if (t[0] === 'publico') return tabAllowed(['aovivo']);
     if (t[0] === 'sep') return !ST.viewAs;
-    if (t[0] === 'studiomidia') return isOwner() && !ST.viewAs;
     if (t[0] === 'inicio' || t[0] === 'security' || t[0] === 'postagens') return true;
     if (t[0] === 'expediente') return isOwner() && !ST.viewAs;
     if (ST.viewAs) return tmPerms(ST.viewAs).indexOf(t[0]) > -1;
@@ -4036,7 +4036,7 @@ window.TVS_PANEL_START = function () {
           '<div class="kit-acts"><button class="btn ' + (open ? 'btn-ghost' : 'btn-primary') + '" type="button" data-kit-open="' + esc(k) + '">' + (open ? 'Fechar kit' : 'Abrir kit') + '</button>' + (pub ? '<a class="btn btn-ghost" href="' + esc(pub.url) + '" target="_blank" rel="noopener">Ver a matéria</a>' : '') + '</div>' +
           (open ? '<div class="kit-view"><div class="kit-est"><span>Capa:</span>' + ['A', 'B', 'C'].map(function (e) { var cur = KITSTY[k] || KIT_EST[x.dep] || 'A'; return '<button type="button" class="pst-chip' + (cur === e ? ' on' : '') + '" data-kit-est="' + esc(k) + '|' + e + '">' + KIT_ESTN[e] + '</button>'; }).join('') + '</div>' + (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-kit-share="' + esc(k) + '">Salvar no celular</button><button class="btn btn-ghost" type="button" data-kit-copy="' + esc(k) + '">Copiar legenda</button>' + (pub ? '<button class="btn btn-ghost" type="button" data-kit-link="' + esc(pub.url) + '">Copiar link da matéria</button>' : '') + '</div>' +
             '<div class="kit-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + ' do kit"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tela-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' +
-            '<div class="kit-leg">' + esc(kitLegenda(x)) + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram com o link da matéria, logo abaixo da seta.</p>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') + '</div>' : '') +
+            '<div class="kit-leg">' + esc(kitLegenda(x)) + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram com o link da matéria, logo abaixo da seta.</p>' + kitMusicas(x) : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') + '</div>' : '') +
           (extra || '') + '</article>';
   }
   function kitSection(dep) {
@@ -4059,6 +4059,14 @@ window.TVS_PANEL_START = function () {
     String(x.kit.hashtags || '').toLowerCase().split(/[\s,]+/).forEach(function (t) { t = t.replace(/[^#a-z0-9_à-ú]/g, ''); if (!t) return; if (t[0] !== '#') t = '#' + t; if (t.length > 2 && out.length < 5 && out.indexOf(t) < 0) out.push(t); });
     for (var i = 3; out.length < 5 && i < st.length; i++) if (out.indexOf(st[i]) < 0) out.push(st[i]);
     return out.join(' ');
+  }
+  var KIT_MUS = { B: [0, 1, 2, 3, 4, 5, 6, 7], A: [1, 2, 4, 5] }; // índices de SM_MUS por estilo de capa; C (telejornal) sem música por enquanto
+  function kitMusicas(x) {
+    var est = KITSTY[kitKey(x)] || KIT_EST[x.dep] || 'A', ix = KIT_MUS[est], tt = (x.pub ? x.pub.title : x.title) || '';
+    if (!ix || /morre|morte|mort[oa]s?\b|acidente|trag[ée]dia|v[íi]tima|pol[íi]cia|pres[oa]\b|assassin|luto|vel[óo]rio|homic|feminic|estupr|viol[êe]ncia/i.test(tt + ' ' + x.kit.gancho)) return '';
+    var n = ix.length, off = Math.floor(((x.pub && x.pub.created) || x.at || 0) / 86400) % n, L = [];
+    for (var i = 0; i < n; i++) L.push(SM_MUS[ix[(i + off) % n]]);
+    return '<div class="smx-mus"><h4>🎵 Sugestões de música</h4><p class="muted">Copie e procure na biblioteca de músicas do Instagram.</p>' + L.map(function (m, i) { var t = m[0] + ' – ' + m[1]; return '<div class="smx-mi' + (i === 0 ? ' top' : '') + '"><span><b>' + esc(m[0]) + '</b><small>' + esc(m[1]) + (i === 0 ? ' · sugestão' : '') + '</small></span><button type="button" class="btn btn-ghost" data-sm-mus="' + esc(t) + '">Copiar</button></div>'; }).join('') + '</div>';
   }
   function kitLegenda(x) { var u = x.pub ? x.pub.url : 'portaltelevisaostudio.com.br'; return (x.kit.legenda || x.kit.gancho) + '\n\nLeia a matéria completa: ' + u + '\n\n' + kitTags(x); }
   function kitFind(k) { var dep = k.split(':')[0], L = (KITS[dep] && KITS[dep].d) || []; for (var i = 0; i < L.length; i++) if (kitKey(L[i]) === k) return L[i]; return null; }

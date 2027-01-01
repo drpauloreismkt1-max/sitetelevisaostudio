@@ -798,6 +798,12 @@ function smdep(): array {
   $S = rd('smidia') ?: [];
   return $S + ['fotos' => [], 'videos' => [], 'conteudos' => [], 'cfg' => ['link' => 'alterna', 'on' => true], 'log' => []];
 }
+function smPode(array $u): bool { // dono ou colaborador com a permissão STUDIO NA MÍDIA
+  if (($u['role'] ?? '') === 'owner') return true;
+  $S0 = json_decode((string)(rdRaw('estado') ?? 'null'), true) ?: [];
+  foreach (($S0['team'] ?? []) as $tm) if (strtolower((string)($tm['user'] ?? '')) === strtolower((string)($u['user'] ?? ''))) return in_array('studiomidia', (array)($tm['perms'] ?? []), true);
+  return false;
+}
 function smHoje(): string { return (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'); }
 function smLog(array &$S, int $ag, string $m): void { array_unshift($S['log'], ['t' => time(), 'ag' => $ag, 'm' => mb_substr($m, 0, 200)]); $S['log'] = array_slice($S['log'], 0, 80); }
 function smTxt($v, int $n): string { return mb_substr(trim(preg_replace('/[ \t]+/u', ' ', strip_tags((string)$v))), 0, $n); }
@@ -2116,7 +2122,7 @@ switch ($a) {
     me(); $S = smdep();
     out(['ok' => true, 'fotos' => $S['fotos'], 'videos' => $S['videos'], 'conteudos' => array_slice($S['conteudos'], 0, 40), 'cfg' => $S['cfg'], 'log' => array_slice($S['log'], 0, 40), 'hoje' => smHoje()]);
   case 'sm_add':
-    owner(); $tipo = p('tipo', 10) === 'video' ? 'video' : 'foto'; $f = (string)($_POST['path'] ?? '');
+    if (!smPode(me())) fail('Você não tem acesso ao STUDIO NA MÍDIA. Peça ao dono do portal.', 403); $tipo = p('tipo', 10) === 'video' ? 'video' : 'foto'; $f = (string)($_POST['path'] ?? '');
     $rx = $tipo === 'video' ? '~^uploads/\d{4}-\d{2}/[a-f0-9]{16,40}(-w)?\.(mp4|mov|m4v|webm)$~i' : '~^uploads/\d{4}-\d{2}/[a-f0-9]{16,40}\.(jpe?g|png|webp|gif)$~i';
     if (!preg_match($rx, $f) || !is_file(__DIR__ . '/' . $f)) fail('Arquivo não encontrado. Envie de novo.');
     $r = locked(function () use ($tipo, $f) {
@@ -2129,7 +2135,7 @@ switch ($a) {
     });
     out(['ok' => true] + $r);
   case 'sm_del':
-    owner(); $id = preg_replace('/[^a-f0-9]/', '', p('id', 20));
+    if (!smPode(me())) fail('Você não tem acesso ao STUDIO NA MÍDIA. Peça ao dono do portal.', 403); $id = preg_replace('/[^a-f0-9]/', '', p('id', 20));
     locked(function () use ($id) { $S = smdep(); foreach (['fotos', 'videos'] as $k) $S[$k] = array_values(array_filter($S[$k], fn($x) => $x['id'] !== $id)); wr('smidia', $S); });
     out(['ok' => true]);
   case 'sm_cfg':
