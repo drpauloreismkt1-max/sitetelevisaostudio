@@ -3873,7 +3873,7 @@ window.TVS_PANEL_START = function () {
           '<div class="kit-acts"><button class="btn ' + (open ? 'btn-ghost' : 'btn-primary') + '" type="button" data-kit-open="' + esc(k) + '">' + (open ? 'Fechar kit' : 'Abrir kit') + '</button>' + (pub ? '<a class="btn btn-ghost" href="' + esc(pub.url) + '" target="_blank" rel="noopener">Ver a matéria</a>' : '') + '</div>' +
           (open ? '<div class="kit-view">' + (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-kit-share="' + esc(k) + '">Salvar no celular</button><button class="btn btn-ghost" type="button" data-kit-copy="' + esc(k) + '">Copiar legenda</button>' + (pub ? '<button class="btn btn-ghost" type="button" data-kit-link="' + esc(pub.url) + '">Copiar link da matéria</button>' : '') + '</div>' +
             '<div class="kit-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + ' do kit"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tela-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' +
-            '<div class="kit-leg">' + esc(kitLegenda(x)) + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram com o link da matéria, logo abaixo de “Toque no link”.</p>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') + '</div>' : '') +
+            '<div class="kit-leg">' + esc(kitLegenda(x)) + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram com o link da matéria, logo abaixo da seta.</p>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') + '</div>' : '') +
           (extra || '') + '</article>';
   }
   function kitSection(dep) {
@@ -3940,7 +3940,7 @@ window.TVS_PANEL_START = function () {
           c.fillStyle = accent; c.fillRect(72, y3 + 30, 8, bh - 60);
           var yy = y3 + 45; c.fillStyle = '#fff'; f6.lines.forEach(function (l) { c.fillText(l, 112, yy + f6.sz); yy += f6.sz * 1.3; });
           y3 += bh + 60; c.font = '800 44px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('portaltelevisaostudio.com.br', 72, y3 + 44);
-          c.font = '800 64px Manrope, sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('Toque no link', W / 2, Math.min(1150, y3 + 44 + 160)); c.textAlign = 'left';
+          c.font = '800 64px Manrope, sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; var ty = Math.min(1150, y3 + 44 + 160); c.fillText('Toque no link', W / 2, ty); c.font = '800 110px Manrope, sans-serif'; c.fillStyle = '#ff7a00'; c.fillText('↓', W / 2, ty + 130); c.textAlign = 'left';
         }
         c.font = '400 28px Manrope, sans-serif'; c.fillStyle = 'rgba(255,255,255,.55)'; c.fillText(dep === 'dm2' || dep === 'sb' ? 'Conteúdo informativo. Não substitui a consulta médica.' : dep === 'pr' ? 'Conteúdo informativo. Converse com o seu médico.' : 'Televisão Studio · portaltelevisaostudio.com.br', 72, 1850);
         return cv.toDataURL('image/png');
