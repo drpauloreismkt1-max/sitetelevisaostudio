@@ -3878,6 +3878,12 @@ window.TVS_PANEL_START = function () {
     if (navigator.canShare && navigator.canShare({ files: files })) { navigator.share({ files: files }).catch(function () {}); return; }
     urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = nomes[i]; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); });
   }
+  var SM_MUS = [['Flowers', 'Miley Cyrus'], ['Unstoppable', 'Sia'], ['Titanium', 'David Guetta ft. Sia'], ['Believer', 'Imagine Dragons'], ['Hall of Fame', 'The Script ft. will.i.am'], ['Higher Love', 'Kygo e Whitney Houston'], ['Something Just Like This', 'The Chainsmokers e Coldplay'], ['Viva La Vida', 'Coldplay']];
+  function smMusicas(cn) { // músicas aprovadas pelo dono; a ordem gira a cada dia para variar a trilha
+    var n = SM_MUS.length, off = Math.floor(new Date((cn.dia || '2027-01-01') + 'T12:00:00').getTime() / 86400000) % n, L = [];
+    for (var i = 0; i < n; i++) L.push(SM_MUS[(i + off) % n]);
+    return '<div class="smx-mus"><h4>🎵 Sugestões de música</h4><p class="muted">Copie e procure na biblioteca de músicas do Instagram. A primeira é a sugestão do dia.</p>' + L.map(function (m, i) { var t = m[0] + ' – ' + m[1]; return '<div class="smx-mi' + (i === 0 ? ' top' : '') + '"><span><b>' + esc(m[0]) + '</b><small>' + esc(m[1]) + (i === 0 ? ' · sugestão do dia' : '') + '</small></span><button type="button" class="btn btn-ghost" data-sm-mus="' + esc(t) + '">Copiar</button></div>'; }).join('') + '<p class="muted" style="font-size:12px;margin-top:8px">Se a música não aparecer, a conta pode estar como comercial: nesse caso o Instagram libera só músicas livres de direitos.</p></div>';
+  }
   function smLeg(p) { return (p.legenda || '') + (p.hashtags ? '\n\n' + p.hashtags : ''); }
   function smKit(cn) {
     var ab = SMD.aba[cn.id] || 'reels', im = SMIMG[cn.id];
@@ -3893,7 +3899,7 @@ window.TVS_PANEL_START = function () {
     else if (im.err) h += '<span class="rd-flag">Não foi possível montar as artes. Tente de novo.</span>';
     else if (ab === 'post') h += '<div class="smx-post"><img src="' + im.post + '" alt="Post do feed"></div><div class="kit-acts"><button class="btn btn-primary" type="button" data-sm-save="' + cn.id + '|post">Salvar no celular</button><button class="btn btn-ghost" type="button" data-sm-copy="' + cn.id + '|post">Copiar legenda</button></div><div class="kit-leg">' + esc(smLeg(cn.post)) + '</div>';
     else h += '<div class="kit-imgs">' + im.stories.map(function (u, i) { return '<figure><img src="' + u + '" alt="Story ' + (i + 1) + '"><figcaption>Tela ' + (i + 1) + '</figcaption></figure>'; }).join('') + '</div><div class="kit-acts"><button class="btn btn-primary" type="button" data-sm-save="' + cn.id + '|stories">Salvar as ' + im.stories.length + ' telas</button><button class="btn btn-ghost" type="button" data-sm-link="' + cn.id + '">Copiar link ' + (cn.link === 'lp' ? 'da landing page' : 'do WhatsApp') + '</button></div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram logo abaixo da seta, com o link ' + (cn.link === 'lp' ? 'da landing page do Studio' : 'do WhatsApp comercial (já leva uma mensagem pronta)') + '.</p>';
-    return h + '</div>';
+    return h + smMusicas(cn) + '</div>';
   }
   function smDiaTxt(d) { var t = new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); }
   var SM_TEAM = [['Diretora de Marketing Comercial', 'Chefe do departamento: define a estratégia do dia e aprova tudo'], ['Estrategista de Conteúdo', 'Escolhe o produto do dia em rodízio e o ângulo da campanha'], ['Copywriter de Reels', 'Gancho forte para os primeiros 3 segundos'], ['Copywriter de Post e Stories', 'Textos curtos, claros e que levam ao contato'], ['Diretor de Arte', 'Aplica a moldura de TV e a identidade da marca'], ['Editor de Vídeo', 'Monta o Reels vertical com abertura e encerramento'], ['Especialista em Instagram', 'Hashtags, legenda e chamada para o link'], ['Curador do Banco de Material', 'Escolhe fotos e vídeos sem repetir os mais recentes'], ['Revisora Final', 'Sem preço, sem promessa e sem repetir textos dos dias anteriores']];
@@ -3924,6 +3930,7 @@ window.TVS_PANEL_START = function () {
       .then(function () { SMD.up = ''; toast(ok + (tipo === 'video' ? ' vídeo(s)' : ' foto(s)') + ' no banco do STUDIO NA MÍDIA.'); smLoad(true); render(); });
   });
   document.addEventListener('click', function (e) {
+    var mu = e.target.closest && e.target.closest('[data-sm-mus]'); if (mu) { kitCopy(mu.getAttribute('data-sm-mus')); return; }
     var t = e.target.closest && e.target.closest('[data-sm-aba],[data-sm-sel],[data-sm-del],[data-sm-save],[data-sm-copy],[data-sm-link],[data-sm-cfg]'); if (!t) return;
     var L = (SMD.d && SMD.d.conteudos) || [], find = function (id) { for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; };
     if (t.hasAttribute('data-sm-aba')) { var pa = t.getAttribute('data-sm-aba').split('|'); SMD.aba[pa[0]] = pa[1]; render(); return; }
