@@ -1543,3 +1543,18 @@ html,body{max-width:100%;overflow-x:clip}
 .cm-chk,.cm-pick,.cm-cl,.cm-ctr,.cm-card{min-width:0;max-width:100%;box-sizing:border-box}
 .cm-chk small,.cm-chk b,.cm-pick b,.cm-pick small{overflow-wrap:anywhere}
 .cmc-esp .pk-f{margin:4px 12px 8px 50px;width:auto;max-width:calc(100% - 62px)}
+/* fluxo em etapas da Central */
+.cm-flow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cm-flow span{font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:99px;border:1px solid var(--line)}
+.cm-flow .ok{color:#19c37d;border-color:rgba(25,195,125,.45);background:rgba(25,195,125,.08)}.cm-flow .warn{color:#ffd27a;border-color:rgba(255,179,0,.5);background:rgba(255,179,0,.08)}.cm-flow .no{color:var(--muted)}
+.cm-clc{padding:10px 12px 12px;border-radius:16px;background:#141416;border:1px solid var(--line)}.cm-clc .cm-cl{border:0;background:none;padding:2px 0;width:100%}.cm-clc .cm-acts{margin-top:6px}.cm-cl-go{font-size:24px;color:var(--muted)}
+.cmf-h{margin:18px 0 4px;font-size:16px}
+.cmf .cmf-v{display:none;margin:4px 12px 10px 50px;max-width:calc(100% - 62px)}
+.cmf.m-espacos .cmf-esp:has(input[type=checkbox]:checked) .cmf-v{display:block}
+.cmf.m-espacos .cmf-mensal{display:none}
+.cmf-esp:has(input[type=checkbox]:checked){background:rgba(255,122,0,.06);outline:1px solid rgba(255,122,0,.35);border-radius:14px}
+.cmf-acts{margin-top:14px}.cmf-acts .btn{flex:1;padding:15px;font-size:16px}
+.cmf-res{display:grid;gap:6px;margin-bottom:10px}.cmf-res div{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:14px}.cmf-res .tot{border-color:rgba(255,122,0,.45);background:rgba(255,122,0,.08)}
+.cm-form .cmc-cancel{margin:-18px 0 30px}
+.cmf .pk-money{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;background:#000;padding:0 12px}
+.cmf .pk-money input{flex:1;min-width:0;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:13px 0!important;color:inherit;font-size:16px}
+.cmf .pk-money b{color:#ffb300}

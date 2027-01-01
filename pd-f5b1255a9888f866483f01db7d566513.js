@@ -850,9 +850,9 @@ window.TVS_PANEL_START = function () {
       '<input type="hidden" name="perfil" value="stories"><button class="btn btn-primary" type="submit">Adicionar colaborador</button></form></div>';
     return h;
   }
-  ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { if (document.getElementById('cmCtrEst')) setTimeout(cmCtrEstado, 0); }); });
+  ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (document.getElementById('cmCtrEst')) setTimeout(cmCtrEstado, 0); var f2 = e.target && e.target.closest && e.target.closest('#cmCliForm2'), tt = document.getElementById('cmfTot'); if (f2 && tt) tt.innerHTML = cmfTotTxt(cmfLer(f2)); }); });
   document.addEventListener('input', function (e) {
-    if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-cm-busca')) { var q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.cm-pick[data-nome], .cm-cl[data-nome]').forEach(function (x) { x.style.display = !q || x.getAttribute('data-nome').indexOf(q) > -1 ? '' : 'none'; }); return; } if (e.target && e.target.id === 'lps-name') { var u = document.getElementById('lps-user'); if (u && !u.dataset.touched) u.value = suggestUser(e.target.value); } if (e.target && e.target.id === 'lps-user') e.target.dataset.touched = '1'; });
+    if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-cm-busca')) { var q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.cm-pick[data-nome], .cm-cl[data-nome], .cm-clc[data-nome]').forEach(function (x) { x.style.display = !q || x.getAttribute('data-nome').indexOf(q) > -1 ? '' : 'none'; }); return; } if (e.target && e.target.id === 'lps-name') { var u = document.getElementById('lps-user'); if (u && !u.dataset.touched) u.value = suggestUser(e.target.value); } if (e.target && e.target.id === 'lps-user') e.target.dataset.touched = '1'; });
   document.addEventListener('submit', function (e) {
     var f = e.target; if (!f || f.id !== 'lpsTeamForm') return; e.preventDefault();
     var cred = { name: f.name.value.trim(), user: f.user.value.trim(), pass: f.pass.value };
@@ -890,6 +890,18 @@ window.TVS_PANEL_START = function () {
   }
   function cmAdv(id) { return (ST.content.advertisers || []).filter(function (x) { return x.id === id; })[0]; }
   function cmCamps() { return ST.content.campanhas || []; }
+  function cmCtrPer(x) { /* período atual do contrato (com renovação automática) */
+    if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.inicio || '')) return null;
+    var m = Math.max(1, +x.meses || 1), ini = x.inicio, fim = ctEnd(ini, m), n = 0, h = ctToday();
+    if (x.autoRenova !== false) while (fim < h && n < 240) { ini = ctAdd(fim, 1); fim = ctEnd(ini, m); n++; }
+    return { ini: ini, fim: fim, renov: n, parado: fim < h, fut: ini > h };
+  }
+  function cmCtrsDe(id) { return (ST.content.contratos || []).filter(function (x) { return x.advId === id && x.tipo !== 'podcast'; }); }
+  function cmCtrAtivo(id) { return cmCtrsDe(id).filter(function (x) { var p = cmCtrPer(x); return p && !p.parado; })[0]; }
+  function cmCliSt(a) {
+    var ct = cmCtrAtivo(a.id), cts = cmCtrsDe(a.id), pub = cmCamps().some(function (x) { return x.advId === a.id && ['ok', 'soon'].indexOf(cmSt(x)[0]) > -1; });
+    return '<div class="cm-flow"><span class="ok">Cadastro ✓</span><span class="' + (ct ? 'ok' : cts.length ? 'warn' : 'no') + '">' + (ct ? 'Contrato ✓' : cts.length ? 'Contrato parado' : 'Falta contrato') + '</span><span class="' + (pub ? 'ok' : 'no') + '">' + (pub ? 'Publicado ✓' : 'Não publicado') + '</span></div>';
+  }
   function cmMidia(cp, cls) {
     var f = cp.fileTmp || (cp.file ? fileUrl(cp.file) : '');
     if (!f) return '<span class="cm-noimg">Sem mídia</span>';
@@ -911,14 +923,16 @@ window.TVS_PANEL_START = function () {
   }
   function renderCentral() {
     var v = ST.cm.v, C0 = cmCamps(), cfg = ST.content.centralCfg || {};
-    var nav = [['inicio', 'Início'], ['novo', '+ Nova publicação'], ['contrato', 'Contrato'], ['clientes', 'Clientes'], ['agenda', 'Agenda dos espaços']];
-    var h = '<section class="cm-hero"><span class="cm-kick">' + ico('ads') + 'Espaços comerciais</span><h1>CENTRAL DE MÍDIA</h1><p>Tudo o que os clientes compraram, num lugar só: escolha o cliente, marque os espaços, envie o vídeo ou a foto e pronto. Sai do ar sozinho no fim do período.</p></section>' +
-      '<div class="cm-tabs">' + nav.map(function (n) { return '<button type="button" data-cm-v="' + n[0] + '"' + (v === n[0] || (v === 'cliente' && n[0] === 'clientes') ? ' aria-pressed="true"' : '') + (n[0] === 'novo' ? ' class="cm-new"' : '') + '>' + n[1] + '</button>'; }).join('') + '</div>';
+    var nav = [['clientes', '1 · Clientes'], ['contrato', '2 · Contrato'], ['novo', '3 · Publicar'], ['inicio', 'Resumo'], ['agenda', 'Agenda']];
+    if (!ST.cmSync) { ST.cmSync = 1; api({ action: 'cm_sync' }).then(function (j) { if (j && j.n) { toast(j.msg); render(); } }).catch(function () {}); }
+    var h = '<section class="cm-hero"><span class="cm-kick">' + ico('ads') + 'Espaços comerciais</span><h1>CENTRAL DE MÍDIA</h1><p>Siga as etapas: <b>1 · Clientes</b> (cadastro e espaços escolhidos), <b>2 · Contrato</b> e <b>3 · Publicar</b>. A publicação sai do ar sozinha no fim do período.</p></section>' +
+      '<div class="cm-tabs">' + nav.map(function (n) { return '<button type="button" data-cm-v="' + n[0] + '"' + (v === n[0] || (v === 'cliente' && n[0] === 'clientes') ? ' aria-pressed="true"' : '') + '>' + n[1] + '</button>'; }).join('') + '</div>';
     if (v === 'novo') return h + cmForm();
     if (v === 'contrato') return h + cmContrato();
     if (v === 'clientes') return h + cmClientes();
     if (v === 'cliente') return h + cmCliente(ST.cm.adv);
     if (v === 'agenda') return h + cmAgenda();
+    if (v === 'lixeira') return h + cmLixeira();
     /* início */
     var s = { ok: 0, agen: 0, soon: 0, pend: 0 }; C0.forEach(function (x) { var k = cmSt(x)[0]; if (k in s) s[k]++; });
     h += '<div class="cm-stats"><div><b>' + (s.ok + s.soon) + '</b><span>no ar</span></div><div><b>' + s.agen + '</b><span>agendadas</span></div><div' + (s.soon ? ' class="warn"' : '') + '><b>' + s.soon + '</b><span>vencendo em até 5 dias</span></div><div' + (s.pend ? ' class="warn"' : '') + '><b>' + s.pend + '</b><span>esperando aprovação</span></div></div>';
@@ -929,6 +943,7 @@ window.TVS_PANEL_START = function () {
     var ativos = C0.filter(function (x) { var k = cmSt(x)[0]; return k === 'ok' || k === 'agen' || k === 'pause'; });
     h += '<section class="cm-sec"><h2>No ar e agendadas</h2>' + (ativos.length ? ativos.map(function (x) { return cmCard(x); }).join('') : '<p class="muted">Nenhuma publicação ainda. Toque em <b>+ Nova publicação</b> para começar.</p>') + '</section>';
     h += cmAntigos();
+    var nLx = (ST.content.lixeira || []).length; h += '<button type="button" class="cm-trocar" data-cm-v="lixeira">🗑 Lixeira' + (nLx ? ' (' + nLx + ')' : '') + ' · itens excluídos ficam 30 dias</button>';
     if (isOwner() && !ST.viewAs) h += '<section class="cm-sec"><h2>Configurações</h2><label class="car-sw"><input type="checkbox" data-cm-aprov' + (cfg.aprovacao ? ' checked' : '') + '><span class="car-tg" aria-hidden="true"></span><span><b>Aprovação do dono ' + (cfg.aprovacao ? 'ligada' : 'desligada') + '</b><small>' + (cfg.aprovacao ? 'O que os colaboradores publicarem espera a sua aprovação antes de ir ao ar.' : 'O que os colaboradores publicarem vai direto ao ar.') + '</small></span></label>' +
       '<p class="hint">Para dar acesso só à Central a um colaborador: Equipe → Adicionar pessoa → perfil <b>Central de Mídia</b>.</p></section>';
     return h;
@@ -944,6 +959,7 @@ window.TVS_PANEL_START = function () {
       if (st[0] === 'soon' || st[0] === 'off' && cp.status !== 'recusada') acts += '<span class="cm-ren"><b>Renovar:</b>' + [['1m', '+1 mês'], ['3m', '+3 meses'], ['6m', '+6 meses']].map(function (r) { return '<button class="btn btn-primary" data-cm-op="renovar" data-mais="' + r[0] + '" data-id="' + esc(cp.id) + '">' + r[1] + '</button>'; }).join('') + '</span>';
       if (st[0] === 'soon' && !cp.naoRenovar) acts += '<button class="btn btn-ghost" data-cm-op="nao_renovar" data-id="' + esc(cp.id) + '">Tirar do ar no vencimento</button>';
       if (st[0] !== 'off') acts += '<button class="btn btn-ghost danger-btn" data-cm-op="tirar" data-id="' + esc(cp.id) + '">Tirar do ar</button>';
+      acts += '<button class="btn btn-ghost danger-btn" data-cm-op="excluir" data-id="' + esc(cp.id) + '">Excluir</button>';
     }
     return '<article class="cm-card cm-' + st[0] + '"><div class="cm-th">' + cmMidia(cp) + '</div><div class="cm-bd">' +
       '<div class="cm-top"><button type="button" class="cm-cli" data-cm-cli="' + esc(cp.advId) + '">' + esc(a ? a.name : 'Cliente') + '</button><span class="cm-st">' + esc(st[1]) + '</span></div>' +
@@ -1011,16 +1027,22 @@ window.TVS_PANEL_START = function () {
     return '<div class="cmc-nav">' + (p > 1 ? '<button type="button" class="btn btn-ghost" data-cmc-back>← Voltar</button>' : '<button type="button" class="btn btn-ghost" data-cmc-go="lista">← Contratos</button>') + (p < 5 ? '<button type="button" class="btn btn-primary" data-cmc-next>Continuar →</button>' : '') + '</div>' +
       (cmCtrSalvo() ? '' : '<button type="button" class="cmc-cancel" data-cmc-cancel>' + (ST.ctrSnap ? '✕ Cancelar as alterações' : '✕ Cancelar este contrato') + '</button>');
   }
+  function cmcCard(x) { /* card do contrato: situação, renovação e ações */
+    var a = cmAdv(x.advId), p = cmCtrPer(x) || { ini: x.inicio, fim: x.inicio }, auto = x.autoRenova !== false;
+    var st = p.parado ? ['off', 'Parado · venceu em ' + ctBR(p.fim)] : p.fut ? ['agen', 'Começa em ' + ctBR(p.ini)] : ['ok', 'Vigente até ' + ctBR(p.fim)];
+    return '<article class="cm-ctr"><div class="cmc-li-h"><b>' + esc(a ? a.name : (x.cli || {}).nome || 'Cliente') + '</b><span class="cm-st ' + st[0] + '">' + st[1] + '</span></div>' +
+      '<small>Nº ' + esc(x.numero) + ' · ' + ctrMoney(cmcValor(x)) + ' por mês · ' + (+x.meses || 1) + (+x.meses === 1 ? ' mês' : ' meses') + (p.parado ? '' : auto ? ' · renova automaticamente' : ' · não renova') + (p.renov ? ' · renovado ' + p.renov + 'x' : '') + '</small>' +
+      (ctrEspOk(x).length ? '<div class="cm-esp">' + ctrEspOk(x).map(function (k) { return '<span>' + esc(cmEspNome(k)) + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="cm-acts"><button class="btn btn-ghost" data-cm-ctrab="' + esc(x.numero) + '">Editar</button><button class="btn btn-primary" data-cm-ctrdl="' + esc(x.numero) + '">PDF</button><button class="btn btn-wa" data-cm-ctrwa="' + esc(x.numero) + '">WhatsApp</button>' +
+      (p.parado ? '<button class="btn btn-primary" data-cmc-reat="' + esc(x.numero) + '">Reativar contrato</button>' : auto ? '<button class="btn btn-ghost" data-cmc-autooff="' + esc(x.numero) + '">Não renovar</button>' : '<button class="btn btn-ghost" data-cmc-autoon="' + esc(x.numero) + '">Renovar automaticamente</button>') +
+      '<button class="btn btn-ghost danger-btn" data-cmc-del="' + esc(x.numero) + '">Excluir</button></div></article>';
+  }
   function cmcLista() {
-    var L = (ST.content.contratos || []).filter(function (x) { return x.tipo !== 'podcast'; }).slice().sort(function (a, b) { return (b.criado || 0) - (a.criado || 0); }), hoje = ctToday();
-    var h = '<button type="button" class="cm-novocli" data-cm-ctrnovo="">+ Novo contrato</button>' +
-      '<div class="cmc-top2"><h2>Contratos salvos</h2><button type="button" class="btn btn-ghost" data-cmc-go="cfg">⚙ Configurações do contrato</button></div>';
-    if (!L.length) return h + '<p class="muted">Nenhum contrato salvo ainda. Toque em <b>+ Novo contrato</b>.</p>';
-    return h + L.slice(0, 30).map(function (x) {
-      var a = cmAdv(x.advId), fim = ctEnd(x.inicio, +x.meses || 1), vig = x.inicio <= hoje && fim >= hoje, fut = x.inicio > hoje;
-      return '<article class="cm-ctr"><div class="cmc-li-h"><b>' + esc(a ? a.name : (x.cli || {}).nome || 'Cliente') + '</b><span class="cm-st ' + (vig ? 'ok' : fut ? 'agen' : 'off') + '">' + (vig ? 'Vigente' : fut ? 'Começa ' + ctBR(x.inicio) : 'Encerrado') + '</span></div><small>Nº ' + esc(x.numero) + ' · ' + ctrMoney(cmcValor(x)) + ' por mês · ' + ctBR(x.inicio) + ' a ' + ctBR(fim) + '</small>' +
-        '<div class="cm-acts"><button class="btn btn-ghost" data-cm-ctrab="' + esc(x.numero) + '">Abrir</button><button class="btn btn-primary" data-cm-ctrdl="' + esc(x.numero) + '">PDF</button><button class="btn btn-wa" data-cm-ctrwa="' + esc(x.numero) + '">WhatsApp</button></div></article>';
-    }).join('');
+    var L = (ST.content.contratos || []).filter(function (x) { return x.tipo !== 'podcast'; }).slice().sort(function (a, b) { return (b.criado || 0) - (a.criado || 0); });
+    var h = '<button type="button" class="cm-novocli" data-cm-ctrnovo="">+ Preencher contrato</button>' +
+      '<div class="cmc-top2"><h2>Contratos</h2><button type="button" class="btn btn-ghost" data-cmc-go="cfg">⚙ Configurações do contrato</button></div>';
+    if (!L.length) return h + '<p class="muted">Nenhum contrato salvo ainda. Toque em <b>+ Preencher contrato</b>.</p>';
+    return h + '<p class="hint">Para renovar o mesmo contrato não precisa fazer outro: ele renova sozinho ou é reativado aqui. Para espaços diferentes, faça um contrato novo.</p>' + L.slice(0, 40).map(cmcCard).join('');
   }
   function cmcCfg() {
     var D = ctrD();
@@ -1035,16 +1057,9 @@ window.TVS_PANEL_START = function () {
     var D = ctrD(), f = '';
     if (p === 1) {
       var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
-      f = (ST.cm.cadCtr ? '<div class="cmc-cad" id="cmcCad"><b>Cadastrar cliente novo</b>' +
-          '<div class="field"><label>Nome do cliente ou da empresa</label><input name="cmcNome" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div>' +
-          '<div class="field"><label>WhatsApp</label><input name="cmcFone" type="tel" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div>' +
-          '<div class="field"><label>E-mail (opcional)</label><input name="cmcEmail" type="email" inputmode="email" maxlength="80" placeholder="cliente@email.com"></div>' +
-          '<div class="field"><label>Endereço (opcional)</label><input name="cmcEnd" maxlength="160" placeholder="Rua, número, bairro, cidade"></div>' +
-          '<div class="cm-acts"><button type="button" class="btn btn-primary" data-cmc-cadsave>Salvar e usar no contrato</button><button type="button" class="btn btn-ghost" data-cmc-cadfecha>Cancelar</button></div><p class="hint">Os espaços comprados o senhor marca no próximo passo.</p></div>'
-        : '<button type="button" class="cm-novocli" data-cmc-cadabre>+ Cadastrar cliente novo</button>') +
-        (A.length ? '<p class="hint" style="margin:14px 0 10px">Ou toque num cliente já cadastrado. Nome, contato, endereço e espaços comprados entram sozinhos.</p>' : '') + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
+      f = (A.length ? '<p class="hint" style="margin:0 0 10px">Toque no cliente. Os dados, os espaços escolhidos e os valores do cadastro entram sozinhos no contrato.</p>' : '<p class="muted">Nenhum cliente cadastrado ainda.</p>') + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
         '<div class="cm-picks">' + A.map(function (a) { var on = a.id === D.advId; return '<button type="button" class="cm-pick' + (on ? ' on' : '') + '" data-cmc-cli="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b><small>' + esc((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Sem espaços comprados informados') + '</small></span>' + (on ? '<i>✓</i>' : '') + '</button>'; }).join('') + '</div>' +
-        '';
+        '<button type="button" class="cm-trocar" data-cmc-cadastrar>Cliente não está aqui? <b>+ Novo cadastro na aba 1 · Clientes</b></button>';
     } else if (p === 2) {
       var pac = D.modo === 'pacote';
       f = '<div class="cm-chips cmc-modo"><button type="button" data-cmc-modo="espacos"' + (!pac ? ' aria-pressed="true"' : '') + '>Valor por espaço</button><button type="button" data-cmc-modo="pacote"' + (pac ? ' aria-pressed="true"' : '') + '>Valor único do pacote</button></div>' +
@@ -1055,6 +1070,7 @@ window.TVS_PANEL_START = function () {
       var PG = ['Pix', 'Boleto', 'Transferência', 'Cartão'];
       f = pkIn('inicio', 'Data de início').replace('<input ', '<input type="date" ') +
         '<label class="pk-f"><span>Duração</span><div class="cm-chips">' + [1, 3, 6, 12].map(function (n) { return '<button type="button" data-ctr-m="' + n + '" aria-pressed="' + (+D.meses === n) + '">' + n + (n === 1 ? ' mês' : ' meses') + '</button>'; }).join('') + '</div><span class="ct-n cmc-outro">Outro: <input data-pk-k="meses" data-num type="number" min="1" step="1" value="' + (+D.meses || 1) + '" aria-label="Meses"> meses</span></label>' +
+        '<label class="pk-f"><span>Ao vencer o prazo</span><div class="cm-chips"><button type="button" data-cmc-ren="1"' + (D.autoRenova !== false ? ' aria-pressed="true"' : '') + '>Renova automaticamente</button><button type="button" data-cmc-ren="0"' + (D.autoRenova === false ? ' aria-pressed="true"' : '') + '>Não renova (para no fim)</button></div></label>' +
         '<label class="pk-f"><span>Forma de pagamento</span><div class="cm-chips">' + PG.map(function (x) { return '<button type="button" data-cmc-pg="' + x + '"' + (D.pagto === x ? ' aria-pressed="true"' : '') + '>' + x + '</button>'; }).join('') + '</div></label>' +
         pkIn('diaVenc', 'Dia do vencimento (todo mês)', { num: 1, step: 1, cls: 'sm' }) +
         '<p class="ctr-sum" id="ctr-sum">' + ctrSumTxt(D) + '</p>' +
@@ -1071,7 +1087,7 @@ window.TVS_PANEL_START = function () {
       f = '<div class="cmc-res"><div class="cmc-res-h"><span>Contrato Nº ' + esc(D.numero) + '</span><b>' + esc(a ? a.name : D.cli.nome || 'Cliente') + '</b></div>' +
         '<dl><div><dt>Espaços</dt><dd>' + (ctrEspOk(D).map(function (k) { return esc(cmEspNome(k)) + (D.modo !== 'pacote' ? ' · ' + ctrMoney(D.espV[k]) : ''); }).join('<br>') || '—') + '</dd></div>' +
         '<div><dt>Valor mensal</dt><dd><b>' + ctrMoney(v) + '</b>' + (D.modo === 'pacote' ? ' (pacote)' : '') + '</dd></div><div><dt>Período</dt><dd>' + ctBR(D.inicio) + ' a ' + ctBR(fim) + ' (' + (+D.meses || 1) + (+D.meses === 1 ? ' mês' : ' meses') + ')</dd></div>' +
-        '<div><dt>Total</dt><dd><b>' + ctrMoney(v * (+D.meses || 1)) + '</b></dd></div><div><dt>Pagamento</dt><dd>' + esc(D.pagto || 'Pix') + ', todo dia ' + (+D.diaVenc || 10) + '</dd></div></dl>' +
+        '<div><dt>Total</dt><dd><b>' + ctrMoney(v * (+D.meses || 1)) + '</b></dd></div><div><dt>Ao vencer</dt><dd>' + (D.autoRenova !== false ? 'Renova automaticamente, nas mesmas condições' : 'Para no fim do prazo') + '</dd></div><div><dt>Pagamento</dt><dd>' + esc(D.pagto || 'Pix') + ', todo dia ' + (+D.diaVenc || 10) + '</dd></div></dl>' +
         '<button type="button" class="btn btn-ghost cmc-ver" data-cmc-ver>Ver o contrato completo</button></div>' +
         '<div class="cm-ctr-est" id="cmCtrEst">' + cmCtrEstado() + '</div>';
     }
@@ -1090,29 +1106,54 @@ window.TVS_PANEL_START = function () {
     sheet.hidden = false; document.body.style.overflow = 'hidden';
   }
   function cmContratosCli(id) {
-    var L = (ST.content.contratos || []).filter(function (x) { return x.advId === id; });
-    return '<section class="cm-sec"><h2>Contratos</h2><button type="button" class="cm-novocli" data-cm-ctrnovo="' + esc(id) + '">+ Novo contrato para este cliente</button>' + (L.length ? L.map(function (x) {
-      var esp = ctrEspOk(x), v = x.tipo === 'podcast' ? ctrPcCalc(x).tot : x.modo !== 'pacote' && esp.length ? ctrSomaEsp(x) : +x.valor || 0;
-      return '<article class="cm-ctr"><div><b>Contrato Nº ' + esc(x.numero) + '</b><small>' + (x.tipo === 'podcast' ? 'Gravação de podcast · total ' + ctrMoney(v) : ctBR(x.inicio) + ' a ' + ctBR(ctEnd(x.inicio, +x.meses || 1)) + ' · ' + ctrMoney(v) + ' por mês') + ' · salvo em ' + fmtDate(x.criado) + '</small>' +
-        (esp.length ? '<div class="cm-esp">' + esp.map(function (k) { return '<span>' + esc(cmEspNome(k)) + '</span>'; }).join('') + '</div>' : '') + '</div>' +
-        '<div class="cm-acts"><button class="btn btn-primary" data-cm-ctrdl="' + esc(x.numero) + '">Baixar PDF</button><button class="btn btn-wa" data-cm-ctrwa="' + esc(x.numero) + '">Enviar pelo WhatsApp</button><button class="btn btn-ghost" data-cm-ctrab="' + esc(x.numero) + '">Abrir e editar</button></div></article>';
-    }).join('') : '<p class="muted">Nenhum contrato salvo ainda.</p>') + '</section>';
+    var L = (ST.content.contratos || []).filter(function (x) { return x.advId === id && x.tipo !== 'podcast'; });
+    return '<section class="cm-sec"><h2>Contratos</h2><button type="button" class="cm-novocli" data-cm-ctrnovo="' + esc(id) + '">+ Novo contrato para este cliente</button>' + (L.length ? L.map(cmcCard).join('') : '<p class="muted">Nenhum contrato salvo ainda.</p>') + '</section>';
   }
   function cmClientes() {
     var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
-    var topo = ST.cm.novoCli ? cmNovoCliForm() : '<button type="button" class="cm-novocli" data-cm-cliabre>' + '+ Cadastrar cliente</button>';
-    if (!A.length) return topo + '<p class="muted">Nenhum cliente cadastrado ainda.</p>';
-    return topo + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') + '<div class="cm-cls">' + A.map(function (a) {
-      var cs = cmCamps().filter(function (x) { return x.advId === a.id; }), no = cs.filter(function (x) { var k = cmSt(x)[0]; return k === 'ok' || k === 'soon'; }).length, ve = cs.filter(function (x) { return cmSt(x)[0] === 'soon'; }).length;
-      return '<button type="button" class="cm-cl" data-cm-cli="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span class="cm-cl-n"><b>' + esc(a.name) + '</b><small>' + ((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Espaços comprados: não informado') + '</small></span><span class="cm-cl-k">' + no + ' no ar' + (ve ? ' · <i>' + ve + ' vencendo</i>' : '') + (function () { var nc = (ST.content.contratos || []).filter(function (x) { return x.advId === a.id; }).length; return nc ? '<br><b class="cm-cl-ct">' + nc + (nc > 1 ? ' contratos' : ' contrato') + '</b>' : ''; })() + '</span></button>';
+    if (ST.cm.cliEd) return cmCliForm(ST.cm.cliEd === 'novo' ? null : cmAdv(ST.cm.cliEd));
+    var h = '<button type="button" class="cm-novocli" data-cm-clinovo>+ Novo cadastro</button>';
+    if (!A.length) return h + '<p class="muted">Nenhum cliente cadastrado ainda. Toque em <b>+ Novo cadastro</b>.</p>';
+    return h + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') + '<div class="cm-cls">' + A.map(function (a) {
+      return '<article class="cm-clc" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><button type="button" class="cm-cl" data-cm-cli="' + esc(a.id) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span class="cm-cl-n"><b>' + esc(a.name) + '</b><small>' + ((a.espacos || []).length ? (a.espacos || []).map(cmEspNome).join(' · ') : 'Espaços: não informados') + '</small></span><span class="cm-cl-go">›</span></button>' +
+        cmCliSt(a) + '<div class="cm-acts"><button type="button" class="btn btn-ghost" data-cm-cliedit="' + esc(a.id) + '">Editar</button><button type="button" class="btn btn-ghost danger-btn" data-cm-clidel="' + esc(a.id) + '">Excluir</button></div></article>';
     }).join('') + '</div>';
+  }
+  function cmCliForm(a) {
+    var e = a || {}, modo = e.modoValor === 'mensal' ? 'mensal' : 'espacos', V = e.valores || {}, E = e.espacos || [];
+    var f = function (n, l, v, o) { o = o || ''; return '<div class="field"><label>' + l + '</label><input name="' + n + '" value="' + esc(v || '') + '" ' + o + '></div>'; };
+    return '<form class="cm-step cm-form cmf ' + (modo === 'mensal' ? 'm-mensal' : 'm-espacos') + '" id="cmCliForm2" autocomplete="off"><h2><span>' + (a ? '✎' : '+') + '</span>' + (a ? 'Editar cadastro' : 'Novo cadastro') + '</h2>' +
+      f('name', 'Nome do cliente ou da empresa', e.name, 'maxlength="80" placeholder="Ex.: Loja Bela Vista"') + f('phone', 'WhatsApp', e.phone, 'type="tel" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"') +
+      f('contact', 'Pessoa de contato (opcional)', e.contact, 'maxlength="60"') + f('email', 'E-mail (opcional)', e.email, 'type="email" inputmode="email" maxlength="80" placeholder="cliente@email.com"') + f('address', 'Endereço (opcional)', e.address, 'maxlength="160" placeholder="Rua, número, bairro, cidade"') +
+      '<h3 class="cmf-h">Espaços publicitários escolhidos</h3><p class="hint">Marque os espaços e coloque o valor de cada um, ou use um valor mensal único.</p>' +
+      '<div class="cm-chips cmc-modo"><button type="button" data-cmf-modo="espacos"' + (modo !== 'mensal' ? ' aria-pressed="true"' : '') + '>Valor por espaço</button><button type="button" data-cmf-modo="mensal"' + (modo === 'mensal' ? ' aria-pressed="true"' : '') + '>Valor mensal único</button></div><input type="hidden" name="modoValor" value="' + modo + '">' +
+      '<div class="field cmf-mensal"><label>Valor mensal (todos os espaços marcados)</label><div class="pk-money"><b>R$</b><input name="valorMensal" type="text" inputmode="decimal" placeholder="0,00" value="' + esc(cmNumTxt(e.valorMensal)) + '"></div></div>' +
+      '<div class="cmc-esps">' + CM_ESP.map(function (x) { return '<div class="cmf-esp"><label class="cm-chk"><input type="checkbox" name="esp" value="' + x[0] + '"' + (E.indexOf(x[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></label><div class="field cmf-v"><label>Valor por mês</label><div class="pk-money"><b>R$</b><input name="v_' + x[0] + '" type="text" inputmode="decimal" placeholder="0,00" value="' + esc(cmNumTxt(V[x[0]])) + '"></div></div></div>'; }).join('') + '</div>' +
+      '<p class="ctr-sum" id="cmfTot">' + cmfTotTxt(e) + '</p>' +
+      '<div class="cm-acts cmf-acts"><button type="submit" class="btn btn-primary">Salvar cadastro</button><button type="button" class="btn btn-ghost" data-cm-clifecha>Cancelar</button></div>' +
+      (a ? '<button type="button" class="cmc-cancel" style="margin-top:12px" data-cm-clidel="' + esc(a.id) + '">Excluir este cliente</button>' : '') + '</form>';
+  }
+  function cmfLer(f) {
+    var esp = [].slice.call(f.querySelectorAll('[name=esp]:checked')).map(function (x) { return x.value; }), val = {};
+    esp.forEach(function (k) { var i = f.querySelector('[name=v_' + k + ']'), n = i ? cmNum(i.value) : 0; if (n) val[k] = n; });
+    return { name: f.name.value.trim(), phone: f.phone.value, contact: f.contact.value, email: f.email.value, address: f.address.value, espacos: esp, valores: val, modoValor: f.modoValor.value, valorMensal: cmNum(f.valorMensal.value) };
+  }
+  function cmNum(v) { /* aceita 1.200,50 / 1200,5 / 1200.50 */ v = String(v == null ? '' : v).replace(/[^\d.,]/g, ''); if (!v) return 0; if (v.indexOf(',') > -1) v = v.replace(/\./g, '').replace(',', '.'); else if (/\.\d{3}$/.test(v) && !/\.\d{1,2}$/.test(v)) v = v.replace(/\./g, ''); var n = Math.round(parseFloat(v) * 100) / 100; return isFinite(n) && n > 0 ? n : 0; }
+  function cmNumTxt(n) { n = +n || 0; return n ? n.toLocaleString('pt-BR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) : ''; }
+  function cmfTotTxt(e) {
+    var E = e.espacos || []; if (!E.length) return 'Nenhum espaço marcado ainda.';
+    var t = e.modoValor === 'mensal' ? +e.valorMensal || 0 : E.reduce(function (s, k) { return s + (+(e.valores || {})[k] || 0); }, 0);
+    return E.length + (E.length > 1 ? ' espaços' : ' espaço') + ' · total por mês: <b>' + ctrMoney(t) + '</b>';
   }
   function cmCliente(id) {
     var a = cmAdv(id); if (!a) return '<p class="muted">Cliente não encontrado.</p>';
     var cs = cmCamps().filter(function (x) { return x.advId === id; }), at = cs.filter(function (x) { return cmSt(x)[0] !== 'off'; }), hi = cs.filter(function (x) { return cmSt(x)[0] === 'off'; });
     var esp = a.espacos || [];
-    var h = '<div class="cm-cli-h"><span class="avatar">' + esc(initials(a.name)) + '</span><div><h2>' + esc(a.name) + '</h2><small>' + esc([a.contact, a.phone, a.email, a.address].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small></div></div><button type="button" class="cm-novocli" data-cm-nova="' + esc(id) + '">Fazer publicação para este cliente</button>';
-    h += '<section class="cm-sec"><h2>Espaços que este cliente comprou</h2><p class="hint">Marque os espaços do contrato. Em cada nova publicação para ele, essas caixinhas já vêm marcadas.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-advesp="' + e[0] + '"' + (esp.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + '</small></span></label>'; }).join('') + '</div><button class="btn btn-ghost" data-cm-advsave="' + esc(id) + '">Salvar espaços comprados</button></section>';
+    var ctA = cmCtrAtivo(id);
+    var h = '<div class="cm-cli-h"><span class="avatar">' + esc(initials(a.name)) + '</span><div><h2>' + esc(a.name) + '</h2><small>' + esc([a.contact, a.phone, a.email, a.address].filter(Boolean).join(' · ') || 'Sem contato cadastrado') + '</small></div></div>' + cmCliSt(a) +
+      (ctA ? '<button type="button" class="cm-novocli" data-cm-nova="' + esc(id) + '">3 · Fazer publicação para este cliente</button>' : '<button type="button" class="cm-novocli" data-cm-ctrnovo="' + esc(id) + '">2 · Fazer o contrato deste cliente</button>');
+    h += '<section class="cm-sec"><h2>Espaços escolhidos</h2>' + (esp.length ? '<div class="cmf-res">' + esp.map(function (k) { return '<div><span>' + esc(cmEspNome(k)) + '</span><b>' + (a.modoValor === 'mensal' ? '' : ctrMoney((a.valores || {})[k] || 0) + '/mês') + '</b></div>'; }).join('') + '<div class="tot"><span>' + (a.modoValor === 'mensal' ? 'Valor mensal único' : 'Total por mês') + '</span><b>' + ctrMoney(a.modoValor === 'mensal' ? a.valorMensal : esp.reduce(function (s0, k) { return s0 + (+(a.valores || {})[k] || 0); }, 0)) + '</b></div></div>' : '<p class="muted">Nenhum espaço informado.</p>') +
+      '<div class="cm-acts"><button type="button" class="btn btn-primary" data-cm-cliedit="' + esc(id) + '">Editar cadastro</button><button type="button" class="btn btn-ghost danger-btn" data-cm-clidel="' + esc(id) + '">Excluir cliente</button></div></section>';
     /* relatório */
     var tot = {}, tv = 0, tc = 0; cs.forEach(function (cp) { var S = cmStats(cp); Object.keys(S).forEach(function (k) { tot[k] = tot[k] || { v: 0, c: 0 }; tot[k].v += S[k].v; tot[k].c += S[k].c; tv += S[k].v; tc += S[k].c; }); });
     var rel = 'Relatório de mídia · Televisão Studio\nCliente: ' + a.name + '\nAté ' + ctBR(ctToday()) + '\n\n' + (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return '• ' + cmEspNome(k) + ': ' + tot[k].v + ' exibições, ' + tot[k].c + ' cliques'; }).join('\n') : 'Ainda sem exibições registradas.') + '\n\nTotal: ' + tv + ' exibições e ' + tc + ' cliques.\nObrigado pela parceria!';
@@ -1125,6 +1166,12 @@ window.TVS_PANEL_START = function () {
     h += '<section class="cm-sec"><h2>Histórico</h2>' + (hi.length ? hi.map(function (x) { return cmCard(x); }).join('') : '<p class="muted">Ainda sem publicações encerradas.</p>') + '</section>';
     return h;
   }
+  function cmLixeira() {
+    var L = ST.content.lixeira || [], T = { cliente: 'Cliente', contrato: 'Contrato', publicacao: 'Publicação' };
+    var h = '<button type="button" class="cm-trocar" data-cm-v="inicio" style="margin:0 0 12px">← Voltar ao Resumo</button><h2 style="margin:0 0 6px">Lixeira</h2><p class="hint">O que foi excluído fica aqui por 30 dias. Depois some de vez.</p>';
+    if (!L.length) return h + '<p class="muted">A lixeira está vazia.</p>';
+    return h + L.map(function (x) { var dl = Math.max(0, 30 - Math.floor((cmHoje() - x.quando) / 86400)); return '<article class="cm-ctr"><div class="cmc-li-h"><b>' + esc(x.nome || '') + '</b><span class="cm-st off">' + T[x.tipo] + '</span></div><small>Excluído em ' + fmtDate(x.quando) + ' · some em ' + dl + (dl === 1 ? ' dia' : ' dias') + '</small><div class="cm-acts"><button class="btn btn-primary" data-cm-lix="' + esc(x.id) + '" data-op="restaurar">Restaurar</button><button class="btn btn-ghost danger-btn" data-cm-lix="' + esc(x.id) + '" data-op="apagar">Apagar de vez</button></div></article>'; }).join('');
+  }
   function cmAgenda() {
     var t = cmHoje();
     return '<p class="hint" style="margin-bottom:12px">Quem está em cada espaço e até quando. “Livre” é espaço disponível para vender.</p>' + CM_ESP.map(function (e) {
@@ -1136,8 +1183,8 @@ window.TVS_PANEL_START = function () {
   /* ---------- formulário: nova publicação / editar ---------- */
   function cmForm() {
     var d = ST.cm.d || (ST.cm.d = { advId: '', spaces: [], title: '', caption: '', ini: ctToday(), dur: '1m', useLink: false, link: '', linkText: '', useWa: true, wa: waPadrao(), waText: '', mtTitle: '', mtDesc: '', mtBody: '', mtEd: 'cidade', ori: '' });
-    var A = (ST.content.advertisers || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
-    var temMat = d.spaces.indexOf('materia') > -1;
+    var A = (ST.content.advertisers || []).filter(function (x) { return cmCtrAtivo(x.id) || (d.id && x.id === d.advId); }).sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    var temMat = d.spaces.indexOf('materia') > -1, ctd = d.advId ? cmCtrAtivo(d.advId) : null, pcd = ctd ? cmCtrPer(ctd) : null, DUR = (pcd ? [['ate:' + pcd.fim, 'Até o fim do contrato (' + ctBR(pcd.fim) + ')']] : []).concat(CM_DUR);
     var h = '<form class="cm-form" id="cmForm" autocomplete="off">' + (d.id ? '<p class="cm-editing">Editando a publicação de <b>' + esc((cmAdv(d.advId) || {}).name || '') + '</b>. <button type="button" class="lnk" data-cm-cancel>Cancelar edição</button></p>' : '') +
       '<section class="cm-step"><h2><span>1</span>Cliente</h2>' + cmCliPick(d, A) + '</section>' +
       '<section class="cm-step"><h2><span>2</span>Onde vai aparecer</h2><p class="hint">Marque só os espaços que o cliente comprou: um, dois ou todos.</p><div class="cm-espgrid">' + CM_ESP.map(function (e) { return '<label class="cm-chk"><input type="checkbox" data-cm-esp="' + e[0] + '"' + (d.spaces.indexOf(e[0]) > -1 ? ' checked' : '') + '><span class="cm-box"></span><span><b>' + e[1] + '</b><small>' + e[2] + (e[3] === 'v' ? ' · vídeo em pé' : e[3] === 'h' ? ' · vídeo deitado' : e[3] === 'q' ? ' · quadrado' : '') + '</small></span></label>'; }).join('') + '</div>' +
@@ -1152,21 +1199,18 @@ window.TVS_PANEL_START = function () {
       '<div class="field"><label>Nome do botão do WhatsApp (opcional)</label><input data-cmx-f="waText" maxlength="30" value="' + esc(d.waText) + '" placeholder="Chamar no WhatsApp"></div>' +
       (temMat ? '<div class="cm-mat"><b>Matéria publicitária</b><div class="field"><label>Título da matéria</label><input data-cmx-f="mtTitle" maxlength="140" value="' + esc(d.mtTitle) + '"></div><div class="field"><label>Linha fina</label><input data-cmx-f="mtDesc" maxlength="300" value="' + esc(d.mtDesc) + '"></div><div class="field"><label>Texto da matéria</label><textarea data-cmx-f="mtBody" rows="8">' + esc(d.mtBody) + '</textarea></div><div class="field"><label>Editoria</label><div class="cm-chips">' + CM_ED.map(function (x) { return '<button type="button" data-cm-ed="' + x[0] + '"' + (d.mtEd === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div></div>' : '') +
       '</section>' +
-      '<section class="cm-step"><h2><span>4</span>Período contratado</h2><div class="two"><div class="field"><label>Começa em</label><input type="date" data-cmx-f="ini" value="' + esc(d.ini) + '"></div></div><div class="field"><label>Duração</label><div class="cm-chips">' + CM_DUR.map(function (x) { return '<button type="button" data-cm-dur="' + x[0] + '"' + (d.dur === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div><p class="hint" id="cmFim">' + cmFimTxt(d) + '</p></section>' +
+      '<section class="cm-step"><h2><span>4</span>Período contratado</h2><div class="two"><div class="field"><label>Começa em</label><input type="date" data-cmx-f="ini" value="' + esc(d.ini) + '"></div></div><div class="field"><label>Duração</label><div class="cm-chips">' + DUR.map(function (x) { return '<button type="button" data-cm-dur="' + x[0] + '"' + (d.dur === x[0] ? ' aria-pressed="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div><p class="hint" id="cmFim">' + cmFimTxt(d) + '</p></section>' +
       '<section class="cm-step"><h2><span>5</span>Conferência e prévia</h2><div id="cmCheck">' + cmCheckHtml(d) + '</div><div class="cm-prevs" id="cmPrev">' + cmPrevHtml(d) + '</div></section>' +
-      '<button type="submit" class="btn btn-primary cm-pub">' + (cmPrecisaAprov() ? 'Enviar para a aprovação do dono' : d.id ? 'Salvar e publicar' : 'Publicar nos espaços marcados') + '</button></form>';
+      '<button type="submit" class="btn btn-primary cm-pub">' + (cmPrecisaAprov() ? 'Enviar para a aprovação do dono' : d.id ? 'Salvar e publicar' : 'Publicar nos espaços marcados') + '</button><button type="button" class="cmc-cancel" data-cm-pubcancel>✕ ' + (d.id ? 'Cancelar a edição' : 'Cancelar esta publicação') + '</button></form>';
     return h;
   }
-  function cmCliPick(d, A) { /* 1º os clientes cadastrados; cadastro só se o cliente não estiver na lista */
-    var box = '<div class="cm-novobox"><div class="field"><label>Nome do cliente</label><input data-cmx-f="novoNome" value="' + esc(d.novoNome || '') + '" maxlength="80" placeholder="Ex.: Loja Bela Vista"></div><div class="field"><label>WhatsApp do cliente</label><input data-cmx-f="novoFone" type="tel" value="' + esc(d.novoFone || '') + '" inputmode="tel" maxlength="30" placeholder="(62) 99999-9999"></div><div class="field"><label>E-mail (opcional)</label><input data-cmx-f="novoEmail" type="email" value="' + esc(d.novoEmail || '') + '" inputmode="email" maxlength="80" placeholder="cliente@email.com"></div><div class="field"><label>Endereço (opcional)</label><input data-cmx-f="novoEnd" value="' + esc(d.novoEnd || '') + '" maxlength="160" placeholder="Rua, número, bairro, cidade"></div><p class="hint">Ao publicar, este cliente fica salvo na aba Clientes.</p></div>';
-    var card = function (a, on) { return '<button type="button" class="cm-pick' + (on ? ' on' : '') + '" data-cm-pick="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b>' + (a.phone ? '<small>' + esc(a.phone) + '</small>' : '') + '</span>' + (on ? '<i>✓</i>' : '') + '</button>'; };
-    if (!A.length) { d.advId = '__novo'; return '<p class="hint" style="margin:0 0 10px">Ainda não há clientes cadastrados. Cadastre o primeiro aqui:</p>' + box; }
+  function cmCliPick(d, A) { /* só clientes com contrato ativo */
+    var card = function (a, on) { var ct = cmCtrAtivo(a.id), p = ct ? cmCtrPer(ct) : null; return '<button type="button" class="cm-pick' + (on ? ' on' : '') + '" data-cm-pick="' + esc(a.id) + '" data-nome="' + esc(String(a.name || '').toLowerCase()) + '"><span class="avatar">' + esc(initials(a.name)) + '</span><span><b>' + esc(a.name) + '</b><small>' + (ct ? 'Contrato Nº ' + esc(ct.numero) + ' · até ' + ctBR(p.fim) : 'Sem contrato ativo') + '</small></span>' + (on ? '<i>✓</i>' : '') + '</button>'; };
+    if (!A.length) return '<p class="muted">Nenhum cliente com contrato ativo. Só aparecem aqui clientes com contrato salvo.</p><button type="button" class="cm-novocli" data-cm-v="contrato">Ir para 2 · Contrato</button>';
     var sel = A.filter(function (a) { return a.id === d.advId; })[0];
-    if (sel && !d.trocar) return '<div class="cm-picks">' + card(sel, true) + '</div><button type="button" class="cm-trocar" data-cm-trocar>Trocar cliente</button>';
-    if (d.advId === '__novo') return '<p class="hint" style="margin:0 0 10px"><b>Cliente novo</b></p>' + box + '<button type="button" class="cm-trocar" data-cm-trocar>Voltar para a lista de clientes</button>';
-    return '<p class="hint" style="margin:0 0 8px">Toque no cliente:</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
-      '<div class="cm-picks">' + A.map(function (a) { return card(a, false); }).join('') + '</div>' +
-      '<button type="button" class="cm-trocar" data-cm-pick="__novo">Cliente não está na lista? <b>+ Cadastrar novo</b></button>';
+    if (sel && !d.trocar) return '<div class="cm-picks">' + card(sel, true) + '</div>' + (d.id ? '' : '<button type="button" class="cm-trocar" data-cm-trocar>Trocar cliente</button>');
+    return '<p class="hint" style="margin:0 0 8px">Só aparecem clientes com contrato ativo. Toque no cliente: os espaços e o período do contrato já vêm marcados.</p>' + (A.length > 6 ? '<input class="cm-busca" data-cm-busca placeholder="Buscar cliente pelo nome…" inputmode="search">' : '') +
+      '<div class="cm-picks">' + A.map(function (a) { return card(a, false); }).join('') + '</div>';
   }
   function cmNovoCliForm() {
     return '<form class="cm-step" id="cmCliForm" autocomplete="off"><h2><span>+</span>Cadastrar cliente</h2>' +
@@ -1181,13 +1225,15 @@ window.TVS_PANEL_START = function () {
   function cmPrecisaAprov() { return !!(ST.content.centralCfg && ST.content.centralCfg.aprovacao) && !isOwner(); }
   function cmFimCalc(ini, dur) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ini || '')) return '';
+    if (/^ate:\d{4}-\d{2}-\d{2}$/.test(dur || '')) return dur.slice(4);
     var q = /^(\d+)([dm])$/.exec(dur || '1m') || [0, 1, 'm'];
     return q[2] === 'd' ? ctAdd(ini, +q[1] - 1) : ctEnd(ini, +q[1]);
   }
-  function cmFimTxt(d) { var f = cmFimCalc(d.ini, d.dur); return f ? 'No ar de <b>' + ctBR(d.ini) + '</b> até <b>' + ctBR(f) + '</b>. Depois sai sozinho. Você recebe o aviso aqui 5 dias antes, com o botão Renovar.' : 'Escolha a data de início.'; }
+  function cmFimTxt(d) { var f = cmFimCalc(d.ini, d.dur); return f ? 'No ar de <b>' + ctBR(d.ini) + '</b> até <b>' + ctBR(f) + '</b>. ' + (/^ate:/.test(d.dur || '') && (cmCtrAtivo(d.advId) || {}).autoRenova !== false ? 'Como o contrato renova automaticamente, a publicação renova junto.' : 'Depois sai sozinho. Você recebe o aviso aqui 5 dias antes, com o botão Renovar.') : 'Escolha a data de início.'; }
   function cmChecks(d) { /* conferência automática do material */
     var e = [], w = [], E = d.spaces, tem = function (k) { return E.indexOf(k) > -1; }, vert = ['st_portal', 'st_studio', 'st_lp'].some(tem), hor = ['tv', 'news', 'art', 'live'].some(tem);
     if (!d.advId) e.push('Escolha o cliente.');
+    else if (!d.id && d.advId !== '__novo' && !cmCtrAtivo(d.advId)) e.push('Este cliente não tem contrato ativo. Faça o contrato na aba 2 · Contrato.');
     if (d.advId === '__novo' && !String(d.novoNome || '').trim()) e.push('Escreva o nome do cliente novo.');
     if (!E.length) e.push('Marque pelo menos um espaço.');
     var soMat = E.every(function (k) { return k === 'materia' || k === 'prog'; });
@@ -1232,7 +1278,9 @@ window.TVS_PANEL_START = function () {
   function cmAtualiza() { var d = cmLer(); if (!d) return; var c1 = document.getElementById('cmCheck'), p1 = document.getElementById('cmPrev'), f1 = document.getElementById('cmFim'); if (c1) c1.innerHTML = cmCheckHtml(d); if (p1) p1.innerHTML = cmPrevHtml(d); if (f1) f1.innerHTML = cmFimTxt(d); }
   function cmAdvPadrao(d) { /* ao escolher o cliente: espaços comprados e WhatsApp dele */
     var a = cmAdv(d.advId); if (!a) return;
-    if (!d.id && (a.espacos || []).length) d.spaces = a.espacos.slice();
+    var ct = cmCtrAtivo(d.advId), pc = ct ? cmCtrPer(ct) : null;
+    if (!d.id && ct) { d.spaces = ctrEspOk(ct).slice(); d.ini = pc.ini > ctToday() ? pc.ini : ctToday(); d.dur = 'ate:' + pc.fim; }
+    else if (!d.id && (a.espacos || []).length) d.spaces = a.espacos.slice();
     var fn = String(a.phone || '').replace(/\D/g, ''); if (fn.length >= 10) d.wa = a.phone;
   }
   document.addEventListener('change', function (e) {
@@ -1254,6 +1302,19 @@ window.TVS_PANEL_START = function () {
   document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#cmForm') && e.target.hasAttribute('data-cmx-f')) cmAtualiza(); });
   document.addEventListener('submit', function (e) {
     var f = e.target;
+    if (f && f.id === 'cmCliForm2') {
+      e.preventDefault(); var v = cmfLer(f); if (!v.name) { toast('Escreva o nome do cliente.', true); return; }
+      var eid = ST.cm.cliEd !== 'novo' ? ST.cm.cliEd : '', antes = eid ? (cmAdv(eid) || {}).espacos || [] : [];
+      var mudou = eid && JSON.stringify(antes.slice().sort()) !== JSON.stringify(v.espacos.slice().sort());
+      var noAr = eid ? cmCamps().filter(function (x) { return x.advId === eid && ['ok', 'soon', 'agen', 'pause', 'pend'].indexOf(cmSt(x)[0]) > -1; }).length : 0;
+      var apl = mudou && noAr && v.espacos.length ? window.confirm('Este cliente tem ' + noAr + ' publicação(ões) no ar. Aplicar também os novos espaços nelas?\n\nOK = sim, muda agora no site.\nCancelar = só muda o cadastro.') : false;
+      submitBtn(f, api({ action: 'cm_cli_save', id: eid, name: v.name, phone: v.phone, contact: v.contact, email: v.email, address: v.address, espacos: JSON.stringify(v.espacos), valores: JSON.stringify(v.valores), modoValor: v.modoValor, valorMensal: v.valorMensal }).then(function (j) {
+        var fim = function (m2) { ST.cm.cliEd = null; ST.cm.v = 'clientes'; toast(m2 || (eid ? 'Cadastro atualizado.' : 'Cliente cadastrado. Próxima etapa: 2 · Contrato.')); render(); window.scrollTo(0, 0); };
+        if (apl) return api({ action: 'adv_espacos', advId: j.id, espacos: JSON.stringify(v.espacos), aplicar: '1' }).then(function (j2) { fim(j2.msg); return j; });
+        fim(); return j;
+      }));
+      return;
+    }
     if (f && f.id === 'cmCliForm') {
       e.preventDefault(); var nm = f.name.value.trim(); if (!nm) { toast('Escreva o nome do cliente.', true); return; }
       var le = [].slice.call(f.querySelectorAll('[data-cm-cliesp]:checked')).map(function (x) { return x.getAttribute('data-cm-cliesp'); });
@@ -1272,6 +1333,26 @@ window.TVS_PANEL_START = function () {
     submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
   });
   document.addEventListener('click', function (e) {
+    var ce = e.target.closest && e.target.closest('[data-cm-clinovo],[data-cm-cliedit],[data-cm-clidel],[data-cmf-modo],[data-cmc-ren],[data-cmc-del],[data-cmc-autoon],[data-cmc-autooff],[data-cmc-reat],[data-cm-lix],[data-cm-pubcancel]');
+    if (ce) {
+      var att = function (n) { return ce.getAttribute(n); }, ok = function (j) { toast(j.msg); render(); }, er = function (x) { toast(x.message, true); };
+      var limpaDraft = function (num) { var dr = pkDraft().contrato; if (dr && dr.numero === num) { pkDraft().contrato = null; ST.ctrSnap = ''; CTR_WA = null; } };
+      if (ce.hasAttribute('data-cm-clinovo')) { ST.cm.cliEd = 'novo'; ST.cm.v = 'clientes'; render(); window.scrollTo(0, 0); return; }
+      if (ce.hasAttribute('data-cm-cliedit')) { ST.cm.cliEd = att('data-cm-cliedit'); ST.cm.v = 'clientes'; render(); window.scrollTo(0, 0); return; }
+      if (ce.hasAttribute('data-cm-clidel')) {
+        var dA = cmAdv(att('data-cm-clidel')); if (!dA) return;
+        var nC = cmCtrsDe(dA.id).length, nP = cmCamps().filter(function (x) { return x.advId === dA.id && cmSt(x)[0] !== 'off'; }).length;
+        if (!window.confirm('Excluir o cliente ' + dA.name + '?' + (nC || nP ? '\n\nEle tem ' + nC + ' contrato(s) e ' + nP + ' publicação(ões) ativa(s). As publicações saem do ar e tudo vai junto para a lixeira.' : '') + '\n\nFica 30 dias na lixeira, dá para restaurar.')) return;
+        api({ action: 'cm_cli_del', id: dA.id }).then(function (j) { ST.cm.cliEd = null; ST.cm.v = 'clientes'; if (pkDraft().contrato && pkDraft().contrato.advId === dA.id) { pkDraft().contrato = null; ST.ctrSnap = ''; } ok(j); }).catch(er); return;
+      }
+      if (ce.hasAttribute('data-cmf-modo')) { var fm = ce.closest('form'), mo = att('data-cmf-modo'); fm.modoValor.value = mo; fm.classList.toggle('m-mensal', mo === 'mensal'); fm.classList.toggle('m-espacos', mo !== 'mensal'); fm.querySelectorAll('[data-cmf-modo]').forEach(function (x) { x.setAttribute('aria-pressed', x === ce ? 'true' : 'false'); }); var tt = document.getElementById('cmfTot'); if (tt) tt.innerHTML = cmfTotTxt(cmfLer(fm)); return; }
+      if (ce.hasAttribute('data-cmc-ren')) { ctrD().autoRenova = att('data-cmc-ren') === '1'; ST.pkDirty = true; var yR = window.scrollY; render(); window.scrollTo(0, yR); return; }
+      if (ce.hasAttribute('data-cmc-del')) { var nd = att('data-cmc-del'); if (!window.confirm('Excluir o contrato Nº ' + nd + '? Ele fica 30 dias na lixeira e dá para restaurar.')) return; api({ action: 'ctr_acao', numero: nd, op: 'excluir' }).then(function (j) { limpaDraft(nd); ok(j); }).catch(er); return; }
+      if (ce.hasAttribute('data-cmc-autoon') || ce.hasAttribute('data-cmc-autooff')) { var na = att('data-cmc-autoon') || att('data-cmc-autooff'), on = ce.hasAttribute('data-cmc-autoon'); if (!on && !window.confirm('Este contrato não será renovado: ele para no fim do período atual. Confirmar?')) return; api({ action: 'ctr_acao', numero: na, op: on ? 'auto_on' : 'auto_off' }).then(function (j) { limpaDraft(na); ok(j); }).catch(er); return; }
+      if (ce.hasAttribute('data-cmc-reat')) { var nr = att('data-cmc-reat'), xr = (ST.content.contratos || []).filter(function (x) { return x.numero === nr; })[0]; if (!xr) return; if (!window.confirm('Reativar o contrato Nº ' + nr + ' a partir de hoje, nas mesmas condições (' + (+xr.meses || 1) + ' mês(es), ' + ctrMoney(cmcValor(xr)) + ' por mês), com renovação automática?')) return; api({ action: 'ctr_acao', numero: nr, op: 'reativar', ini: ctToday() }).then(function (j) { limpaDraft(nr); ok(j); }).catch(er); return; }
+      if (ce.hasAttribute('data-cm-lix')) { var lop = att('data-op'); if (lop === 'apagar' && !window.confirm('Apagar de vez? Não dá para desfazer.')) return; api({ action: 'lix_acao', id: att('data-cm-lix'), op: lop }).then(ok).catch(er); return; }
+      if (ce.hasAttribute('data-cm-pubcancel')) { var dp = ST.cm.d; if (dp && (dp.advId || dp.fileTmp || dp.title) && !window.confirm(dp.id ? 'Cancelar a edição? A publicação continua como estava.' : 'Cancelar esta publicação? O que foi preenchido será apagado.')) return; ST.cm.d = null; ST.cm.v = 'inicio'; render(); window.scrollTo(0, 0); return; }
+    }
     var cx = e.target.closest && e.target.closest('[data-cmc-cancel]');
     if (cx) {
       var ed = !!ST.ctrSnap;
@@ -1305,7 +1386,7 @@ window.TVS_PANEL_START = function () {
       if (cc.hasAttribute('data-cmc-modo')) { Dc.modo = cc.getAttribute('data-cmc-modo'); if (Dc.modo === 'pacote') { Dc.pacote = 'Personalizado'; if (!(+Dc.valor)) Dc.valor = ctrSomaEsp(Dc); } else Dc.valor = ctrSomaEsp(Dc); ST.pkDirty = true; var y0 = window.scrollY; render(); window.scrollTo(0, y0); return; }
       if (cc.hasAttribute('data-cmc-pg')) { Dc.pagto = cc.getAttribute('data-cmc-pg'); ST.pkDirty = true; var y1 = window.scrollY; render(); window.scrollTo(0, y1); return; }
       if (cc.hasAttribute('data-cmc-ver')) { cmcVer(); return; }
-      if (cc.hasAttribute('data-cmc-cadastrar')) { ST.cm.novoCli = true; ST.cm.v = 'clientes'; render(); window.scrollTo(0, 0); return; }
+      if (cc.hasAttribute('data-cmc-cadastrar')) { ST.cm.cliEd = 'novo'; ST.cm.v = 'clientes'; render(); window.scrollTo(0, 0); return; }
       if (cc.hasAttribute('data-cmc-cfgsave')) { pkSave(true).then(function () { toast('Configurações do contrato salvas.'); ST.cm.cs = 'lista'; render(); }).catch(function (er) { toast(er.message, true); }); return; }
     }
     var sv = e.target.closest && e.target.closest('[data-cm-ctrsave],[data-cm-ctrpdf]');
@@ -1341,7 +1422,7 @@ window.TVS_PANEL_START = function () {
     if (tq) { var dq = cmLer(); if (dq) { if (dq.advId === '__novo') dq.advId = ''; dq.trocar = true; } render(); return; }
     var pk = e.target.closest && e.target.closest('[data-cm-pick],[data-cm-dur],[data-cm-ed],[data-cm-cliabre],[data-cm-clifecha]');
     if (pk) {
-      if (pk.hasAttribute('data-cm-cliabre') || pk.hasAttribute('data-cm-clifecha')) { ST.cm.novoCli = pk.hasAttribute('data-cm-cliabre'); render(); return; }
+      if (pk.hasAttribute('data-cm-cliabre') || pk.hasAttribute('data-cm-clifecha')) { ST.cm.novoCli = pk.hasAttribute('data-cm-cliabre'); ST.cm.cliEd = null; render(); window.scrollTo(0, 0); return; }
       var dk = cmLer(); if (!dk) return;
       if (pk.hasAttribute('data-cm-dur')) { dk.dur = pk.getAttribute('data-cm-dur'); render(); return; }
       if (pk.hasAttribute('data-cm-ed')) { dk.mtEd = pk.getAttribute('data-cm-ed'); render(); return; }
@@ -1366,7 +1447,7 @@ window.TVS_PANEL_START = function () {
     }
     if (b.hasAttribute('data-cm-op')) {
       var op = b.getAttribute('data-cm-op'), idc = b.getAttribute('data-id'), extra = {};
-      if ((op === 'tirar' || op === 'recusar') && !armed(b)) return;
+      if ((op === 'tirar' || op === 'recusar' || op === 'excluir') && !armed(b)) return;
       if (op === 'recusar') { var mo = window.prompt('Motivo da recusa (opcional):', ''); if (mo === null) return; extra.motivo = mo; }
       if (op === 'renovar') extra.mais = b.getAttribute('data-mais') || '1m';
       api(Object.assign({ action: 'camp_acao', id: idc, op: op }, extra)).then(function (j) { toast(j.msg); render(); }).catch(function (er) { toast(er.message, true); });
@@ -2445,7 +2526,7 @@ window.TVS_PANEL_START = function () {
   function ctrNumNovo() { var y = new Date().getFullYear(), mx = 0; (ST.content.contratos || []).forEach(function (x) { var m = new RegExp('^' + y + '-(\\d+)$').exec(String(x.numero || '')); if (m) mx = Math.max(mx, +m[1]); }); return y + '-' + ('00' + (mx + 1)).slice(-3); }
   function ctrNovo(advId) {
     var D = pkDraft(); D.contrato = null; var C = ctrD();
-    C.numero = ctrNumNovo(); C.tipo = 'veiculacao'; C.advId = ''; C.cli = pkClone(CT_DEF.cli); C.esp = []; C.espV = {}; C.modo = 'espacos'; C.itens = []; C.extras = ''; C.inicio = ctToday(); C.meses = 1; C.valor = 0; C.estudio = null;
+    C.numero = ctrNumNovo(); C.autoRenova = true; delete C.historico; delete C.reativado; C.tipo = 'veiculacao'; C.advId = ''; C.cli = pkClone(CT_DEF.cli); C.esp = []; C.espV = {}; C.modo = 'espacos'; C.itens = []; C.extras = ''; C.inicio = ctToday(); C.meses = 1; C.valor = 0; C.estudio = null;
     if (advId) ctrPick(advId);
     ST.pkDirty = false; CTR_WA = null;
   }
@@ -2493,7 +2574,7 @@ window.TVS_PANEL_START = function () {
     D.advId = a.id; D.q = '';
     if (troca) D.cli = Object.assign(pkClone(CT_DEF.cli), { nome: a.name || '', email: a.email || '', tel: a.phone || '', rep: a.contact || '', end: a.address || '' });
     else { D.cli.nome = a.name || D.cli.nome; D.cli.email = a.email || D.cli.email; D.cli.tel = a.phone || D.cli.tel; if (a.address && !D.cli.end) D.cli.end = a.address; if (a.contact && !D.cli.rep) D.cli.rep = a.contact; }
-    if (troca || !D.esp.length) { D.esp = (a.espacos || []).slice(); if (D.esp.length) D.modo = 'espacos'; if (D.modo === 'espacos') D.valor = ctrSomaEsp(D); }
+    if (troca || !D.esp.length) { D.esp = (a.espacos || []).slice(); if (a.modoValor === 'mensal') { D.modo = 'pacote'; D.pacote = 'Personalizado'; D.valor = +a.valorMensal || 0; } else { D.modo = 'espacos'; D.espV = Object.assign({}, a.valores || {}); D.valor = ctrSomaEsp(D); } }
     var its = [];
     (c.commercials || []).filter(function (x) { return x.advId === a.id; }).forEach(function (x) { its.push({ tipo: 'Comercial', titulo: x.title || 'Comercial', inicio: x.ctStart || '', meses: x.ctMonths || '', locais: adPlacesTxt(x) }); });
     (c.news || []).filter(function (x) { return x.sponsored && x.advId === a.id; }).forEach(function (x) { its.push({ tipo: 'Matéria publicitária', titulo: x.title || 'Matéria', inicio: x.ctStart || '', meses: x.ctMonths || '', locais: 'Notícias' }); });
@@ -2574,7 +2655,8 @@ window.TVS_PANEL_START = function () {
     String(D.extras || '').split('\n').filter(function (x) { return x.trim(); }).forEach(L);
     HH('Prazo');
     P('O contrato começa em ' + ctBR(D.inicio) + ' e termina em ' + ctBR(fim) + ', com duração de ' + (+D.meses || 1) + (+D.meses === 1 ? ' mês' : ' meses') + '. O prazo mínimo de qualquer anúncio é de 1 mês.');
-    P('A Contratada avisa a Contratante por e-mail 5 dias antes do fim do prazo. A renovação depende de acordo entre as partes, por escrito (e-mail ou WhatsApp valem).');
+    if (D.tipo !== 'podcast' && D.autoRenova !== false) P('Ao fim do prazo, o contrato é renovado automaticamente por períodos iguais, nas mesmas condições, salvo aviso por escrito de qualquer das partes (e-mail ou WhatsApp valem) até ' + (+D.aviso || 30) + ' dias antes do vencimento.');
+    else P('A Contratada avisa a Contratante por e-mail 5 dias antes do fim do prazo. A renovação depende de acordo entre as partes, por escrito (e-mail ou WhatsApp valem). Se o contrato parar, ele pode ser reativado depois nas mesmas condições.');
     HH('Valor e pagamento');
     P('A Contratante paga ' + ctrMoney(vMes) + ' por mês' + (ESP.length && porEsp && ESP.length > 1 ? ' (soma dos valores de cada espaço listados na cláusula 2)' : '') + ', somando ' + ctrMoney(vMes * (+D.meses || 1)) + ' no período, por ' + D.pagto + ', até o dia ' + (+D.diaVenc || 10) + ' de cada mês.');
     P('Em caso de atraso, há multa de ' + (+D.multa || 0) + '% e juros de ' + (+D.juros || 0) + '% ao mês sobre o valor em aberto. Com mais de 15 dias de atraso, a Contratada pode suspender a veiculação até a regularização.');

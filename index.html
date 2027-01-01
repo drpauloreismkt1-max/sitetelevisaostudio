@@ -2282,7 +2282,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           pacotes: pdx.pacotes.slice(0, 8).map(function (x) { return { id: text(x.id, 20) || id(), estilo: ['destaque', 'escuro', 'prata'].indexOf(x.estilo) > -1 ? x.estilo : 'escuro', selo: text(x.selo, 30), nome: text(x.nome, 60), desc: text(x.desc, 240), itens: text(x.itens, 600), preco: text(x.preco, 30), periodo: text(x.periodo, 40) }; }).filter(function (x) { return x.nome; }) };
         save(); return out({ msg: 'Participação salva.' });
       }
-      if (a === 'camp_save' || a === 'camp_acao' || a === 'central_cfg' || a === 'adv_espacos' || a === 'cm_cli_add') { // CENTRAL DE MÍDIA: conteúdo dos clientes nos espaços comprados
+      if (a === 'camp_save' || a === 'camp_acao' || a === 'central_cfg' || a === 'adv_espacos' || a === 'cm_cli_add' || a === 'cm_cli_save' || a === 'cm_cli_del' || a === 'ctr_acao' || a === 'lix_acao' || a === 'cm_sync') { // CENTRAL DE MÍDIA: conteúdo dos clientes nos espaços comprados
         c.campanhas = c.campanhas || []; c.advertisers = c.advertisers || [];
         var CM_ESP = ['tv', 'news', 'art', 'live', 'materia', 'st_portal', 'st_studio', 'st_lp', 'carrossel', 'prog'];
         var dts = function (d, fim) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); if (!m) return 0; return Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3], fim ? 23 : 0, fim ? 59 : 0, fim ? 59 : 0) / 1000) + 3 * 3600; };
@@ -2311,6 +2311,65 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           if (tem('carrossel')) poe(cp, 'car', 'carrossel', { tipo: 'midia', source: 'upload', file: cp.file, fileKind: cp.fileKind, title: cp.title, description: cp.caption }); else tira(cp, 'car', 'carrossel');
         };
         var acha = function (cid) { return c.campanhas.filter(function (x) { return x.id === cid; })[0]; };
+        c.lixeira = (c.lixeira || []).filter(function (x) { return x.quando > now() - 30 * 86400; });
+        var hojeS = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+        var ctrPer = function (x) { /* período atual do contrato, com a renovação automática */
+          if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.inicio || '')) return null; var m = Math.max(1, +x.meses || 1) + 'm', ini = x.inicio, fim = fimDe(ini, m), n = 0;
+          if (x.autoRenova !== false) while (fim < hojeS && n < 240) { ini = new Date(Date.UTC(+fim.slice(0, 4), +fim.slice(5, 7) - 1, +fim.slice(8, 10) + 1)).toISOString().slice(0, 10); fim = fimDe(ini, m); n++; }
+          return { ini: ini, fim: fim, renov: n, parado: fim < hojeS };
+        };
+        var ctrAtivo = function (aid) { return (c.contratos || []).filter(function (x) { if (x.advId !== aid || x.tipo === 'podcast') return false; var pq = ctrPer(x); return pq && !pq.parado; })[0]; };
+        var lixPoe = function (o) { o.id = id(); o.quando = now(); c.lixeira.unshift(o); };
+        if (a === 'cm_sync') { /* publicações "até o fim do contrato" acompanham a renovação automática */
+          var nS = 0;
+          c.campanhas.forEach(function (cq) {
+            if (!cq.ctrNum || !cq.ateFimCtr || ['encerrada', 'recusada', 'pendente'].indexOf(cq.status) > -1 || cq.naoRenovar) return;
+            var ct = (c.contratos || []).filter(function (x) { return x.numero === cq.ctrNum; })[0], pq = ctrPer(ct); if (!pq || pq.parado || pq.fim <= cq.fim) return;
+            cq.fim = pq.fim; cq.fimTs = dts(pq.fim, true); cq.upd = now(); if (cq.status === 'ativa') aplica(cq); nS++;
+          });
+          if (nS) { save(); refresh(); }
+          return out({ msg: nS ? nS + ' publicação(ões) renovada(s) junto com o contrato.' : '', n: nS });
+        }
+        if (a === 'cm_cli_save') {
+          var eid = get('id'), ev = eid ? c.advertisers.filter(function (x) { return x.id === eid; })[0] : null; if (eid && !ev) fail('Cliente não encontrado.');
+          var cn2 = text(get('name'), 80); if (!cn2) fail('Escreva o nome do cliente.');
+          if (c.advertisers.some(function (x) { return x !== ev && String(x.name || '').trim().toLowerCase() === cn2.toLowerCase(); })) fail('Já existe um cliente com esse nome.');
+          var ce2 = [], vv = {}; try { ce2 = JSON.parse(get('espacos') || '[]'); } catch (e) {} try { vv = JSON.parse(get('valores') || '{}') || {}; } catch (e) {}
+          ce2 = ce2.filter(function (k) { return CM_ESP.indexOf(k) > -1; }); var vals = {}; ce2.forEach(function (k) { var n = Math.max(0, Math.round((+vv[k] || 0) * 100) / 100); if (n) vals[k] = n; });
+          if (!ev) { ev = { id: id(), created: now() }; c.advertisers.unshift(ev); }
+          Object.assign(ev, { name: cn2, phone: text(get('phone'), 30), contact: text(get('contact'), 60), email: text(get('email'), 80), address: text(get('address'), 160), espacos: ce2, valores: vals, modoValor: get('modoValor') === 'mensal' ? 'mensal' : 'espacos', valorMensal: Math.max(0, +get('valorMensal') || 0), upd: now() });
+          save(); refresh(); return out({ msg: eid ? 'Cadastro atualizado.' : 'Cliente cadastrado.', id: ev.id });
+        }
+        if (a === 'cm_cli_del') {
+          var dv = c.advertisers.filter(function (x) { return x.id === get('id'); })[0]; if (!dv) fail('Cliente não encontrado.');
+          var dcs = c.campanhas.filter(function (x) { return x.advId === dv.id; }); dcs.forEach(function (x) { tiraTudo(x); });
+          var dct = (c.contratos || []).filter(function (x) { return x.advId === dv.id; });
+          c.campanhas = c.campanhas.filter(function (x) { return x.advId !== dv.id; }); c.contratos = (c.contratos || []).filter(function (x) { return x.advId !== dv.id; }); c.advertisers = c.advertisers.filter(function (x) { return x !== dv; });
+          lixPoe({ tipo: 'cliente', nome: dv.name, adv: dv, campanhas: dcs, contratos: dct });
+          save(); refresh(); return out({ msg: 'Cliente ' + dv.name + ' enviado para a lixeira (fica 30 dias).' });
+        }
+        if (a === 'ctr_acao') {
+          var cx = (c.contratos || []).filter(function (x) { return x.numero === get('numero'); })[0]; if (!cx) fail('Contrato não encontrado.'); var ox = get('op');
+          if (ox === 'excluir') { c.contratos = c.contratos.filter(function (x) { return x !== cx; }); lixPoe({ tipo: 'contrato', nome: 'Contrato Nº ' + cx.numero + ' · ' + ((cx.cli || {}).nome || ''), contrato: cx }); save(); refresh(); return out({ msg: 'Contrato enviado para a lixeira (fica 30 dias).' }); }
+          if (ox === 'auto_on' || ox === 'auto_off') { cx.autoRenova = ox === 'auto_on'; save(); refresh(); return out({ msg: cx.autoRenova ? 'Renovação automática ligada.' : 'Este contrato não será renovado: para no fim do período.' }); }
+          if (ox === 'reativar') {
+            var ri = /^\d{4}-\d{2}-\d{2}$/.test(get('ini') || '') ? get('ini') : hojeS;
+            cx.historico = cx.historico || []; cx.historico.push({ inicio: cx.inicio, meses: cx.meses, ate: (ctrPer(cx) || {}).fim, quando: now() });
+            cx.inicio = ri; cx.autoRenova = true; cx.reativado = now(); save(); refresh(); return out({ msg: 'Contrato Nº ' + cx.numero + ' reativado a partir de ' + ri.split('-').reverse().join('/') + ', nas mesmas condições.' });
+          }
+          fail('Ação inválida.');
+        }
+        if (a === 'lix_acao') {
+          var lx = c.lixeira.filter(function (x) { return x.id === get('id'); })[0]; if (!lx) fail('Item não encontrado na lixeira.');
+          c.lixeira = c.lixeira.filter(function (x) { return x !== lx; });
+          if (get('op') === 'restaurar') {
+            if (lx.tipo === 'cliente') { var rv = lx.adv; if (c.advertisers.some(function (x) { return String(x.name).toLowerCase() === String(rv.name).toLowerCase(); })) rv.name += ' (restaurado)'; c.advertisers.unshift(rv); (lx.campanhas || []).forEach(function (x) { x.status = 'pausada'; x.items = {}; c.campanhas.unshift(x); }); c.contratos = (lx.contratos || []).concat(c.contratos || []); }
+            else if (lx.tipo === 'contrato') { if ((c.contratos || []).some(function (x) { return x.numero === lx.contrato.numero; })) fail('Já existe um contrato com esse número.'); c.contratos = [lx.contrato].concat(c.contratos || []); }
+            else if (lx.tipo === 'publicacao') { var rp = lx.campanha; rp.status = 'pausada'; rp.items = {}; c.campanhas.unshift(rp); }
+            save(); refresh(); return out({ msg: lx.tipo === 'contrato' ? 'Contrato restaurado.' : lx.tipo === 'cliente' ? 'Cliente restaurado. As publicações voltaram pausadas: toque em “Voltar ao ar” em cada uma.' : 'Publicação restaurada (pausada). Toque em “Voltar ao ar” quando quiser.' });
+          }
+          save(); refresh(); return out({ msg: 'Apagado de vez.' });
+        }
         if (a === 'cm_cli_add') {
           var cn = text(get('name'), 80); if (!cn) fail('Escreva o nome do cliente.');
           if (c.advertisers.some(function (x) { return String(x.name || '').trim().toLowerCase() === cn.toLowerCase(); })) fail('Já existe um cliente com esse nome.');
@@ -2335,21 +2394,22 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           else if (op === 'retomar' || op === 'aprovar') { cq.status = 'ativa'; aplica(cq); }
           else if (op === 'recusar') { tiraTudo(cq); cq.status = 'recusada'; cq.motivo = text(get('motivo'), 200); }
           else if (op === 'tirar') { tiraTudo(cq); cq.status = 'encerrada'; cq.encerrada = now(); }
-          else if (op === 'excluir') { tiraTudo(cq); c.campanhas = c.campanhas.filter(function (x) { return x !== cq; }); }
+          else if (op === 'excluir') { tiraTudo(cq); c.campanhas = c.campanhas.filter(function (x) { return x !== cq; }); cq.items = {}; var an = c.advertisers.filter(function (x) { return x.id === cq.advId; })[0]; lixPoe({ tipo: 'publicacao', nome: (cq.title || 'Publicação') + (an ? ' · ' + an.name : ''), campanha: cq }); }
           else if (op === 'renovar') { var qm = /^(\d+)([dm])$/.exec(get('mais') || '') ; if (!qm) fail('Escolha por quanto tempo renovar.'); var nd = new Date(Date.UTC(+cq.fim.slice(0, 4), +cq.fim.slice(5, 7) - 1, +cq.fim.slice(8, 10) + 1)).toISOString().slice(0, 10); cq.fim = fimDe(nd, get('mais')); if (qm[2] === 'm' && cq.meses) cq.meses += +qm[1]; else cq.meses = 0; cq.fimTs = dts(cq.fim, true); cq.renovada = now(); if (cq.status !== 'pausada' && cq.status !== 'pendente') { cq.status = 'ativa'; aplica(cq); } }
           else if (op === 'nao_renovar') cq.naoRenovar = true;
           else fail('Ação inválida.');
-          save(); refresh(); return out({ msg: { pausar: 'Publicação pausada: saiu do ar.', retomar: 'Publicação de volta ao ar.', aprovar: 'Aprovada e publicada.', recusar: 'Publicação recusada.', tirar: 'Publicação tirada do ar.', excluir: 'Publicação apagada.', renovar: 'Renovada até ' + (cq.fim || '').split('-').reverse().join('/') + '.', nao_renovar: 'Combinado: sai do ar sozinha no vencimento.' }[op] });
+          save(); refresh(); return out({ msg: { pausar: 'Publicação pausada: saiu do ar.', retomar: 'Publicação de volta ao ar.', aprovar: 'Aprovada e publicada.', recusar: 'Publicação recusada.', tirar: 'Publicação tirada do ar.', excluir: 'Publicação enviada para a lixeira (fica 30 dias).', renovar: 'Renovada até ' + (cq.fim || '').split('-').reverse().join('/') + '.', nao_renovar: 'Combinado: sai do ar sozinha no vencimento.' }[op] });
         }
         // camp_save
         var cp = get('id') ? acha(get('id')) : null; if (get('id') && !cp) fail('Publicação não encontrada.');
         var advId = get('advId');
         if (advId === '__novo') { var nn = text(get('novoNome'), 80); if (!nn) fail('Escreva o nome do cliente novo.'); var na = { id: id(), created: now(), name: nn, phone: text(get('novoFone'), 30), email: text(get('novoEmail'), 80), address: text(get('novoEnd'), 160), espacos: [] }; c.advertisers.unshift(na); advId = na.id; }
         if (!c.advertisers.some(function (x) { return x.id === advId; })) fail('Escolha o cliente.');
+        var ctA = ctrAtivo(advId); if (!cp && !ctA) fail('Este cliente ainda não tem contrato ativo. Faça o contrato na aba 2 · Contrato.');
         var esp = []; try { esp = JSON.parse(get('spaces') || '[]'); } catch (e) {} esp = esp.filter(function (k) { return CM_ESP.indexOf(k) > -1; });
         if (!esp.length) fail('Marque pelo menos um espaço comercial.');
         var ini = String(get('ini') || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(ini)) fail('Escolha a data de início.');
-        var dur = /^(\d+)([dm])$/.test(get('dur') || '') ? get('dur') : '1m';
+        var dur = /^(\d+)([dm])$/.test(get('dur') || '') || /^ate:\d{4}-\d{2}-\d{2}$/.test(get('dur') || '') ? get('dur') : '1m';
         var cf = get('file'), soMat = esp.every(function (k) { return k === 'materia' || k === 'prog'; });
         var jobsC = (cf && cf.size && /^video\//.test(cf.type || '') && (esp.indexOf('st_studio') > -1 || esp.indexOf('st_lp') > -1) ? vidSeg(cf) : Promise.resolve(0)).then(function (sec) {
           if (sec > 182) fail('O vídeo tem ' + Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s. Nos stories da landing page o máximo é 3 minutos.');
@@ -2360,7 +2420,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
           if (!cp.file && !soMat) { if (novo) c.campanhas.shift(); fail('Envie o vídeo ou a foto do cliente.'); }
           cp.advId = advId; cp.title = text(get('title'), 80); cp.caption = text(get('caption'), 160); cp.ori = get('ori') === 'v' ? 'v' : 'h';
           stBotoes(cp, get);
-          cp.spaces = esp; cp.ini = ini; cp.dur = dur; cp.fim = fimDe(ini, dur); cp.iniTs = dts(ini); cp.fimTs = dts(cp.fim, true); cp.meses = /m$/.test(dur) ? parseInt(dur, 10) : 0;
+          cp.spaces = esp; cp.ini = ini; cp.dur = dur; cp.fim = /^ate:/.test(dur) ? dur.slice(4) : fimDe(ini, dur); if (cp.fim < ini) fail('A data final ficou antes do início.'); cp.ateFimCtr = /^ate:/.test(dur); if (ctA) cp.ctrNum = ctA.numero; cp.iniTs = dts(ini); cp.fimTs = dts(cp.fim, true); cp.meses = /m$/.test(dur) ? parseInt(dur, 10) : 0;
           cp.mtTitle = text(get('mtTitle'), 140); cp.mtDesc = text(get('mtDesc'), 300); cp.mtBody = String(get('mtBody') || '').slice(0, 20000); cp.mtEd = text(get('mtEd'), 30) || 'cidade';
           if (esp.indexOf('materia') > -1 && (!cp.mtTitle || cp.mtBody.trim().length < 80)) fail('Matéria publicitária: escreva o título e o texto da matéria (pelo menos algumas linhas).');
           cp.autor = text(get('autor'), 60); cp.upd = now(); delete cp.naoRenovar;
@@ -3011,7 +3071,7 @@ window.TVS_MEDIA = {"ad2": "/img/seed/ad2.jpg", "bumper": "/img/seed/bumper.mp4"
 (function () {
   var site = document.getElementById('site'), adm = document.getElementById('adm');
   var bS = document.getElementById('dsSite'), bA = document.getElementById('dsAdm');
-  var PAINEL_V = '5f06c99678', PAINEL_CSS_V = '5361eac72a', painelSt = 0, painelCb = [];
+  var PAINEL_V = 'bc2e1e9610', PAINEL_CSS_V = '55b7c2c07d', painelSt = 0, painelCb = [];
   /* o código do painel fica em painel.js e só é baixado quando alguém abre o Painel (o leitor do site não paga esse peso).
      Ao mudar painel.js, rode: python3 tools/painel_ver.py (atualiza a versão abaixo para o celular baixar o arquivo novo). */
   function painelLoad(cb) {
