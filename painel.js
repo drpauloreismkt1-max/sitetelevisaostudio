@@ -1008,7 +1008,8 @@ window.TVS_PANEL_START = function () {
     return '<div class="cmc-bar"><div class="cmc-prog"><i style="width:' + (p / 5 * 100) + '%"></i></div><div class="cmc-steps">' + CMC_P.map(function (n, k) { var q = k + 1; return '<button type="button" data-cmc-go="' + q + '"' + (q === p ? ' aria-current="step"' : '') + (q < p ? ' class="ok"' : '') + '><span>' + (q < p ? '✓' : q) + '</span><small>' + n + '</small></button>'; }).join('') + '</div><p class="cmc-tit">Passo ' + p + ' de 5 · <b>' + CMC_P[p - 1] + '</b></p></div>';
   }
   function cmcNav(p) {
-    return '<div class="cmc-nav">' + (p > 1 ? '<button type="button" class="btn btn-ghost" data-cmc-back>← Voltar</button>' : '<button type="button" class="btn btn-ghost" data-cmc-go="lista">← Contratos</button>') + (p < 5 ? '<button type="button" class="btn btn-primary" data-cmc-next>Continuar →</button>' : '') + '</div>';
+    return '<div class="cmc-nav">' + (p > 1 ? '<button type="button" class="btn btn-ghost" data-cmc-back>← Voltar</button>' : '<button type="button" class="btn btn-ghost" data-cmc-go="lista">← Contratos</button>') + (p < 5 ? '<button type="button" class="btn btn-primary" data-cmc-next>Continuar →</button>' : '') + '</div>' +
+      (cmCtrSalvo() ? '' : '<button type="button" class="cmc-cancel" data-cmc-cancel>' + (ST.ctrSnap ? '✕ Cancelar as alterações' : '✕ Cancelar este contrato') + '</button>');
   }
   function cmcLista() {
     var L = (ST.content.contratos || []).filter(function (x) { return x.tipo !== 'podcast'; }).slice().sort(function (a, b) { return (b.criado || 0) - (a.criado || 0); }), hoje = ctToday();
@@ -1264,6 +1265,13 @@ window.TVS_PANEL_START = function () {
     submitBtn(f, api(fd).then(function (j) { if (d.fileTmp) try { URL.revokeObjectURL(d.fileTmp); } catch (er) {} ST.cm.d = null; ST.cm.v = 'inicio'; toast(j.msg || 'Publicado.'); render(); window.scrollTo(0, 0); return j; }));
   });
   document.addEventListener('click', function (e) {
+    var cx = e.target.closest && e.target.closest('[data-cmc-cancel]');
+    if (cx) {
+      var ed = !!ST.ctrSnap;
+      if (!window.confirm(ed ? 'Cancelar as alterações? O contrato salvo continua como estava.' : 'Cancelar este contrato? O que foi preenchido será apagado e o senhor pode começar de novo quando quiser.')) return;
+      pkDraft().contrato = null; ST.ctrSnap = ''; CTR_WA = null; ST.pkDirty = false; ST.cm.cs = 'lista'; render(); window.scrollTo(0, 0);
+      toast(ed ? 'Alterações canceladas.' : 'Contrato cancelado. Quando quiser, toque em “+ Novo contrato”.'); return;
+    }
     var cc = e.target.closest && e.target.closest('[data-cmc-go],[data-cmc-next],[data-cmc-back],[data-cmc-cli],[data-cmc-modo],[data-cmc-pg],[data-cmc-ver],[data-cmc-cfgsave],[data-cmc-cadastrar]');
     if (cc) {
       var Dc = ctrD(), cur = +ST.cm.cs || 0, vai = function (x) { ST.cm.cs = x; render(); window.scrollTo(0, 0); };

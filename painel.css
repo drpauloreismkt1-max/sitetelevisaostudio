@@ -1534,3 +1534,4 @@ li.open .tvh-ch{transform:rotate(90deg)}
 .cmc-ver{width:100%;margin-top:12px}
 .cmc-top2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:6px 0 10px}.cmc-top2 h2{margin:0;font-size:17px}
 .cmc-li-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.cm-st.ok{color:#19c37d}.cm-st.agen{color:#6cb4ff}.cm-st.off{color:var(--muted)}
+.cmc-cancel{display:block;width:100%;margin:-16px 0 30px;padding:13px;border-radius:14px;border:1px solid rgba(255,80,80,.45);background:rgba(255,61,61,.08);color:#ff8a7a;font:700 15px/1 var(--body,inherit);cursor:pointer}
