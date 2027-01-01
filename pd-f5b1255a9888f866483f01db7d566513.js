@@ -4461,7 +4461,7 @@ window.TVS_PANEL_START = function () {
     if (!(window.TVS_SRV && window.TVS_SRV.on())) return;
     PST_DEPS.forEach(function (d) { kitLoad(d, force); });
     if (PST.busy || (PST.d && !force)) return; PST.busy = true;
-    window.TVS_SRV.req('post_get', {}).then(function (j) { PST.busy = false; if (j.ok) { PST.d = j.feitos || {}; PST.err = ''; } else PST.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'postagens') render(); }).catch(function () { PST.busy = false; PST.err = 'Sem conexão com o servidor.'; });
+    window.TVS_SRV.req('post_get', {}).then(function (j) { PST.busy = false; if (j.ok) { PST.d = j.feitos || {}; PST.ex = j.especiais || []; PST.err = ''; } else PST.err = j.error || 'Não foi possível carregar.'; if (ST.tab === 'postagens') render(); }).catch(function () { PST.busy = false; PST.err = 'Sem conexão com o servidor.'; });
   }
   function renderPostagens() {
     pstLoad();
@@ -4477,6 +4477,14 @@ window.TVS_PANEL_START = function () {
     var h = pstHora(), agora = PST.dia === 0 ? (h < 8 ? 'manha' : h < 13 ? 'tarde' : h < 19 ? 'noite' : '') : PST.dia === -1 && h >= 19 ? 'manha' : '';
     var vis = turnos.filter(function (t) { return PST.quem === 'todos' || t.p === PST.quem; });
     vis.forEach(function (t) { t.slots.forEach(function (s) { tot++; if (s.x && feitos[s.x.pub.id]) ok++; }); });
+    var esp = (PST.ex || []).filter(function (e) { return e.dia === dia && (PST.quem === 'todos' || e.quem === PST.quem); }); esp.forEach(function (e) { tot++; if (feitos[e.id]) ok++; });
+    var espHtml = esp.map(function (e) {
+      var f = feitos[e.id], t = esc(e.titulo), nome = e.quem === 'catarina' ? 'Catarina' : 'Paulo Salomão';
+      return '<section class="pst-turno pst-esp"><header><span class="pst-ic">⭐</span><div><h2>' + esc(e.hora || '') + ' · Post especial</h2><small>' + t + '</small></div><span class="pst-pes"><i>' + (e.quem === 'catarina' ? 'C' : 'PS') + '</i>' + nome + '</span></header>' +
+        '<div class="pst-slot' + (f ? ' feito' : '') + '" style="--c:#ffb300"><span class="pst-dep" style="background:#ffb300">POST ESPECIAL</span><div class="kit-c"><img src="' + esc(e.file) + '" alt="" style="width:100%;max-width:420px;display:block;margin:10px auto;border-radius:12px">' + (e.nota ? '<p class="muted" style="font-size:13px">📌 ' + esc(e.nota) + '</p>' : '') +
+        '<div class="kit-acts"><a class="btn btn-primary" href="' + esc(e.file) + '" download>Salvar no celular</a><button class="btn btn-ghost" type="button" data-pst-leg="' + esc(e.id) + '">Copiar legenda</button></div><div class="kit-leg">' + esc(e.legenda) + '</div>' +
+        '<div class="pst-st' + (f ? ' ok' : '') + '">' + (f ? '<span>✓ Postado' + (f.by ? ' por ' + esc(f.by) : '') + '</span><button type="button" class="btn btn-ghost" data-pst-mark="' + esc(e.id) + '" data-on="0" data-t="' + t + '">Desfazer</button>' : '<button type="button" class="btn btn-primary pst-go" data-pst-mark="' + esc(e.id) + '" data-on="1" data-t="' + t + '">Marcar como postado</button>') + '</div></div></div></section>';
+    }).join('');
     var extras = []; PST_DEPS.forEach(function (d) { porDep[d].slice(usado[d] || 0).forEach(function (x) { extras.push(x); }); });
     var pct = tot ? Math.round(ok / tot * 100) : 0, R = 34, C = 2 * Math.PI * R;
     var chip = function (k, n) { return '<button type="button" class="pst-chip' + (PST.quem === k ? ' on' : '') + '" data-pst-quem="' + k + '">' + n + '</button>'; };
@@ -4496,6 +4504,7 @@ window.TVS_PANEL_START = function () {
       '<div class="pst-ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="' + R + '" class="bg"/><circle cx="40" cy="40" r="' + R + '" class="fg" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct / 100)).toFixed(1) + '"/></svg><b>' + ok + '<small>/' + tot + '</small></b><span>postados</span></div></section>' +
       (dono || !eu ? '<div class="pst-who">' + chip('todos', 'Todos') + chip('salom', 'Paulo Salomão') + chip('catarina', 'Catarina') + '</div>' : '') +
       (!srvOn ? '<span class="rd-flag">Prévia: os kits aparecem quando o painel está ligado ao servidor.</span>' : PST.err ? '<span class="rd-flag">' + esc(PST.err) + '</span>' : carregando ? '<p class="muted">Carregando os kits…</p>' : '') +
+      (espHtml ? '<div class="pst-grid" style="margin-bottom:16px">' + espHtml + '</div>' : '') +
       '<div class="pst-grid">' + vis.map(function (t) {
         var n = t.slots.length, d = t.slots.filter(function (s) { return s.x && feitos[s.x.pub.id]; }).length, atual = agora && t.k.indexOf(agora) === 0;
         return '<section class="pst-turno' + (atual ? ' agora' : '') + '"><header><span class="pst-ic">' + t.ic + '</span><div><h2>' + t.n + (atual ? ' <em>AGORA</em>' : '') + '</h2><small>' + t.h + ' · ' + t.deps.map(function (dq) { return dq[1] + ' ' + esc((KITCFG[dq[0]] || KITCFG.pr)[1]); }).join(' · ') + '</small></div>' +
@@ -4510,6 +4519,7 @@ window.TVS_PANEL_START = function () {
     var q = e.target.closest && e.target.closest('[data-pst-quem]'); if (q) { PST.quem = q.getAttribute('data-pst-quem'); render(); return; }
     var dd = e.target.closest && e.target.closest('[data-pst-dia]'); if (dd) { PST.dia = +dd.getAttribute('data-pst-dia'); render(); return; }
     if (e.target.closest && e.target.closest('[data-pst-extras]')) { PST.extras = !PST.extras; render(); return; }
+    var lg = e.target.closest && e.target.closest('[data-pst-leg]'); if (lg) { var ee = (PST.ex || []).filter(function (x) { return x.id === lg.getAttribute('data-pst-leg'); })[0]; if (ee) kitCopy(ee.legenda); return; }
     var m = e.target.closest && e.target.closest('[data-pst-mark]');
     if (m) {
       if (!(window.TVS_SRV && window.TVS_SRV.on())) { toast('Disponível quando o painel está ligado ao servidor.', true); return; }

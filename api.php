@@ -2210,8 +2210,18 @@ switch ($a) {
     if (!$ok) fail('Conteúdo não encontrado.');
     out(['ok' => true, 'file' => $novo]);
 
-  case 'post_get': // Cronograma de postagens: o que já foi postado nas redes (por matéria)
-    me(); $P = rd('postagens') ?: []; out(['ok' => true, 'feitos' => $P]);
+  case 'post_get': // Cronograma de postagens: o que já foi postado nas redes (por matéria) e os posts especiais agendados
+    me(); $P = rd('postagens') ?: []; out(['ok' => true, 'feitos' => $P, 'especiais' => rd('postextra') ?: []]);
+  case 'post_extra_set': // post especial no cronograma (ex.: arte da grade), criado pelos agentes a pedido do dono
+    $k = (string)($_SERVER['HTTP_X_TVS_AGENT'] ?? $_POST['agent_key'] ?? '');
+    if ($k === '' || !hash_equals(AGENT_KEY_HASH, hash('sha256', $k))) { usleep(300000); fail('Chave dos agentes inválida.', 401); }
+    $in = json_decode((string)($_POST['data'] ?? file_get_contents('php://input')), true); if (!is_array($in)) fail('Envie os dados em JSON.');
+    $e = ['id' => preg_replace('/[^a-f0-9]/', '', (string)($in['id'] ?? '')) ?: bin2hex(random_bytes(6)), 'dia' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['dia'] ?? '')) ? $in['dia'] : '', 'hora' => preg_replace('/[^0-9h:]/', '', (string)($in['hora'] ?? '')),
+      'quem' => in_array($in['quem'] ?? '', ['salom', 'catarina'], true) ? $in['quem'] : 'salom', 'titulo' => smTxt($in['titulo'] ?? '', 100), 'file' => preg_match('~^(midia|uploads)/[a-zA-Z0-9/_.-]{3,120}\.(png|jpe?g|webp|mp4)$~', (string)($in['file'] ?? '')) ? $in['file'] : '',
+      'legenda' => mb_substr(trim(strip_tags((string)($in['legenda'] ?? ''))), 0, 1500), 'nota' => smTxt($in['nota'] ?? '', 200)];
+    if ($e['dia'] === '' || $e['titulo'] === '' || $e['file'] === '' || !is_file(__DIR__ . '/' . $e['file'])) fail('Faltam dia, título ou arquivo válido.');
+    locked(function () use ($e) { $L = array_values(array_filter(rd('postextra') ?: [], fn($x) => $x['id'] !== $e['id'] && ($x['dia'] ?? '') >= date('Y-m-d', time() - 20 * 86400))); $L[] = $e; wr('postextra', $L); });
+    out(['ok' => true, 'id' => $e['id']]);
   case 'post_mark':
     $u = me(); $nid = preg_replace('/[^a-f0-9]/', '', p('nid', 20)); if ($nid === '') fail('Matéria inválida.');
     $on = p('on', 1) === '1';
