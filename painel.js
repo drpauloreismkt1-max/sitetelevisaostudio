@@ -3871,7 +3871,7 @@ window.TVS_PANEL_START = function () {
           '<div class="t"><b>' + esc(pub ? pub.title : x.title) + '</b><small>' + prWhen(x.at) + ' · ' + (x.kit.telas.length + 2) + ' telas</small>' + (pub ? '<span class="kit-st ok">Matéria no ar</span>' : '<span class="kit-st wt">Matéria ainda não publicada</span>') + (x.auto ? ' <span class="kit-st wt">Kit automático</span>' : '') +
           '<p class="kit-g"><em>Gancho:</em> ' + esc(x.kit.gancho) + '</p></div></div>' +
           '<div class="kit-acts"><button class="btn ' + (open ? 'btn-ghost' : 'btn-primary') + '" type="button" data-kit-open="' + esc(k) + '">' + (open ? 'Fechar kit' : 'Abrir kit') + '</button>' + (pub ? '<a class="btn btn-ghost" href="' + esc(pub.url) + '" target="_blank" rel="noopener">Ver a matéria</a>' : '') + '</div>' +
-          (open ? '<div class="kit-view">' + (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-kit-share="' + esc(k) + '">Salvar no celular</button><button class="btn btn-ghost" type="button" data-kit-copy="' + esc(k) + '">Copiar legenda</button>' + (pub ? '<button class="btn btn-ghost" type="button" data-kit-link="' + esc(pub.url) + '">Copiar link da matéria</button>' : '') + '</div>' +
+          (open ? '<div class="kit-view"><div class="kit-est"><span>Capa:</span>' + ['A', 'B', 'C'].map(function (e) { var cur = KITSTY[k] || KIT_EST[x.dep] || 'A'; return '<button type="button" class="pst-chip' + (cur === e ? ' on' : '') + '" data-kit-est="' + esc(k) + '|' + e + '">' + KIT_ESTN[e] + '</button>'; }).join('') + '</div>' + (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-kit-share="' + esc(k) + '">Salvar no celular</button><button class="btn btn-ghost" type="button" data-kit-copy="' + esc(k) + '">Copiar legenda</button>' + (pub ? '<button class="btn btn-ghost" type="button" data-kit-link="' + esc(pub.url) + '">Copiar link da matéria</button>' : '') + '</div>' +
             '<div class="kit-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + ' do kit"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tela-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' +
             '<div class="kit-leg">' + esc(kitLegenda(x)) + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram com o link da matéria, logo abaixo da seta.</p>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') + '</div>' : '') +
           (extra || '') + '</article>';
@@ -3896,8 +3896,9 @@ window.TVS_PANEL_START = function () {
   function kitWrap(c, txt, maxW) { var words = String(txt || '').split(/\s+/), lines = [], cur = ''; words.forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur); return lines; }
   function kitFit(c, txt, maxW, maxLines, size, min, weight) { var f; for (var sz = size; sz >= min; sz -= 4) { c.font = weight + ' ' + sz + 'px Manrope, sans-serif'; f = kitWrap(c, txt, maxW); if (f.length <= maxLines) return { sz: sz, lines: f }; } return { sz: min, lines: f.slice(0, maxLines) }; }
   function kitRR(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  var KITSTY = {}, KIT_EST = { fm: 'B', sj: 'B', cul: 'B', rd: 'C', bm: 'C', sb: 'A', dm2: 'A', pr: 'A' }, KIT_ESTN = { A: 'A · Faixa', B: 'B · TV', C: 'C · Telejornal' };
   function kitMake(x) {
-    var W = 1080, H = 1920, dep = x.dep, KC = KITCFG[dep] || KITCFG.pr, accent = KC[0], depName = KC[1];
+    var W = 1080, H = 1920, dep = x.dep, KC = KITCFG[dep] || KITCFG.pr, accent = KC[0], depName = KC[1]; var est = KITSTY[kitKey(x)] || KIT_EST[dep] || 'A';
     var telas = [{ k: 'capa' }].concat(x.kit.telas.map(function (t) { return { k: 'meio', t: t }; })).concat([{ k: 'fim' }]), total = telas.length;
     var fonts = document.fonts && document.fonts.load ? Promise.all(['800 80px Manrope', '400 50px Manrope', '700 50px Manrope', '32px Michroma'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
     return Promise.all([fonts, kitImgLoad((window.TVS_IMG && window.TVS_IMG.symbol) || ''), kitImgLoad(x.pub && x.pub.file ? x.pub.file : '')]).then(function (r) {
@@ -3910,22 +3911,47 @@ window.TVS_PANEL_START = function () {
         // barrinhas de progresso dos stories
         var bw = (W - 144 - (total - 1) * 10) / total;
         for (var i = 0; i < total; i++) { c.fillStyle = i <= idx ? '#ffffff' : 'rgba(255,255,255,.28)'; kitRR(c, 72 + i * (bw + 10), 44, bw, 8, 4); c.fill(); }
+        // cabeçalho (a capa tem o seu próprio, dentro da área que aparece no grid do perfil)
+        if (T.k !== 'capa') {
         // cabeçalho
         if (logo) c.drawImage(logo, 72, 92, 92, 92);
         c.fillStyle = '#fff'; c.font = '30px Michroma, sans-serif'; c.textBaseline = 'middle'; c.fillText('Televisão', 184, 122); c.font = '40px Michroma, sans-serif'; c.fillText('Studio', 184, 162);
         c.font = '800 32px Manrope, sans-serif'; var pw = c.measureText(depName).width + 56; c.fillStyle = accent; kitRR(c, W - 72 - pw, 106, pw, 64, 32); c.fill(); c.fillStyle = '#fff'; c.fillText(depName, W - 72 - pw + 28, 139);
+        }
         c.textBaseline = 'alphabetic';
         if (T.k === 'capa') {
-          var iy = 240, ih = cover ? Math.min(720, Math.round((W - 144) * cover.height / cover.width)) : 560;
-          c.save(); kitRR(c, 72, iy, W - 144, ih, 40); c.clip();
-          if (cover) { var sc = Math.max((W - 144) / cover.width, ih / cover.height), cw = cover.width * sc, ch = cover.height * sc; c.drawImage(cover, 72 + (W - 144 - cw) / 2, iy + (ih - ch) / 2, cw, ch); }
-          else { var gg = c.createLinearGradient(72, iy, W - 72, iy + ih); gg.addColorStop(0, '#ffb300'); gg.addColorStop(.5, '#ff7a00'); gg.addColorStop(1, '#ff3d00'); c.fillStyle = gg; c.fillRect(72, iy, W - 144, ih); }
-          c.restore();
-          var f1 = kitFit(c, x.kit.gancho, W - 144, 5, 92, 60, 800), y = iy + ih + 110 + f1.sz * .4;
-          c.fillStyle = '#fff'; f1.lines.forEach(function (l) { c.fillText(l, 72, y); y += f1.sz * 1.12; });
-          var gb = c.createLinearGradient(72, 0, 400, 0); gb.addColorStop(0, '#ffb300'); gb.addColorStop(1, '#ff3d00'); c.fillStyle = gb; c.fillRect(72, y - f1.sz * .55, 160, 10);
-          if (x.kit.apoio && y < 1500) { var f2 = kitFit(c, x.kit.apoio, W - 144, 2, 48, 38, 400); y += 30; c.fillStyle = '#c9cbd1'; f2.lines.forEach(function (l) { if (y + f2.sz < 1660) c.fillText(l, 72, y + f2.sz); y += f2.sz * 1.3; }); }
-          c.font = '700 40px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('Toque para continuar  ›', 72, 1740);
+          var brand = function (bx, by, bs) { if (logo) c.drawImage(logo, bx, by, bs, bs); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = Math.round(bs * .27) + 'px Michroma, sans-serif'; c.fillText('Televisão', bx + bs + 16, by + bs * .33); c.font = Math.round(bs * .37) + 'px Michroma, sans-serif'; c.fillText('Studio', bx + bs + 16, by + bs * .73); c.textBaseline = 'alphabetic'; };
+          var tit = x.kit.gancho, sub = x.kit.apoio || '', yA;
+          if (est === 'B') { // Tela de TV: título dentro da moldura da TV da marca
+            c.strokeStyle = '#c9cbd1'; c.lineWidth = 12; c.lineCap = 'round'; c.beginPath(); c.moveTo(430, 330); c.lineTo(350, 250); c.moveTo(650, 330); c.lineTo(730, 250); c.stroke(); c.lineCap = 'butt';
+            c.fillStyle = '#e8e9ee'; [[350, 250], [730, 250]].forEach(function (pt) { c.beginPath(); c.arc(pt[0], pt[1], 20, 0, 7); c.fill(); });
+            var gr = c.createLinearGradient(60, 0, W - 60, 0); gr.addColorStop(0, '#ffb300'); gr.addColorStop(.48, '#ff3d00'); gr.addColorStop(.52, '#c9cbd1'); gr.addColorStop(1, '#f4f4f6');
+            c.fillStyle = gr; kitRR(c, 60, 340, W - 120, 1200, 80); c.fill(); c.fillStyle = '#0b0b10'; kitRR(c, 96, 376, W - 192, 1128, 56); c.fill();
+            var g3 = c.createRadialGradient(W / 2, 1500, 0, W / 2, 1500, 900); g3.addColorStop(0, KC[2]); g3.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g3; kitRR(c, 96, 376, W - 192, 1128, 56); c.fill();
+            c.font = '800 44px Manrope, sans-serif'; var pwB = c.measureText(depName.toUpperCase()).width + 60; c.fillStyle = accent; kitRR(c, 150, 430, pwB, 84, 42); c.fill(); c.fillStyle = '#000'; c.fillText(depName.toUpperCase(), 180, 488);
+            var fB = kitFit(c, tit, W - 300, 6, 96, 60, 800); yA = 610 + fB.sz; c.fillStyle = '#fff'; fB.lines.forEach(function (l) { c.fillText(l, 150, yA); yA += fB.sz * 1.1; });
+            c.fillStyle = accent; c.fillRect(150, yA - fB.sz * .45, 180, 12); yA += 36;
+            if (sub) { var sB = kitFit(c, sub, W - 300, 3, 44, 36, 400); c.fillStyle = '#c9cbd1'; sB.lines.forEach(function (l) { if (yA + sB.sz < 1460) c.fillText(l, 150, yA + sB.sz); yA += sB.sz * 1.3; }); }
+            brand(W / 2 - 190, 1578, 100);
+            c.font = '800 38px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.textAlign = 'center'; c.fillText('portaltelevisaostudio.com.br', W / 2, 1790); c.textAlign = 'left';
+          } else if (est === 'C') { // Manchete de telejornal: título enorme e tarja de TV
+            if (logo) c.drawImage(logo, W - 72 - 130, 262, 130, 130);
+            c.font = '800 40px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('TELEVISÃO STUDIO', 72, 320); c.font = '400 36px Manrope, sans-serif'; c.fillStyle = 'rgba(255,255,255,.6)'; c.fillText('Notícias de Goiás e do Brasil', 72, 372);
+            var fC = kitFit(c, tit, W - 144, 6, 110, 64, 800); yA = 560 + fC.sz; c.fillStyle = '#fff'; fC.lines.forEach(function (l) { c.fillText(l, 72, yA); yA += fC.sz * 1.08; });
+            yA += 30; if (sub) { var sC = kitFit(c, sub, W - 144, 2, 46, 36, 400); c.fillStyle = '#c9cbd1'; sC.lines.forEach(function (l) { c.fillText(l, 72, yA + sC.sz); yA += sC.sz * 1.3; }); }
+            var ly = Math.min(1440, Math.max(yA + 70, 1300)); c.font = '800 50px Manrope, sans-serif'; var dw = Math.max(560, c.measureText(depName.toUpperCase()).width + 144);
+            c.fillStyle = accent; c.fillRect(0, ly, dw, 120); c.fillStyle = '#000'; c.fillText(depName.toUpperCase(), 72, ly + 78);
+            var gC = c.createLinearGradient(dw, 0, W, 0); gC.addColorStop(0, '#f4f4f6'); gC.addColorStop(1, '#a9acb5'); c.fillStyle = gC; c.fillRect(dw, ly, W - dw, 120); c.fillStyle = '#160700'; c.font = '800 38px Manrope, sans-serif'; if (W - dw > 300) c.fillText('LEIA NO PORTAL  ›', dw + 40, ly + 74);
+            c.font = '800 40px Manrope, sans-serif'; c.fillStyle = '#fff'; c.fillText('portaltelevisaostudio.com.br', 72, 1790);
+          } else { // A · Faixa da editoria
+            brand(72, 270, 110);
+            c.fillStyle = accent; kitRR(c, 72, 430, W - 144, 110, 22); c.fill(); c.fillStyle = '#000'; c.font = '800 52px Manrope, sans-serif'; c.fillText(depName.toUpperCase(), 112, 505);
+            c.globalAlpha = .08; c.fillStyle = accent; c.font = '800 700px Manrope, sans-serif'; c.fillText(dep === 'dm2' ? '◯' : '✚', W - 520, 1500); c.globalAlpha = 1;
+            var fA = kitFit(c, tit, W - 144, 6, 104, 64, 800); yA = 660 + fA.sz; c.fillStyle = '#fff'; fA.lines.forEach(function (l) { c.fillText(l, 72, yA); yA += fA.sz * 1.1; });
+            c.fillStyle = accent; c.fillRect(72, yA - fA.sz * .45, 200, 14); yA += 40;
+            if (sub) { var sA = kitFit(c, sub, W - 144, 2, 48, 38, 400); c.fillStyle = '#c9cbd1'; sA.lines.forEach(function (l) { if (yA + sA.sz < 1560) c.fillText(l, 72, yA + sA.sz); yA += sA.sz * 1.3; }); }
+            c.font = '800 40px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('portaltelevisaostudio.com.br', 72, 1790);
+          }
         } else if (T.k === 'meio') {
           var n = idx; c.fillStyle = '#ff7a00'; c.beginPath(); c.arc(132, 380, 60, 0, 7); c.fill(); c.fillStyle = '#160700'; c.font = '800 64px Manrope, sans-serif'; c.textAlign = 'center'; c.fillText(String(n), 132, 403); c.textAlign = 'left';
           var y2 = 540;
@@ -3942,7 +3968,9 @@ window.TVS_PANEL_START = function () {
           y3 += bh + 60; c.font = '800 44px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('portaltelevisaostudio.com.br', 72, y3 + 44);
           c.font = '800 64px Manrope, sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; var ty = Math.min(1150, y3 + 44 + 160); c.fillText('Toque no link', W / 2, ty); c.font = '800 110px Manrope, sans-serif'; c.fillStyle = '#ff7a00'; c.fillText('↓', W / 2, ty + 130); c.textAlign = 'left';
         }
+        if (T.k !== 'capa' || dep === 'dm2' || dep === 'sb' || dep === 'pr') {
         c.font = '400 28px Manrope, sans-serif'; c.fillStyle = 'rgba(255,255,255,.55)'; c.fillText(dep === 'dm2' || dep === 'sb' ? 'Conteúdo informativo. Não substitui a consulta médica.' : dep === 'pr' ? 'Conteúdo informativo. Converse com o seu médico.' : 'Televisão Studio · portaltelevisaostudio.com.br', 72, 1850);
+        }
         return cv.toDataURL('image/png');
       });
     });
@@ -3956,6 +3984,8 @@ window.TVS_PANEL_START = function () {
   }
   function kitCopy(t) { var ok = function () { toast('Copiado.'); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { prompt('Copie o texto:', t); }); else prompt('Copie o texto:', t); }
   document.addEventListener('click', function (e) {
+    var es = e.target.closest && e.target.closest('[data-kit-est]');
+    if (es) { var pp = es.getAttribute('data-kit-est').split('|'); KITSTY[pp[0]] = pp[1]; delete KITIMG[pp[0]]; kitPrep(pp[0]); render(); return; }
     var o = e.target.closest && e.target.closest('[data-kit-open]');
     if (o) { var k = o.getAttribute('data-kit-open'); KITOPEN = KITOPEN === k ? '' : k; if (KITOPEN) kitPrep(k); render(); return; }
     var sh = e.target.closest && e.target.closest('[data-kit-share]');
