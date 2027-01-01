@@ -4470,10 +4470,15 @@ window.TVS_PANEL_START = function () {
     { k: 'noite2', n: '19h · Noite', hr: 19, h: 'postar até as 19h', ic: '🌙', p: 'catarina', pn: 'Catarina', deps: [['pr', 2], ['sb', 1]] },
     { k: 'noite3', n: '19h · STUDIO NA MÍDIA', hr: 19, h: 'postar até as 19h · vaga compartilhada', ic: '📺', p: 'ambos', pn: 'Catarina ou Paulo Salomão', ini: '👥', deps: [['sm', 1]] }
   ];
+  var PST_SAM = [
+    { k: 'sam9', n: '9h · Samuel', hr: 9, h: 'postar até as 9h · outro perfil do Instagram', ic: '📱', p: 'samuel', pn: 'Samuel', own: true, deps: [['sb', 1]] },
+    { k: 'sam13', n: '13h · Samuel', hr: 13, h: 'postar até as 13h · outro perfil do Instagram', ic: '📱', p: 'samuel', pn: 'Samuel', own: true, deps: [['dm2', 1]] },
+    { k: 'sam19', n: '19h · Samuel', hr: 19, h: 'postar até as 19h · outro perfil do Instagram', ic: '📱', p: 'samuel', pn: 'Samuel', own: true, deps: [['pr', 1]] }
+  ];
   var PST_DEPS = ['rd', 'bm', 'dm2', 'fm', 'sb', 'sj', 'pr', 'cul'];
   function pstDia(ts) { return new Date(ts * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
   function pstHora() { return +new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }) % 24; }
-  function pstEu() { var n = String(ST.account.name || ST.account.user || '').toLowerCase(); return n.indexOf('salom') > -1 ? 'salom' : n.indexOf('catarina') > -1 ? 'catarina' : ''; }
+  function pstEu() { var n = String(ST.account.name || ST.account.user || '').toLowerCase(); return n.indexOf('salom') > -1 ? 'salom' : n.indexOf('catarina') > -1 ? 'catarina' : n.indexOf('samuel') > -1 ? 'samuel' : ''; }
   function pstLoad(force) {
     if (!(window.TVS_SRV && window.TVS_SRV.on())) return;
     PST_DEPS.forEach(function (d) { kitLoad(d, force); });
@@ -4491,9 +4496,10 @@ window.TVS_PANEL_START = function () {
     smLoad(); var porDep = { sm: ((SMD.d && SMD.d.conteudos) || []).filter(function (c) { return c.dia === dia; }).map(function (c) { return { sm: c, dep: 'sm', pub: { id: c.id, created: c.at, title: 'STUDIO NA MÍDIA · ' + c.produto } }; }) }; PST_DEPS.forEach(function (d) { porDep[d] = (KITS[d].d || []).filter(function (x) { return x.pub && x.pub.id && pstDia((x.pub.created || x.at) + 18000) === dia; }).sort(function (a, b) { return (a.pub.created || a.at) - (b.pub.created || b.at); }); });
     var usado = {}, tot = 0, ok = 0;
     turnos.forEach(function (t) { t.slots = []; t.deps.forEach(function (dq) { var L = porDep[dq[0]]; usado[dq[0]] = usado[dq[0]] || 0; for (var i = 0; i < dq[1]; i++) { var x = L[usado[dq[0]]++] || null; t.slots.push({ dep: dq[0], x: x, hr: t.hr }); } }); });
+    var usoS = {}; PST_SAM.forEach(function (t0) { var t = JSON.parse(JSON.stringify(t0)); t.slots = []; t.deps.forEach(function (dq) { var L = porDep[dq[0]] || []; usoS[dq[0]] = usoS[dq[0]] || 0; for (var i = 0; i < dq[1]; i++) { var x = L[usoS[dq[0]]++] || null; t.slots.push({ dep: dq[0], x: x, hr: t.hr, key: x ? x.pub.id + 'a0' : '' }); } }); turnos.push(t); });
     var h = pstHora(), agora = PST.dia === 0 ? (h < 8 ? 'manha' : h < 13 ? 'tarde' : h < 19 ? 'noite' : '') : PST.dia === -1 && h >= 19 ? 'manha' : '';
-    var vis = turnos.filter(function (t) { return PST.quem === 'todos' || t.p === PST.quem || t.p === 'ambos'; });
-    vis.forEach(function (t) { t.slots.forEach(function (s) { tot++; if (s.x && feitos[s.x.pub.id]) ok++; }); });
+    var vis = turnos.filter(function (t) { return PST.quem === 'todos' || t.p === PST.quem || (t.p === 'ambos' && PST.quem !== 'samuel'); });
+    vis.forEach(function (t) { t.slots.forEach(function (s) { tot++; if (s.x && feitos[s.key || s.x.pub.id]) ok++; }); });
     var esp = (PST.ex || []).filter(function (e) { return e.dia === dia && (PST.quem === 'todos' || e.quem === PST.quem); }); esp.forEach(function (e) { tot++; if (feitos[e.id]) ok++; });
     var espHtml = esp.map(function (e) {
       var f = feitos[e.id], t = esc(e.titulo), nome = e.quem === 'catarina' ? 'Catarina' : 'Paulo Salomão';
@@ -4510,28 +4516,28 @@ window.TVS_PANEL_START = function () {
       var C0 = KITCFG[s.dep] || KITCFG.pr;
       if (s.dep === 'sm' && s.x) { var fsm = feitos[s.x.pub.id], tsm = esc(s.x.pub.title); return '<div class="pst-slot' + (fsm ? ' feito' : '') + '" style="--c:#ff7a00"><span class="pst-dep" style="background:#ff7a00">STUDIO NA MÍDIA</span><div class="kit-c"><b>' + esc(s.x.sm.reels.gancho) + '</b><small class="muted" style="display:block">' + esc(s.x.sm.produto) + ' · Reels, Post e Stories</small>' + smKit(s.x.sm) + '<div class="pst-st' + (fsm ? ' ok' : '') + '">' + (fsm ? '<span>✓ Postado' + (fsm.by ? ' por ' + esc(fsm.by) : '') + '</span><button type="button" class="btn btn-ghost" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="0" data-t="' + tsm + '">Desfazer</button>' : '<button type="button" class="btn btn-primary pst-go" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="1" data-t="' + tsm + '">Marcar como postado</button>') + '</div></div></div>'; }
       if (!s.x) return '<div class="pst-slot vazio" style="--c:' + C0[0] + '"><span class="pst-dep" style="background:' + C0[0] + '">' + esc(C0[1]) + '</span><p>' + (PST.dia ? 'Não houve matéria para esta vaga.' : s.dep === 'sm' ? 'O conteúdo do <b>STUDIO NA MÍDIA</b> fica pronto por volta das 10h30 e aparece aqui com o Reels, o Post e os Stories.' : 'Aguardando a próxima matéria de <b>' + esc(C0[1]) + '</b>. O kit aparece aqui sozinho quando ela for ao ar.') + '</p></div>';
-      var f = feitos[s.x.pub.id], t = esc(s.x.pub.title || s.x.title);
+      var pid = s.key || s.x.pub.id, f = feitos[pid], t = esc(s.x.pub.title || s.x.title);
       var atr = !f && s.hr && (PST.dia > 0 || (PST.dia === 0 && h >= s.hr + 1));
-      var barra = '<div class="pst-st' + (f ? ' ok' : '') + '">' + (f ? '<span>✓ Postado' + (f.by ? ' por ' + esc(f.by) : '') + ' às ' + new Date(f.at * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) + '</span><button type="button" class="btn btn-ghost" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="0" data-t="' + t + '">Desfazer</button>'
-        : (atr ? '<span class="pst-atr">⚠️ ' + (PST.dia > 0 ? 'Não foi postado' : 'Atrasado · era até as ' + s.hr + 'h') + '</span>' : '') + '<button type="button" class="btn btn-primary pst-go" data-pst-mark="' + esc(s.x.pub.id) + '" data-on="1" data-t="' + t + '">Marcar como postado</button>') + '</div>';
+      var barra = '<div class="pst-st' + (f ? ' ok' : '') + '">' + (f ? '<span>✓ Postado' + (f.by ? ' por ' + esc(f.by) : '') + ' às ' + new Date(f.at * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) + '</span><button type="button" class="btn btn-ghost" data-pst-mark="' + esc(pid) + '" data-on="0" data-t="' + t + '">Desfazer</button>'
+        : (atr ? '<span class="pst-atr">⚠️ ' + (PST.dia > 0 ? 'Não foi postado' : 'Atrasado · era até as ' + s.hr + 'h') + '</span>' : '') + '<button type="button" class="btn btn-primary pst-go" data-pst-mark="' + esc(pid) + '" data-on="1" data-t="' + t + '">Marcar como postado</button>') + '</div>';
       return '<div class="pst-slot' + (f ? ' feito' : atr ? ' atrasado' : '') + '" style="--c:' + C0[0] + '"><span class="pst-dep" style="background:' + C0[0] + '">' + esc(C0[1]) + '</span>' + kitCard(s.x, barra) + '</div>';
     };
     return '<section class="pst-hero"><div class="pst-hl"><p class="pst-kick">📲 Redes sociais · Instagram</p><h1>Cronograma de postagens</h1><p>Os kits de mídia das matérias que já estão no ar, separados por turno e por colaborador. Abra o kit, salve no celular, poste e toque em <b>Marcar como postado</b>. Os horários são referência: o kit entra assim que a matéria vai ao ar e pode ser postado antes.</p>' +
       '<div class="pst-days"><button type="button" class="pst-chip' + (PST.dia === 1 ? ' on' : '') + '" data-pst-dia="1">Ontem</button><button type="button" class="pst-chip' + (!PST.dia ? ' on' : '') + '" data-pst-dia="0">Hoje</button><button type="button" class="pst-chip' + (PST.dia === -1 ? ' on' : '') + '" data-pst-dia="-1">Amanhã</button><span class="pst-date">' + esc(dtxt) + '</span></div></div>' +
       '<div class="pst-ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="' + R + '" class="bg"/><circle cx="40" cy="40" r="' + R + '" class="fg" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct / 100)).toFixed(1) + '"/></svg><b>' + ok + '<small>/' + tot + '</small></b><span>postados</span></div></section>' +
-      (dono || !eu ? '<div class="pst-who">' + chip('todos', 'Todos') + chip('salom', 'Paulo Salomão') + chip('catarina', 'Catarina') + '</div>' : '') +
+      (dono || !eu ? '<div class="pst-who">' + chip('todos', 'Todos') + chip('salom', 'Paulo Salomão') + chip('catarina', 'Catarina') + chip('samuel', 'Samuel') + '</div>' : '') +
       (!srvOn ? '<span class="rd-flag">Prévia: os kits aparecem quando o painel está ligado ao servidor.</span>' : PST.err ? '<span class="rd-flag">' + esc(PST.err) + '</span>' : carregando ? '<p class="muted">Carregando os kits…</p>' : '') +
       musBib(false) +
       (espHtml ? '<div class="pst-grid" style="margin-bottom:16px">' + espHtml + '</div>' : '') +
       '<div class="pst-grid">' + vis.map(function (t) {
-        var n = t.slots.length, d = t.slots.filter(function (s) { return s.x && feitos[s.x.pub.id]; }).length, atual = agora && t.k.indexOf(agora) === 0;
+        var n = t.slots.length, d = t.slots.filter(function (s) { return s.x && feitos[s.key || s.x.pub.id]; }).length, atual = t.own ? (PST.dia === 0 && h < t.hr && h >= ({ 9: 0, 13: 9, 19: 13 })[t.hr]) : (agora && t.k.indexOf(agora) === 0);
         return '<section class="pst-turno' + (atual ? ' agora' : '') + '"><header><span class="pst-ic">' + t.ic + '</span><div><h2>' + t.n + (atual ? ' <em>AGORA</em>' : '') + '</h2><small>' + t.h + ' · ' + t.deps.map(function (dq) { return dq[1] + ' ' + esc((KITCFG[dq[0]] || KITCFG.pr)[1]); }).join(' · ') + '</small></div>' +
           '<span class="pst-pes"><i>' + esc(t.ini || t.pn.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</i>' + esc(t.pn) + '</span><span class="pst-cnt' + (d === n ? ' ok' : '') + '">' + d + '/' + n + '</span></header>' +
           '<div class="pst-bar"><i style="width:' + (n ? Math.round(d / n * 100) : 0) + '%"></i></div>' +
           t.slots.map(slotHtml).join('') + '</section>';
       }).join('') + '</div>' +
       (extras.length ? '<section class="pst-extra"><button type="button" class="btn btn-ghost" data-pst-extras>' + (PST.extras ? 'Esconder' : 'Ver') + ' matérias extras do dia (' + extras.length + ')</button>' + (PST.extras ? '<p class="muted">Matérias que passaram da cota do cronograma. Postar é opcional.</p>' + extras.map(function (x) { return slotHtml({ dep: x.dep, x: x }); }).join('') : '') + '</section>' : '') +
-      '<p class="muted pst-nota">Horários: 8h — Paulo Salomão (Redação 3, Brasília e Mundo 2). 13h — Catarina (DM2 em foco 2, Famosos & TV 3, Saúde & Bem-estar 2; às sextas, + Agenda Cultural 1). 19h — Paulo Salomão (Redação 2, Brasília e Mundo 1, Sertanejo 3) e Catarina (Dr. Paulo Reis 2, Saúde & Bem-estar 1). STUDIO NA MÍDIA às 19h é uma vaga compartilhada: quem postar primeiro marca, e a vaga fica feita para os dois. O dia do cronograma vai das 19h do dia anterior até as 19h: as matérias da noite e da madrugada abastecem o post das 8h, as da manhã o das 13h e as da tarde o das 19h. Cada matéria publicada vira um post.</p>';
+      '<p class="muted pst-nota">Horários: 8h — Paulo Salomão (Redação 3, Brasília e Mundo 2). 13h — Catarina (DM2 em foco 2, Famosos & TV 3, Saúde & Bem-estar 2; às sextas, + Agenda Cultural 1). 19h — Paulo Salomão (Redação 2, Brasília e Mundo 1, Sertanejo 3) e Catarina (Dr. Paulo Reis 2, Saúde & Bem-estar 1). STUDIO NA MÍDIA às 19h é uma vaga compartilhada: quem postar primeiro marca, e a vaga fica feita para os dois. O dia do cronograma vai das 19h do dia anterior até as 19h: as matérias da noite e da madrugada abastecem o post das 8h, as da manhã o das 13h e as da tarde o das 19h. Cada matéria publicada vira um post. Samuel (outro perfil do Instagram): 9h Saúde & Bem-estar, 13h DM2 em foco e 19h Dr. Paulo Reis, com as mesmas matérias e marcação própria.</p>';
   }
   document.addEventListener('click', function (e) {
     var q = e.target.closest && e.target.closest('[data-pst-quem]'); if (q) { PST.quem = q.getAttribute('data-pst-quem'); render(); return; }
