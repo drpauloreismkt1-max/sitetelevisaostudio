@@ -125,6 +125,27 @@ section{padding:64px 0}
 .car-m .car-pl i{width:0;height:0;border-left:11px solid #160700;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
 .car-c b{display:block;margin-top:10px;font-weight:700;font-size:15px;line-height:1.25}
 .car-c small{display:block;margin-top:3px;color:var(--muted);font-size:13px;line-height:1.3}
+/* GALERIA DE FOTOS (editada na aba Pacotes do painel): fotos verticais e horizontais inteiras, com a própria foto desfocada preenchendo o fundo */
+#galeria{padding-top:40px}.gal-hd{text-align:center}.gal-hd .h2{text-transform:uppercase}
+.gal{position:relative;margin-top:22px;border-radius:22px;overflow:hidden;background:#0a0a0b;border:1px solid var(--line);aspect-ratio:1/1;box-shadow:0 24px 60px -30px rgba(255,122,0,.35)}
+@media(min-width:720px){.gal{aspect-ratio:16/9}}
+.gal-st{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.gal-st::-webkit-scrollbar{display:none}
+.gal-s{position:relative;flex:0 0 100%;width:100%;height:100%;margin:0;scroll-snap-align:center;scroll-snap-stop:always;overflow:hidden;cursor:zoom-in}
+.gal-bg{position:absolute;inset:-6%;width:112%;height:112%;max-width:none;object-fit:cover;filter:blur(24px) brightness(.42) saturate(1.2);transform:translateZ(0)}
+.gal-im{position:relative;width:100%;height:100%;object-fit:contain}
+.gal-cap{position:absolute;left:0;right:0;bottom:0;padding:40px 18px 16px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78));font-weight:700;font-size:14px;line-height:1.3;pointer-events:none}
+.gal-nv{position:absolute;top:50%;z-index:3;width:42px;height:42px;margin-top:-21px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.5);color:#fff;font-size:24px;line-height:1;display:grid;place-items:center;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:background .2s}
+.gal-nv:hover,.gal-nv:focus-visible{background:var(--o2);color:#160700;border-color:transparent}
+.gal-p{left:10px}.gal-n{right:10px}
+.gal-ct{position:absolute;top:12px;right:12px;z-index:3;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.6);font-size:12px;font-weight:800;letter-spacing:.04em;pointer-events:none}
+.gal-x{display:none;position:absolute;z-index:4;top:max(14px,env(safe-area-inset-top));left:14px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);color:#fff;font-size:18px;cursor:pointer}
+.gal-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:16px}
+.gal-dots button{width:8px;height:8px;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.25);cursor:pointer;transition:width .25s,background .25s}
+.gal-dots button.on{width:22px;background:var(--orange)}
+.gal.fs{position:fixed;inset:0;z-index:90;margin:0;border:0;border-radius:0;aspect-ratio:auto;background:#000;box-shadow:none}
+.gal.fs .gal-s{cursor:default}.gal.fs .gal-bg{display:none}.gal.fs .gal-x{display:block}.gal.fs .gal-ct{top:max(14px,env(safe-area-inset-top))}
+body.gal-lock{overflow:hidden}
 .car-ad .car-m{background:var(--orange);border:0;display:grid;place-items:center;text-align:center;padding:18px}
 .car-ad .car-m span{font:400 clamp(18px,4.6vw,24px)/1.25 var(--display);color:#160700}
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 10px;margin:24px -20px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
@@ -228,6 +249,18 @@ html{overflow-x:hidden}
 <section id="lpstories" style="display:none" aria-label="Stories da Televisão Studio"><div class="wrap">
   <div class="sts-bar" id="stsBar"></div>
   <div class="sts-ad"><span><b>Anuncie nos Stories</b><small>Sua marca aqui, para quem visita a Televisão Studio</small></span><a class="btn btn-o sts-go" href="#orcamento" data-sts-ad>Quero anunciar</a></div>
+</div></section>
+
+<section id="galeria" style="display:none" aria-label="Galeria de fotos do estúdio"><div class="wrap">
+  <div class="gal-hd"><p class="eyebrow reveal">Conheça o espaço</p><h2 class="h2 reveal">GALERIA DE FOTOS</h2></div>
+  <div class="gal" id="galBox" role="region" aria-roledescription="carrossel" aria-label="Galeria de fotos">
+    <div class="gal-st" id="galTrack"></div>
+    <button type="button" class="gal-nv gal-p" id="galPrev" aria-label="Foto anterior">‹</button>
+    <button type="button" class="gal-nv gal-n" id="galNext" aria-label="Próxima foto">›</button>
+    <span class="gal-ct" id="galCt" aria-live="polite"></span>
+    <button type="button" class="gal-x" id="galX" aria-label="Fechar tela cheia">✕</button>
+  </div>
+  <div class="gal-dots" id="galDots"></div>
 </div></section>
 
 <section id="servicos"><div class="wrap">
@@ -691,6 +724,46 @@ html{overflow-x:hidden}
       Array.prototype.forEach.call(vs, function (v) { carObs.observe(v); });
     } else Array.prototype.forEach.call(vs, function (v) { v.src = v.getAttribute('data-src'); });
   }
+  /* GALERIA DE FOTOS: carrossel que passa sozinho, com arrastar para os lados, setas, bolinhas e tela cheia (fotos e ordem na aba Pacotes do painel) */
+  var GAL_DEF = [['00-logo', 'Televisão Studio'], ['01-set-podcast', 'Set de podcast'], ['02-set-podcast-rosa', 'Set de podcast'], ['03-chroma-key', 'Chroma-key'], ['04-set-podcast-azul', 'Set de podcast'], ['05-sala-de-controle', 'Sala de controle'], ['06-lounge', 'Lounge'], ['07-set-podcast-vermelho', 'Set de podcast'], ['08-set-cortina-vermelha', 'Set com cortina vermelha'], ['09-set-podcast-amplo', 'Set de podcast'], ['10-lounge-2', 'Lounge'], ['11-set-podcast-rosa-2', 'Set de podcast'], ['12-set-podcast-azul-2', 'Set de podcast']].map(function (x) { return { file: 'img/galeria/' + x[0] + '.webp', fileKind: 'image', title: x[1] }; });
+  var galT = 0, galInit = false;
+  function galRender(c) {
+    var sec = document.getElementById('galeria'); if (!sec) return;
+    var gm = function (f) { return /^img\/galeria\/[\w.-]+$/.test(String(f || '')) ? '/' + f : media(f); };
+    var L = (c && Array.isArray(c.galeria) ? c.galeria : GAL_DEF).filter(function (x) { return x && !x.off && x.fileKind !== 'video' && gm(x.file); });
+    if (!L.length) { sec.style.display = 'none'; return; }
+    sec.style.display = '';
+    var box = document.getElementById('galBox'), tr = document.getElementById('galTrack'), dots = document.getElementById('galDots'), ct = document.getElementById('galCt'), n = L.length, idx = 0;
+    tr.innerHTML = L.map(function (x, i) {
+      var f = esc(gm(x.file)), al = esc(x.title || 'Foto do estúdio Televisão Studio'), lz = i > 1 ? ' loading="lazy"' : '';
+      return '<figure class="gal-s" role="group" aria-roledescription="foto" aria-label="' + (i + 1) + ' de ' + n + '"><img class="gal-bg" src="' + f + '" alt="" aria-hidden="true"' + lz + ' decoding="async"><img class="gal-im" src="' + f + '" alt="' + al + '"' + lz + ' decoding="async">' + (x.title ? '<figcaption class="gal-cap">' + esc(x.title) + '</figcaption>' : '') + '</figure>';
+    }).join('');
+    dots.innerHTML = n > 1 ? L.map(function (x, i) { return '<button type="button" aria-label="Ver foto ' + (i + 1) + '"></button>'; }).join('') : '';
+    var nav = n > 1; document.getElementById('galPrev').hidden = !nav; document.getElementById('galNext').hidden = !nav;
+    var mark = function () {
+      ct.textContent = (idx + 1) + ' / ' + n;
+      Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('on', i === idx); d.setAttribute('aria-current', i === idx ? 'true' : 'false'); });
+    };
+    var go = function (i, inst) { idx = (i + n) % n; tr.scrollTo({ left: idx * tr.clientWidth, behavior: inst ? 'auto' : 'smooth' }); mark(); };
+    var vis = false, pausa = 0, reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var tick = function () { if (nav && vis && !reduz && !document.hidden && Date.now() > pausa && !box.classList.contains('fs')) go(idx + 1); };
+    var mexeu = function () { pausa = Date.now() + 7000; };
+    clearInterval(galT); galT = setInterval(tick, 4500);
+    mark();
+    if (galInit) { tr.scrollLeft = 0; return; }
+    galInit = true;
+    var sT = 0; tr.addEventListener('scroll', function () { clearTimeout(sT); sT = setTimeout(function () { var w = tr.clientWidth || 1, k = Math.round(tr.scrollLeft / w); if (k !== idx && k >= 0 && k < tr.children.length) { idx = k; mark(); } }, 60); }, { passive: true });
+    ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(function (ev) { box.addEventListener(ev, mexeu, { passive: true }); });
+    document.getElementById('galPrev').addEventListener('click', function () { mexeu(); go(idx - 1); });
+    document.getElementById('galNext').addEventListener('click', function () { mexeu(); go(idx + 1); });
+    dots.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (!b) return; mexeu(); go(Array.prototype.indexOf.call(dots.children, b)); });
+    var fs = function (on) { box.classList.toggle('fs', on); document.body.classList.toggle('gal-lock', on); requestAnimationFrame(function () { go(idx, true); }); if (!on) mexeu(); };
+    tr.addEventListener('click', function (e) { if (!box.classList.contains('fs') && e.target.closest('.gal-s')) fs(true); });
+    document.getElementById('galX').addEventListener('click', function () { fs(false); });
+    document.addEventListener('keydown', function (e) { if (!box.classList.contains('fs')) return; if (e.key === 'Escape') fs(false); else if (e.key === 'ArrowRight') go(idx + 1); else if (e.key === 'ArrowLeft') go(idx - 1); });
+    window.addEventListener('resize', function () { go(idx, true); });
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { vis = es[0].isIntersecting; }, { threshold: 0.35 }).observe(box); else vis = true;
+  }
   function fill(c) {
     var s = (c && c.settings) || {};
     var wa = real(s.whatsapp, /^(11999990000|0+)$/).replace(/\D/g, '');
@@ -720,6 +793,7 @@ html{overflow-x:hidden}
       return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener" data-lb="' + esc(y ? 'yt:' + y : media(x.file)) + '"' + (mu ? ' data-mute="1"' : '') + '><div class="m">' + m + pvTag(y, y ? '' : media(x.file)) + '<span class="play"><i></i></span></div>' + cap + '</a>';
     }).join('');
     pvBindLP();
+    galRender(c);
     carRender(c);
     stsRender(c);
     ptRender(c);

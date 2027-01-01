@@ -138,7 +138,7 @@ function uploadMax(): int {
 }
 
 /* ---------- Atividade da equipe: registra o que os colaboradores fazem no painel (o dono fica de fora) ---------- */
-const ATV_CHAVES = ['settings' => 'Configurações do site', 'stories' => 'Stories da página inicial', 'commercials' => 'Comerciais da TV', 'programs' => 'Cortes da TV / programas', 'videos' => 'Vídeos', 'studios' => 'Studios',
+const ATV_CHAVES = ['settings' => 'Configurações do site', 'stories' => 'Stories da página inicial', 'commercials' => 'Comerciais da TV', 'programs' => 'Cortes da TV / programas', 'videos' => 'Vídeos', 'studios' => 'Studios', 'galeria' => 'Galeria de fotos',
   'socials' => 'Redes sociais', 'grade' => 'Grade da TV', 'gradeWeek' => 'Grade semanal da TV', 'highlights' => 'Destaques', 'poll' => 'Enquete', 'comments' => 'Comentários (moderação)', 'tv' => 'TV ao vivo / STUDIO+',
   'institucional' => 'Quem somos e Política editorial', 'advertisers' => 'Anunciantes'];
 const ATV_SENS = ['settings', 'socials', 'tv', 'institucional', 'advertisers'];
@@ -1218,6 +1218,24 @@ function migrCodigo(): void {
     wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, (string)time());
   });
 }
+/** pedido do dono (01/01/2027): GALERIA DE FOTOS da landing page começa com a logomarca e as 12 fotos profissionais do estúdio (editável na aba Pacotes) */
+function migrGaleria(): void {
+  global $D; $flag = "$D/.migr-galeria-1"; if (is_file($flag)) return;
+  $F = [['00-logo', 'Televisão Studio'], ['01-set-podcast', 'Set de podcast'], ['02-set-podcast-rosa', 'Set de podcast'], ['03-chroma-key', 'Chroma-key'], ['04-set-podcast-azul', 'Set de podcast'], ['05-sala-de-controle', 'Sala de controle'], ['06-lounge', 'Lounge'], ['07-set-podcast-vermelho', 'Set de podcast'], ['08-set-cortina-vermelha', 'Set com cortina vermelha'], ['09-set-podcast-amplo', 'Set de podcast'], ['10-lounge-2', 'Lounge'], ['11-set-podcast-rosa-2', 'Set de podcast'], ['12-set-podcast-azul-2', 'Set de podcast']];
+  locked(function () use ($flag, $F) {
+    if (is_file($flag)) return;
+    $S = json_decode((string)(rdRaw('estado') ?? 'null')); $P = json_decode((string)(rdRaw('publico') ?? 'null'));
+    if (!is_object($S) || !isset($S->content) || !is_object($P)) return;
+    if (!isset($S->content->galeria) || !is_array($S->content->galeria) || !$S->content->galeria) {
+      $t = time(); $L = [];
+      foreach ($F as $i => $x) $L[] = ['id' => 'gal' . str_pad((string)$i, 2, '0', STR_PAD_LEFT), 'created' => $t - $i, 'source' => 'upload', 'file' => 'img/galeria/' . $x[0] . '.webp', 'fileKind' => 'image', 'title' => $x[1], 'off' => ''];
+      $L = json_decode(json_encode($L, JSON_UNESCAPED_UNICODE));
+      $S->content->galeria = $L; $P->galeria = $L;
+      wr('estado', $S); wr('publico', $P); bump();
+    }
+    @file_put_contents($flag, (string)time());
+  });
+}
 function migrInstitucional(): void {
   global $D; $flag = "$D/.migr-inst-1"; if (is_file($flag)) return;
   $INST = json_decode('{"quem": {"titulo": "Quem somos", "sub": "TV digital, portal de notícias e produtora de conteúdo em Goiânia.", "texto": "A Televisão Studio é uma empresa de comunicação de Goiânia (GO) que reúne, em um só lugar, uma TV digital, um portal de notícias e uma produtora de conteúdo com estúdio próprio de gravação. Nosso trabalho é informar o público com responsabilidade e ajudar empresas, profissionais e instituições a se comunicarem com qualidade de televisão.\\n\\n## Nossa missão\\nLevar informação confiável ao público de Goiás e do Brasil e transformar ideias, marcas e conhecimento em conteúdo em vídeo de alto padrão.\\n\\n## O que fazemos\\n- TV digital: programação no ar no portal, com o programa STUDIO +, de entrevistas com profissionais de diversas áreas.\\n- Portal de notícias: cobertura de Goiânia, de Goiás, de Brasília e do mundo, com fontes verificáveis e crédito em todas as matérias.\\n- Produtora e estúdio: gravação de programas, podcasts, entrevistas e comerciais, com cenário, iluminação, câmeras e edição profissionais.\\n- Publicidade: espaços para marcas no portal e na TV, com propostas sob medida para cada anunciante.\\n\\n## Nossos valores\\n- Credibilidade: publicamos apenas o que pode ser verificado e sempre informamos a fonte.\\n- Responsabilidade: tratamos cada pessoa e cada tema com respeito e cuidado.\\n- Qualidade: do roteiro à edição, cada conteúdo é produzido com padrão de televisão.\\n- Transparência: separamos com clareza o que é jornalismo do que é publicidade.\\n\\n## Fale com a gente\\nQuer anunciar, gravar seu programa ou sugerir uma pauta? Nossa equipe está pronta para atender você pelos canais de contato do portal."}, "politica": {"texto": "Esta política reúne os princípios que orientam o trabalho jornalístico do portal da Televisão Studio. Ela vale para todo o conteúdo publicado no portal, na TV e nas redes sociais da empresa.\\n\\n## Compromisso com a verdade\\nPublicamos informações apuradas e verificáveis. Fatos, números, nomes, cargos, datas e citações são conferidos antes da publicação. Quando uma informação ainda não está confirmada, isso é dito de forma clara ao leitor.\\n\\n## Fontes e créditos\\nToda matéria informa de onde veio a informação, com o nome e, sempre que possível, o link da fonte original. Damos preferência a fontes oficiais, documentos públicos, especialistas identificados e veículos de reconhecida credibilidade.\\n\\n## Originalidade\\nNão copiamos textos de outros veículos, jornalistas ou autores. Nossas matérias são escritas com palavras próprias, e trechos de terceiros, quando usados, aparecem entre aspas e com crédito.\\n\\n## Equilíbrio e imparcialidade\\nTratamos temas políticos e polêmicos com equilíbrio, ouvindo os diferentes lados envolvidos sempre que possível. O noticiário do portal não toma partido nem expressa opinião sobre candidatos, partidos ou causas.\\n\\n## Respeito às pessoas\\nPreservamos a imagem e a identidade de vítimas, de crianças e de adolescentes, conforme o Estatuto da Criança e do Adolescente. Não exploramos tragédias de forma sensacionalista e respeitamos a presunção de inocência de pessoas investigadas ou acusadas.\\n\\n## Saúde\\nConteúdos sobre saúde têm caráter informativo e são produzidos com base em fontes científicas e profissionais habilitados. Eles não substituem a consulta com médicos ou outros profissionais de saúde.\\n\\n## Jornalismo e publicidade\\nConteúdo pago é sempre identificado como publicidade ou matéria publicitária. Anunciantes não interferem no noticiário, e a decisão sobre o que é notícia pertence exclusivamente à redação.\\n\\n## Uso de inteligência artificial\\nParte do trabalho de pesquisa e redação conta com o apoio de ferramentas de inteligência artificial. Todo conteúdo é conferido e aprovado por pessoas da nossa equipe antes de ser publicado, e segue as mesmas regras desta política.\\n\\n## Direito de resposta\\nPessoas e instituições citadas em nossas matérias podem pedir espaço para apresentar sua versão dos fatos pelos canais de contato do portal. Cada pedido é analisado pela redação com atenção e no menor tempo possível.", "correcoes": "Erros acontecem, e assumir cada um deles faz parte do nosso compromisso com o leitor. Se você encontrou uma informação errada em alguma matéria, avise a redação pelos canais de contato do portal, informando o link da matéria e o que precisa ser corrigido.\\n\\nCada aviso é verificado pela equipe. Quando o erro é confirmado, a matéria é corrigida o mais rápido possível e recebe, no final do texto, uma nota informando o que foi alterado e a data da correção. Não apagamos matérias para esconder erros."}}');
@@ -1232,7 +1250,7 @@ function migrInstitucional(): void {
     wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, (string)time());
   });
 }
-if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); culPendentes(); } catch (Throwable $e) {} }
+if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); migrGaleria(); culPendentes(); } catch (Throwable $e) {} }
 
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';

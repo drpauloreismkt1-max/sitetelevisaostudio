@@ -238,6 +238,15 @@ window.TVS_PANEL_START = function () {
         { type: 'cover', name: 'cover', label: 'Capa do vídeo (opcional)', showIf: function (v) { return v.tipo !== 'espaco'; } }
       ]
     },
+    galeria: {
+      title: 'Galeria de fotos', one: 'foto à galeria', icon: 'cam', fixed: { source: 'upload' },
+      lead: 'Fotos verticais ou horizontais que passam sozinhas no carrossel GALERIA DE FOTOS da landing page. O visitante também pode arrastar com o dedo e abrir em tela cheia.',
+      fields: [
+        { type: 'media', name: 'file', accept: 'image', label: 'Foto (vertical ou horizontal)', required: true },
+        { type: 'text', name: 'title', label: 'Legenda (opcional)', max: 60, ph: 'Ex.: Set de podcast, Chroma-key' },
+        { type: 'seg', name: 'off', label: 'Aparece na galeria', opts: [['', 'Sim'], ['1', 'Não (fica guardada)']], def: '' }
+      ]
+    },
     studios: {
       title: 'Studios', one: 'mídia do studio', icon: 'cam',
       lead: 'Fotos e vídeos dos studios de gravação para o cliente conhecer o espaço antes de agendar.',
@@ -782,6 +791,15 @@ window.TVS_PANEL_START = function () {
   }
   document.addEventListener('change', function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-car-on')) carSalvar(e.target.checked); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-car-save]')) carSalvar(null); });
+  /* ---------- GALERIA DE FOTOS da landing page (logo depois do topo da página) ---------- */
+  function galPanel() {
+    var L = ST.content.galeria || [], on = L.filter(function (x) { return !x.off; }).length;
+    return '<div class="pk-box car-cfg"><h3>GALERIA DE FOTOS na landing page</h3>' +
+      '<p class="pk-sub">' + (on ? on + (on === 1 ? ' foto aparece' : ' fotos aparecem') + ' no carrossel, logo depois do topo da landing page. Elas passam sozinhas a cada 4 segundos; o visitante pode arrastar com o dedo, usar as setas e tocar para ver em tela cheia.' : 'Nenhuma foto aparecendo: a GALERIA DE FOTOS fica fora da landing page até você adicionar ou ligar uma foto.') + '</p>' +
+      '<p class="hint" style="margin-top:8px">Vale foto vertical ou horizontal: ela aparece inteira, sem cortes, com a própria foto desfocada preenchendo o fundo. Use as setas para mudar a ordem. Para tirar uma foto sem apagar, edite e marque “Não (fica guardada)”.</p>' +
+      '<div class="pk-acts" style="margin-top:12px"><a class="btn btn-ghost" href="/studio/#galeria" target="_blank" rel="noopener">Ver na landing page</a></div></div>' +
+      renderList('galeria').replace(/<div class="work-head"><h1>Galeria de fotos<\/h1>/, '<div class="work-head car-head"><h2>Fotos da galeria</h2>');
+  }
   /* ---------- PARTICIPAÇÃO: "Sua marca na nossa programação" na landing page ---------- */
   var PART_DEF = { on: false, showPrice: false, titulo: 'SUA MARCA NA NOSSA PROGRAMAÇÃO!', lead: 'Escolha como a sua marca entra na programação da Televisão Studio. Todos os formatos geram conteúdo para a TV e para as redes.', pacotes: [
     { id: 'p1', estilo: 'destaque', selo: 'Mais procurado', nome: 'Convidado', desc: 'Você grava com a gente, conta como a sua empresa funciona e sai com o conteúdo do mês pronto.', itens: 'Entrevista exibida na programação da TV\nCortes verticais para as redes sociais\nFotos do dia da gravação', preco: '', periodo: '' },
@@ -1596,9 +1614,10 @@ window.TVS_PANEL_START = function () {
       '<div class="pk-sw"><button data-pk-w="pacotes" aria-pressed="' + (w === 'pacotes') + '"><b>Espaço Publicitário</b><small>Start, Destaque e Premium + programas, podcast e serviços avulsos</small></button>' +
       '<button data-pk-w="podcast" aria-pressed="' + (w === 'podcast') + '"><b>CRIATIVO STUDIO</b><small>Gravação de 1h, 2h ou 4h + cortes para redes sociais</small></button>' +
       '<button data-pk-w="contrato" aria-pressed="' + (w === 'contrato') + '"><b>Contrato</b><small>Contrato de veiculação com os dados do anunciante</small></button>' +
-      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button><button data-pk-w="tabela" aria-pressed="' + (w === 'tabela') + '"><b>Tabela sugerida</b><small>Preços de referência do mercado de Goiânia para o Studio</small></button><button data-pk-w="carrossel" aria-pressed="' + (w === 'carrossel') + '"><b>CARROSSEL</b><small>Vídeos e espaços à venda em movimento na landing page</small></button><button data-pk-w="participacao" aria-pressed="' + (w === 'participacao') + '"><b>PARTICIPAÇÃO</b><small>Formatos para a marca do cliente entrar na programação</small></button><button data-tab="lpstories"><b>STORIES</b><small>Grave stories para a landing page (e para o portal, se quiser)</small></button></div>';
-    if (w === 'studio') return h + lpPanel();
+      '<button data-pk-w="studio" aria-pressed="' + (w === 'studio') + '"><b>Landing page do Studio</b><small>Textos, serviços, pacotes e valores da página /studio</small></button><button data-pk-w="galeria" aria-pressed="' + (w === 'galeria') + '"><b>GALERIA DE FOTOS</b><small>Fotos que passam em carrossel na landing page</small></button><button data-pk-w="tabela" aria-pressed="' + (w === 'tabela') + '"><b>Tabela sugerida</b><small>Preços de referência do mercado de Goiânia para o Studio</small></button><button data-pk-w="carrossel" aria-pressed="' + (w === 'carrossel') + '"><b>CARROSSEL</b><small>Vídeos e espaços à venda em movimento na landing page</small></button><button data-pk-w="participacao" aria-pressed="' + (w === 'participacao') + '"><b>PARTICIPAÇÃO</b><small>Formatos para a marca do cliente entrar na programação</small></button><button data-tab="lpstories"><b>STORIES</b><small>Grave stories para a landing page (e para o portal, se quiser)</small></button></div>';
+    if (w === 'studio') return h + '<div class="pk-box car-cfg" style="max-width:760px"><h3>GALERIA DE FOTOS</h3><p class="pk-sub">As fotos do carrossel GALERIA DE FOTOS (logo depois do topo da página) ficam na aba própria.</p><button type="button" class="btn btn-primary" data-pk-w="galeria">Abrir GALERIA DE FOTOS</button></div>' + lpPanel();
     if (w === 'carrossel') return h + carPanel();
+    if (w === 'galeria') return h + galPanel();
     if (w === 'participacao') return h + partPanel();
     if (w === 'tabela') return h + tabelaPanel();
     var f = '';
@@ -5235,6 +5254,7 @@ window.TVS_PANEL_START = function () {
     else if (ytId(it.url)) inner = '<img src="https://i.ytimg.com/vi/' + ytId(it.url) + '/mqdefault.jpg" alt="">';
     else inner = '<div class="ph">' + ico(col === 'socials' ? 'share' : 'film') + '</div>';
     if (col === 'socials') { cls = 'sq'; inner = '<div class="ph">' + ico('share') + '</div>'; }
+    if (col === 'galeria') cls = 'sq';
     if (col === 'carrossel') { cls = 'sq'; if (it.tipo === 'espaco') inner = '<div class="ph car-ph">' + esc(it.title || 'Sua marca aqui') + '</div>'; }
     return '<div class="mini ' + cls + '">' + inner + '</div>';
   }
@@ -5252,6 +5272,7 @@ window.TVS_PANEL_START = function () {
       t.push(it.fileKind === 'image' ? 'Foto' : 'Vídeo');
       return t.join('');
     }
+    if (col === 'galeria') return (it.off ? '<span class="tag off">Guardada (fora da galeria)</span>' : '<span class="tag">Na galeria</span>') + 'Foto';
     if (col === 'carrossel') return it.tipo === 'espaco' ? '<span class="tag">Espaço à venda</span>' + esc(it.description || '') : '<span class="tag">' + (it.fileKind === 'image' ? 'Foto' : 'Vídeo') + '</span>' + esc(it.description || '');
     if (col === 'socials') return esc(it.url || 'Sem link — não aparece no site');
     if (col === 'studioplus') {
