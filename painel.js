@@ -3398,8 +3398,8 @@ window.TVS_PANEL_START = function () {
       '' +
       regraOuro() +
       '<div class="rd-top"><div class="rd-stat"><b>' + pendDep('bm') + '</b><span>textos aguardando aprovação</span></div><div class="rd-stat"><b>' + pubN + '</b><span>publicadas pelo departamento</span></div><div class="rd-stat"><b id="rd-next">--:--:--</b><span>para o próximo ciclo (a cada 3 h)</span></div><div class="rd-stat"><b>' + BM_ORG.length + '</b><span>órgãos e temas cobertos</span></div></div>' +
-      filaSection(c, 'bm') +
       kitSection('bm') +
+      filaSection(c, 'bm') +
       '';
   }
   setInterval(function () {
@@ -3796,22 +3796,28 @@ window.TVS_PANEL_START = function () {
   function kitKey(x) { return x.dep + ':' + x.ext; }
   function kitSection(dep) {
     if (window.TVS_SRV && window.TVS_SRV.on()) kitLoad(dep);
-    var K = KITS[dep], L = K.d || [];
-    return '<section class="kit-sec"><h2 class="sec-title" style="margin-top:0">Kits de stories (' + L.length + ')</h2><p class="muted">Material de marketing de cada matéria, separado do texto do portal: telas verticais prontas para os stories, com gancho e chamada para o portal, e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>.</p>' +
+    var K = KITS[dep], L0 = K.d || [], NOVO = ['rd', 'bm', 'sj', 'cul'].indexOf(dep) >= 0, L = NOVO && !K.all ? L0.slice(0, 8) : L0, KC0 = KITCFG[dep] || KITCFG.pr;
+    var head = NOVO ? '<section class="kit-sec kit-box" id="kitbox-' + dep + '" style="border:2px solid ' + KC0[0] + ';border-radius:18px;padding:16px;margin:16px 0;background:linear-gradient(180deg,' + KC0[2] + ',transparent 70%)"><h2 class="sec-title" style="margin-top:0">📲 Kit de Mídia · matérias no ar (' + L0.length + ')</h2><p class="muted">Cada matéria publicada deste departamento com o seu kit para as redes sociais: telas verticais prontas para os stories e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>. As matérias antigas ganham um kit automático, feito só com o texto da própria matéria.</p>'
+      : '<section class="kit-sec"><h2 class="sec-title" style="margin-top:0">Kits de stories (' + L.length + ')</h2><p class="muted">Material de marketing de cada matéria, separado do texto do portal: telas verticais prontas para os stories, com gancho e chamada para o portal, e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>.</p>';
+    return head +
       (K.err ? '<span class="rd-flag">' + esc(K.err) + '</span>' : '') + (!K.d && !K.err ? '<p class="muted">Carregando os kits…</p>' : '') +
-      (K.d && !L.length ? '<p class="muted">Nenhum kit ainda. Cada matéria nova chega com o seu kit.</p>' : '') +
+      (K.d && !L.length ? '<p class="muted">' + (NOVO ? 'Nenhuma matéria deste departamento no ar ainda. Cada matéria publicada aparece aqui com o seu kit.' : 'Nenhum kit ainda. Cada matéria nova chega com o seu kit.') + '</p>' : '') +
       L.map(function (x) {
         var k = kitKey(x), open = KITOPEN === k, pub = x.pub, im = KITIMG[k];
         return '<article class="kit-c" id="kit-' + esc(k.replace(/[^a-zA-Z0-9]/g, '_')) + '"><div class="kit-top">' + (im && im.urls[0] ? '<img src="' + im.urls[0] + '" alt="">' : pub && pub.file ? '<img src="' + esc(pub.file) + '" alt="">' : '') +
-          '<div class="t"><b>' + esc(pub ? pub.title : x.title) + '</b><small>' + prWhen(x.at) + ' · ' + (x.kit.telas.length + 2) + ' telas</small>' + (pub ? '<span class="kit-st ok">Matéria no ar</span>' : '<span class="kit-st wt">Matéria ainda não publicada</span>') +
+          '<div class="t"><b>' + esc(pub ? pub.title : x.title) + '</b><small>' + prWhen(x.at) + ' · ' + (x.kit.telas.length + 2) + ' telas</small>' + (pub ? '<span class="kit-st ok">Matéria no ar</span>' : '<span class="kit-st wt">Matéria ainda não publicada</span>') + (x.auto ? ' <span class="kit-st wt">Kit automático</span>' : '') +
           '<p class="kit-g"><em>Gancho:</em> ' + esc(x.kit.gancho) + '</p></div></div>' +
           '<div class="kit-acts"><button class="btn ' + (open ? 'btn-ghost' : 'btn-primary') + '" type="button" data-kit-open="' + esc(k) + '">' + (open ? 'Fechar kit' : 'Abrir kit') + '</button>' + (pub ? '<a class="btn btn-ghost" href="' + esc(pub.url) + '" target="_blank" rel="noopener">Ver a matéria</a>' : '') + '</div>' +
           (open ? '<div class="kit-view">' + (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-kit-share="' + esc(k) + '">Salvar no celular</button><button class="btn btn-ghost" type="button" data-kit-copy="' + esc(k) + '">Copiar legenda</button>' + (pub ? '<button class="btn btn-ghost" type="button" data-kit-link="' + esc(pub.url) + '">Copiar link da matéria</button>' : '') + '</div>' +
             '<div class="kit-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + ' do kit"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tela-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' +
             '<div class="kit-leg">' + esc(kitLegenda(x)) + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram com o link da matéria, logo abaixo da seta.</p>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') + '</div>' : '') +
           '</article>';
-      }).join('') + '</section>';
+      }).join('') + (NOVO && L0.length > 8 ? '<button class="btn btn-ghost" type="button" data-kit-all="' + dep + '">' + (K.all ? 'Mostrar menos' : 'Ver todas as ' + L0.length + ' matérias') + '</button>' : '') + '</section>';
   }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-kit-all]'); if (a) { var K = KITS[a.getAttribute('data-kit-all')]; K.all = !K.all; render(); return; }
+    var g = e.target.closest && e.target.closest('[data-kit-go]'); if (g) { e.preventDefault(); var el = document.getElementById('kitbox-' + g.getAttribute('data-kit-go')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
   function kitLegenda(x) { var u = x.pub ? x.pub.url : 'portaltelevisaostudio.com.br'; return (x.kit.legenda || x.kit.gancho) + '\n\nLeia a matéria completa: ' + u + (x.kit.hashtags ? '\n\n' + x.kit.hashtags : ''); }
   function kitFind(k) { var dep = k.split(':')[0], L = (KITS[dep] && KITS[dep].d) || []; for (var i = 0; i < L.length; i++) if (kitKey(L[i]) === k) return L[i]; return null; }
   function kitImgLoad(src) { return new Promise(function (ok) { if (!src) return ok(null); var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src; }); }
@@ -4188,11 +4194,11 @@ window.TVS_PANEL_START = function () {
     return PR_CSS + '<section class="pr-hero cu-hero"><h1>Agenda Cultural</h1></section>' +
       (!srvOn ? '<span class="rd-flag">Prévia: os dados reais aparecem quando o painel está ligado ao servidor.</span>' : CUP.err ? '<span class="rd-flag">' + esc(CUP.err) + '</span>' : !CUP.d ? '<span class="rd-flag">Carregando a agenda…</span>' : '') +
       '<div class="rd-top"><div class="rd-stat"><b>' + d.agenda.length + '</b><span>eventos na agenda</span></div><div class="rd-stat"><b>' + d.pub.length + '</b><span>matérias publicadas</span></div><div class="rd-stat"><b>' + (d.agendadas.length ? 'Sexta 7h' : '—') + '</b><span>próxima matéria</span></div><div class="rd-stat"><b>' + (d.cfg.on === false ? 'Pausada' : 'Ligada') + '</b><span>publicação</span></div></div>' +
+      kitSection('cul') +
       (d.agendadas.length ? '<div class="gp-alert">' + d.agendadas.map(function (x) { return 'Pronta e agendada para ' + new Date(x.quando * 1000).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ': <b>' + esc(x.title) + '</b>'; }).join('<br>') + '</div>' : '') +
       form +
       '<section class="rd-sec"><h2 class="sec-title">Eventos na agenda (' + d.agenda.length + ')</h2><div class="pr-card">' + (d.agenda.length ? d.agenda.slice(0, 150).map(function (x) { return '<div class="gp-row"><div class="t"><b>' + esc(x.titulo) + (x.destaque ? ' <span class="pr-tag">destaque</span>' : '') + (x.gratuito ? ' <span class="pr-tag">gratuito</span>' : '') + '</b><small>' + gDia(x.data) + (x.hora ? ' · ' + esc(x.hora) : '') + ' · ' + esc(x.cidade) + (x.local ? ' · ' + esc(x.local) : '') + (x.fonte ? ' · <a href="' + esc(x.fonte) + '" target="_blank" rel="noopener">fonte</a>' : '') + '</small></div><div class="b"><button class="btn btn-ghost" type="button" data-cu="editar" data-id="' + x.id + '">Editar</button><button class="icon-btn danger" type="button" data-cu="del" data-id="' + x.id + '" aria-label="Excluir">' + ico('trash') + '</button></div></div>'; }).join('') : '<p class="muted">A equipe começa a montar a agenda nas próximas horas.</p>') + '</div></section>' +
       '<section class="rd-sec"><h2 class="sec-title">Cinema &amp; Teatro · filmes (' + (d.filmes || []).length + ')</h2><p style="color:var(--muted);margin:-4px 0 10px">Página <a href="/#cinema" target="_blank" rel="noopener" style="color:var(--accent)">Cinema &amp; Teatro</a>: as estreias são atualizadas toda quinta. Peças e dança vêm da Agenda Cultural (tipo teatro e dança).</p><div class="pr-card">' + ((d.filmes || []).length ? d.filmes.slice(0, 80).map(function (x) { return '<div class="gp-row"><div class="t"><b>' + esc(x.titulo) + '</b><small>Estreia ' + esc(x.estreia.split('-').reverse().join('/')) + ' · ' + (x.cinemas || 0) + ' cinema(s)' + (x.trailer ? ' · trailer' : '') + (x.status === 'saiu' ? ' · saiu de cartaz' : '') + '</small></div><button class="btn btn-ghost" type="button" data-cu="cine-del" data-id="' + esc(x.id) + '">Tirar</button></div>'; }).join('') : '<p style="color:var(--muted)">Os filmes entram na próxima atualização (estreias toda quinta-feira).</p>') + '</div></section>' +
-      kitSection('cul') +
       '<section class="rd-sec"><h2 class="sec-title">Matérias publicadas</h2><div class="pr-card">' + (d.pub.length ? d.pub.slice(0, 30).map(function (p) { return '<div class="pr-it"><div style="min-width:0"><b><a href="' + newsLink(p) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></b><small>' + prWhen(p.at) + (p.tipo === 'grande' ? ' · grande evento' : ' · matéria da semana') + '</small></div></div>'; }).join('') : '<p class="muted">A primeira matéria sai na próxima sexta-feira, às 7h.</p>') + '</div></section>' +
       '';
   }
@@ -4807,8 +4813,8 @@ window.TVS_PANEL_START = function () {
       '<p class="work-lead">Notícias esperando a aprovação de vocês.</p>' +
       '' +
       '<div class="rd-top"><div class="rd-stat"><b>' + fila.length + '</b><span>textos aguardando aprovação</span></div><div class="rd-stat"><b>' + rej.length + '</b><span>reprovados pelo Revisor Final</span></div><div class="rd-stat"><b id="rd-next">--:--:--</b><span>para o próximo ciclo (a cada 3 h)</span></div><div class="rd-stat"><b>' + fila.filter(function (x) { return !x.arteOk; }).length + '</b><span>artes aguardando aprovação</span></div></div>' +
-      filaSection(c, 'rd') +
       kitSection('rd') +
+      filaSection(c, 'rd') +
       (rej.length ? '<details class="rd-rej"><summary>Reprovados pela IA (' + rej.length + ') · toque para ver</summary>' + rej.map(function (r) {
         return '<article class="dr mini"><div class="dr-tags"><span class="tag">' + esc(EDN[r.ed] || '') + '</span><small>por ' + esc(AG[r.agent || 0] ? AG[r.agent || 0][0] : 'Redação') + ' · ' + fmtDate(r.created) + '</small></div><h3>' + esc(r.title) + '</h3><div class="dr-par no">' + miniAv(9, 'r' + r.id) + '<span>' + esc(r.iaNote) + '</span></div><div class="dr-acts"><button class="btn btn-ghost" data-rd-rescue="' + esc(r.id) + '">Resgatar para a fila</button></div></article>';
       }).join('') + '</details>' : '') +

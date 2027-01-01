@@ -776,6 +776,21 @@ function dm2PautaOk(array $x): string {
   if (count($x['tvkit']['telas']) < 3) return 'O kit da TV precisa de pelo menos 3 telas.';
   return '';
 }
+/** kit de stories automático, montado só com o texto já publicado da matéria (nada novo, nada inventado) */
+function kitAuto(array $n, string $dep): ?array {
+  $cut = function (string $t, int $m) { $t = trim(preg_replace('/\s+/u', ' ', strip_tags($t))); if (mb_strlen($t) <= $m) return $t;
+    $c = mb_substr($t, 0, $m - 1); $p = mb_strrpos($c, '. '); if ($p !== false && $p > $m * 0.5) return mb_substr($c, 0, $p + 1);
+    $sp = mb_strrpos($c, ' '); return rtrim(mb_substr($c, 0, $sp ?: $m - 1), ' ,;:') . '…'; };
+  $par = [];
+  foreach (preg_split('/\n\s*\n|\n/u', (string)($n['body'] ?? '')) as $x) { $x = trim($x); if ($x === '' || preg_match('/^(Fontes?:|Fonte |Texto produzido|Imagem:|Atenção:|Conteúdo informativo|Aviso|Leia também)/ui', $x)) continue; $par[] = $x; }
+  if (!$par) return null;
+  $tt = $dep === 'sj' || $dep === 'cul' ? ['O evento', 'Detalhes', 'Serviço'] : ['Entenda', 'Detalhes', 'Saiba mais'];
+  $sel = count($par) >= 3 ? [$par[0], $par[1], $par[count($par) - 1]] : $par; $telas = [];
+  foreach (array_values($sel) as $i => $x) $telas[] = ['titulo' => $tt[$i], 'texto' => $cut($x, 240)];
+  $H = ['rd' => '#goias #goiania #noticias #televisaostudio', 'bm' => '#brasilia #brasil #noticias #politica #televisaostudio', 'sj' => '#sertanejo #rodeio #goias #shows #televisaostudio', 'cul' => '#agendacultural #cultura #goiania #goias #televisaostudio'];
+  $desc = trim((string)($n['description'] ?? ''));
+  return ['gancho' => $cut((string)$n['title'], 110), 'apoio' => $desc !== '' ? $cut($desc, 120) : '', 'telas' => $telas, 'cta' => 'Leia a matéria completa no portal', 'legenda' => $cut($desc !== '' ? $desc : $par[0], 600), 'hashtags' => $H[$dep] ?? '#televisaostudio'];
+}
 function kitGravar(string $dep, string $ext, string $title, array $kit, string $nid = ''): void {
   locked(function () use ($dep, $ext, $title, $kit, $nid) {
     $K = rd('kits') ?: []; $key = $dep . ':' . $ext; $old = $K[$key] ?? [];
@@ -2355,6 +2370,25 @@ switch ($a) {
       $n = $byId[$x['nid'] ?? ''] ?? $byExt[$dep . ':' . $x['ext']] ?? $byTit[mb_strtolower(trim((string)$x['title']))] ?? null;
       $x['pub'] = $n ? ['id' => $n['id'], 'title' => $n['title'] ?? $x['title'], 'url' => admUrl((string)$n['id'], (string)($n['title'] ?? '')), 'file' => $n['file'] ?? '', 'created' => $n['created'] ?? 0] : null;
     } unset($x);
+    if (in_array($dep, ['rd', 'bm', 'sj', 'cul'], true)) { // matérias já no ar sem kit: kit automático feito só com o texto da própria matéria
+      $tem = []; foreach ($K as $x) if (!empty($x['pub']['id'])) $tem[$x['pub']['id']] = 1;
+      $st = json_decode((string)(rdRaw('estado') ?? '{}'), true) ?: []; $bmTit = [];
+      foreach ($st['content']['draftsPublished'] ?? [] as $dp) if (($dp['dep'] ?? '') === 'bm') $bmTit[mb_strtolower(trim((string)($dp['title'] ?? '')))] = 1;
+      $OUT = ['pr', 'dm2', 'sb', 'fm', 'sj', 'cul', 'bm'];
+      $isDep = function ($n) use ($dep, $bmTit, $OUT) {
+        $d = (string)($n['dep'] ?? ''); $bm = $d === 'bm' || ($n['auto'] ?? '') === 'bm' || isset($bmTit[mb_strtolower(trim((string)($n['title'] ?? '')))]);
+        if ($dep === 'bm') return $bm; if ($dep === 'rd') return !$bm && !in_array($d, $OUT, true) && empty($n['sponsored']) && ($n['ed'] ?? '') !== 'horoscopo';
+        return $d === $dep;
+      };
+      $L = array_values(array_filter($news, $isDep)); usort($L, fn($a, $b) => ($b['created'] ?? 0) <=> ($a['created'] ?? 0));
+      foreach (array_slice($L, 0, 40) as $n) {
+        if (isset($tem[$n['id'] ?? ''])) continue; $kit = kitAuto($n, $dep); if (!$kit) continue;
+        $K[] = ['dep' => $dep, 'ext' => 'n-' . $n['id'], 'title' => (string)$n['title'], 'nid' => $n['id'], 'at' => (int)($n['created'] ?? 0), 'auto' => true, 'kit' => $kit,
+          'pub' => ['id' => $n['id'], 'title' => $n['title'], 'url' => admUrl((string)$n['id'], (string)$n['title']), 'file' => $n['file'] ?? '', 'created' => $n['created'] ?? 0]];
+      }
+      $K = array_values(array_filter($K, fn($x) => !empty($x['pub'])));
+      usort($K, fn($a, $b) => (($b['pub']['created'] ?? 0) ?: ($b['at'] ?? 0)) <=> (($a['pub']['created'] ?? 0) ?: ($a['at'] ?? 0)));
+    }
     out(['ok' => true, 'kits' => $K]);
 
   /* ---------- Guia Gastronômico e Agenda Cultural: público ---------- */
