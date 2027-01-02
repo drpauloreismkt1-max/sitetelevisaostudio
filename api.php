@@ -807,7 +807,7 @@ function smPode(array $u): bool { // dono ou colaborador com a permissão STUDIO
 function smHoje(): string { return (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'); }
 function smLog(array &$S, int $ag, string $m): void { array_unshift($S['log'], ['t' => time(), 'ag' => $ag, 'm' => mb_substr($m, 0, 200)]); $S['log'] = array_slice($S['log'], 0, 80); }
 function smTxt($v, int $n): string { return mb_substr(trim(preg_replace('/[ \t]+/u', ' ', strip_tags((string)$v))), 0, $n); }
-function smTags($v): string { $o = []; foreach (preg_split('/[\s,]+/u', mb_strtolower((string)$v)) as $t) { $t = preg_replace('/[^#\p{L}\p{N}_]/u', '', $t); if ($t === '') continue; if ($t[0] !== '#') $t = '#' . $t; if (mb_strlen($t) > 2 && !in_array($t, $o, true)) $o[] = $t; } return implode(' ', array_slice($o, 0, 8)); }
+function smTags($v): string { if (is_array($v)) $v = implode(' ', array_map(fn($x) => is_scalar($x) ? (string)$x : '', $v)); $o = []; foreach (preg_split('/[\s,]+/u', mb_strtolower((string)$v)) as $t) { if ($t === 'array' || $t === '#array') continue; $t = preg_replace('/[^#\p{L}\p{N}_]/u', '', $t); if ($t === '') continue; if ($t[0] !== '#') $t = '#' . $t; if (mb_strlen($t) > 2 && !in_array($t, $o, true)) $o[] = $t; } return implode(' ', array_slice($o, 0, 8)); }
 function kitGravar(string $dep, string $ext, string $title, array $kit, string $nid = ''): void {
   locked(function () use ($dep, $ext, $title, $kit, $nid) {
     $K = rd('kits') ?: []; $key = $dep . ':' . $ext; $old = $K[$key] ?? [];
@@ -1219,6 +1219,24 @@ function migrCodigo(): void {
   });
 }
 /** pedido do dono (01/01/2027): GALERIA DE FOTOS da landing page começa com a logomarca e as 12 fotos profissionais do estúdio (editável na aba Pacotes) */
+function smTagsProduto(string $p): string { // hashtags do STUDIO NA MÍDIA alinhadas ao anúncio do Google (estúdio de gravação / podcast em Goiânia)
+  $p = mb_strtolower($p);
+  if (str_contains($p, 'podcast')) return '#televisaostudio #goiania #estudiodepodcast #podcast #estudiodegravacao';
+  if (str_contains($p, 'videoaula') || str_contains($p, 'aula') || str_contains($p, 'curso')) return '#televisaostudio #goiania #videoaula #estudiodegravacao #cursoonline';
+  if (str_contains($p, 'entrevista') || str_contains($p, 'programa')) return '#televisaostudio #goiania #estudiodegravacao #programadetv #entrevista';
+  if (str_contains($p, 'rede') || str_contains($p, 'social') || str_contains($p, 'vídeo') || str_contains($p, 'video')) return '#televisaostudio #goiania #estudiodegravacao #videomaker #conteudodigital';
+  return '#televisaostudio #goiania #estudiodegravacao #videomaker #produtora';
+}
+function migrSmTags(): void { // conserta as hashtags que chegaram como "#array" no STUDIO NA MÍDIA
+  global $D; $flag = "$D/.migr-smtags-1"; if (is_file($flag)) return;
+  locked(function () use ($flag) {
+    if (is_file($flag)) return; $S = smdep(); $n = 0;
+    foreach ($S['conteudos'] as &$c) foreach (['reels', 'post'] as $k) { $h = (string)($c[$k]['hashtags'] ?? ''); if (isset($c[$k]) && (trim($h) === '' || preg_match('/(^|\s)#array(\s|$)/', $h))) { $c[$k]['hashtags'] = smTagsProduto((string)($c['produto'] ?? '')); $n++; } }
+    unset($c);
+    if ($n) { smLog($S, 6, 'Hashtags corrigidas no conteúdo do dia, alinhadas ao anúncio do estúdio.'); wr('smidia', $S); }
+    @file_put_contents($flag, (string)time());
+  });
+}
 function migrSmSeed(): void { // STUDIO NA MÍDIA: primeiro material do banco (12 fotos profissionais do estúdio + 7 vídeos verticais enviados pelo dono)
   global $D; $flag = "$D/.migr-smseed-1"; if (is_file($flag)) return;
   $fotos = ['01-set-podcast', '02-set-podcast-rosa', '03-chroma-key', '04-set-podcast-azul', '05-sala-de-controle', '06-lounge', '07-set-podcast-vermelho', '08-set-cortina-vermelha', '09-set-podcast-amplo', '10-lounge-2', '11-set-podcast-rosa-2', '12-set-podcast-azul-2'];
@@ -1269,7 +1287,7 @@ function migrInstitucional(): void {
     wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, (string)time());
   });
 }
-if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); migrGaleria(); migrSmSeed(); culPendentes(); } catch (Throwable $e) {} }
+if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); migrGaleria(); migrSmSeed(); migrSmTags(); culPendentes(); } catch (Throwable $e) {} }
 
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
@@ -2209,8 +2227,8 @@ switch ($a) {
       $c = ['id' => bin2hex(random_bytes(6)), 'dia' => smHoje(), 'at' => time(), 'produto' => smTxt($in['produto'] ?? '', 60), 'link' => ($in['link'] ?? '') === 'lp' ? 'lp' : 'wa',
         'fotos' => array_values(array_filter(array_map(fn($v) => preg_replace('/[^a-f0-9]/', '', (string)$v), array_slice((array)($in['fotos'] ?? []), 0, 6)))),
         'video' => preg_replace('/[^a-f0-9]/', '', (string)($in['video'] ?? '')),
-        'reels' => ['gancho' => smTxt($R['gancho'] ?? '', 70), 'sub' => smTxt($R['sub'] ?? '', 100), 'legenda' => mb_substr(trim(strip_tags((string)($R['legenda'] ?? ''))), 0, 900), 'hashtags' => smTags($R['hashtags'] ?? '')],
-        'post' => ['titulo' => smTxt($P['titulo'] ?? '', 80), 'texto' => smTxt($P['texto'] ?? '', 180), 'legenda' => mb_substr(trim(strip_tags((string)($P['legenda'] ?? ''))), 0, 900), 'hashtags' => smTags($P['hashtags'] ?? ''), 'foto' => preg_replace('/[^a-f0-9]/', '', (string)($P['foto'] ?? ''))],
+        'reels' => ['gancho' => smTxt($R['gancho'] ?? '', 70), 'sub' => smTxt($R['sub'] ?? '', 100), 'legenda' => mb_substr(trim(strip_tags((string)($R['legenda'] ?? ''))), 0, 900), 'hashtags' => smTags($R['hashtags'] ?? '') ?: smTagsProduto((string)($in['produto'] ?? ''))],
+        'post' => ['titulo' => smTxt($P['titulo'] ?? '', 80), 'texto' => smTxt($P['texto'] ?? '', 180), 'legenda' => mb_substr(trim(strip_tags((string)($P['legenda'] ?? ''))), 0, 900), 'hashtags' => smTags($P['hashtags'] ?? '') ?: smTagsProduto((string)($in['produto'] ?? '')), 'foto' => preg_replace('/[^a-f0-9]/', '', (string)($P['foto'] ?? ''))],
         'stories' => ['gancho' => smTxt($T['gancho'] ?? '', 80), 'telas' => $telas, 'cta' => smTxt($T['cta'] ?? '', 60) ?: 'Venha gravar na Televisão Studio!'],
         'revisao' => smTxt($in['revisao'] ?? '', 300)];
       if ($c['produto'] === '' || $c['reels']['gancho'] === '' || $c['post']['titulo'] === '' || $c['stories']['gancho'] === '' || count($telas) < 2 || !$c['fotos']) fail('Faltam produto, fotos, gancho do Reels, título do Post, gancho dos Stories ou pelo menos 2 telas.');
