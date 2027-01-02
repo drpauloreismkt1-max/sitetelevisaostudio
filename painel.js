@@ -3956,6 +3956,11 @@ window.TVS_PANEL_START = function () {
     return h + smMusicas(cn) + '</div>';
   }
   function smDiaTxt(d) { var t = new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function smEv(x) { // linha da Atividade do departamento do STUDIO NA MÍDIA: selo com as iniciais, nome, horário e mensagem
+    var nm = (SM_TEAM[x.ag] || SM_TEAM[0])[0], ini = nm.split(/\s+/).filter(function (w) { return !/^(de|do|da|dos|das|e)$/i.test(w); }).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
+    var d = new Date(x.t * 1000), hj = new Date(), dt = d.toDateString() === hj.toDateString() ? 'Hoje' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    return '<div class="smx-ev"><span class="smx-av a' + ((x.ag || 0) % 3) + '" aria-hidden="true">' + esc(ini) + '</span><div class="smx-evt"><div class="smx-evh"><b>' + esc(nm) + '</b><time>' + dt + ' · ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</time></div><p>' + esc(x.m) + '</p></div></div>';
+  }
   var SM_TEAM = [['Diretora de Marketing Comercial', 'Chefe do departamento: define a estratégia do dia e aprova tudo'], ['Estrategista de Conteúdo', 'Escolhe o produto do dia em rodízio e o ângulo da campanha'], ['Copywriter de Reels', 'Gancho forte para os primeiros 3 segundos'], ['Copywriter de Post e Stories', 'Textos curtos, claros e que levam ao contato'], ['Diretor de Arte', 'Aplica a moldura de TV e a identidade da marca'], ['Editor de Vídeo', 'Monta o Reels vertical com abertura e encerramento'], ['Especialista em Instagram', 'Hashtags, legenda e chamada para o link'], ['Curador do Banco de Material', 'Escolhe fotos e vídeos sem repetir os mais recentes'], ['Revisora Final', 'Sem preço, sem promessa e sem repetir textos dos dias anteriores']];
   function renderStudioMidia() {
     smLoad();
