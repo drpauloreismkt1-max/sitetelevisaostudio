@@ -511,6 +511,9 @@ html{overflow-x:hidden}
   // dados reais do portal: estúdio, portfólio, contatos
   var SEED = { 'seed:st1': '/img/seed/st1.jpg', 'seed:st2': '/img/seed/st2.jpg', 'seed:st3': '/img/seed/st3.jpg', 'seed:st4': '/img/seed/st4.jpg', 'seed:bumper': '/img/seed/bumper.mp4' };
   var media = function (f) { if (!f) return ''; if (SEED[f]) return SEED[f]; if (/^uploads\//.test(f)) return '/' + f; return ''; };
+  /* miniaturas leves (jpg) dos vídeos: a página mostra a imagem e só baixa o vídeo quando precisa */
+  var VPOST = ["024403d876de6e159518-w", "0c0392eeafb2241832dd-w", "24c3cf3809dd531fc701-w", "4efdc05b1ac887058156-w", "77142e8afeb05d869e01-w", "7ed18d5bcbddf4710156-w", "9d7c415958a17b149cc5-w", "a37f59a24d7458a64384-w", "a460e59fce4a2375b511-w", "d78f6d4bf30305a4b663-w"];
+  var vpost = function (f) { var m = /([a-f0-9]{16,40}(?:-w)?)\.(mp4|mov|m4v|webm)(#|$)/i.exec(String(f || '')); return m && VPOST.indexOf(m[1]) > -1 ? '/img/vposter/' + m[1] + '.jpg' : ''; };
   var ytId = function (u) { var m = String(u || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : ''; };
   var real = function (v, bad) { v = String(v || '').trim(); return v && !bad.test(v) ? v : ''; };
   // iPhone: o vídeo de cada cartão já fica pré-carregado (só os dados iniciais), para abrir no toque direto na tela cheia do aparelho
@@ -631,7 +634,7 @@ html{overflow-x:hidden}
     sec.style.display = '';
     var vis = {}; try { vis = JSON.parse(localStorage.getItem('tvs_lps_vis') || '{}') || {}; } catch (e) {}
     document.getElementById('stsBar').innerHTML = STS.map(function (x, i) {
-      var f = media(x.file), th = x.fileKind === 'image' ? '<img src="' + esc(f) + '" alt="" loading="lazy">' : '<video src="' + esc(f) + '#t=0.5" muted playsinline preload="metadata" data-prev></video>';
+      var f = media(x.file), vp = vpost(x.file), th = x.fileKind === 'image' ? '<img src="' + esc(f) + '" alt="" loading="lazy">' : vp ? '<video poster="' + esc(vp) + '" data-src="' + esc(f) + '#t=0.5" muted playsinline preload="none" data-prev></video>' : '<video src="' + esc(f) + '#t=0.5" muted playsinline preload="metadata" data-prev></video>';
       return '<button type="button" class="sts-b' + (vis[x.id] ? ' vis' : '') + '" data-sts="' + i + '" aria-label="Ver story ' + (i + 1) + '"><span class="sts-r"><span>' + th + '</span></span><small>' + esc(x.title || x.caption || 'Televisão Studio') + '</small></button>';
     }).join('');
   }
@@ -795,7 +798,7 @@ html{overflow-x:hidden}
       var cap = '<div class="t"><small>' + esc(x.space || 'Estúdio') + '</small><b>' + esc(x.title || '') + '</b></div>';
       if (x.fileKind === 'image' && media(x.file)) return '<figure class="shot" style="margin:0"><div class="m"><img loading="lazy" src="' + esc(media(x.file)) + '" alt="' + esc(x.title || x.space || 'Estúdio') + '"></div>' + cap.replace('<div class="t">', '<figcaption class="t">').replace(/<\/div>$/, '</figcaption>') + '</figure>';
       var y = ytId(x.url), href = y ? 'https://www.youtube.com/watch?v=' + y : (x.url || media(x.file)), cv = media(x.cover);
-      var m = y ? '<img loading="lazy" src="https://i.ytimg.com/vi/' + y + '/hqdefault.jpg" alt="">' : cv ? '<img loading="lazy" src="' + esc(cv) + '" alt="">' : media(x.file) ? '<video preload="metadata" muted playsinline src="' + esc(media(x.file)) + '#t=1"></video>' : '<img loading="lazy" src="/img/seed/st1.jpg" alt="">';
+      var m = y ? '<img loading="lazy" src="https://i.ytimg.com/vi/' + y + '/hqdefault.jpg" alt="">' : cv ? '<img loading="lazy" src="' + esc(cv) + '" alt="">' : media(x.file) ? (vpost(x.file) ? '<img loading="lazy" src="' + esc(vpost(x.file)) + '" alt="">' : '<video preload="metadata" muted playsinline src="' + esc(media(x.file)) + '#t=1"></video>') : '<img loading="lazy" src="/img/seed/st1.jpg" alt="">';
       var mu = x.mute === 'lp' || x.mute === 'both' ? '1' : '';
       return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener" data-lb="' + esc(y ? 'yt:' + y : media(x.file)) + '"' + (mu ? ' data-mute="1"' : '') + '><div class="m">' + m + pvTag(y, y ? '' : media(x.file)) + '<span class="play"><i></i></span></div>' + cap + '</a>';
     }).join('');
@@ -815,7 +818,7 @@ html{overflow-x:hidden}
     document.getElementById('portfolio').style.display = '';
     rail.innerHTML = pf.map(function (p) {
       var y = ytId(p.url), href = y ? 'https://www.youtube.com/watch?v=' + y : media(p.file);
-      var pc = media(p.cover), m = (y ? '<img loading="lazy" src="https://i.ytimg.com/vi/' + y + '/hqdefault.jpg" alt="">' : pc ? '<img loading="lazy" src="' + esc(pc) + '" alt="">' : '<video preload="metadata" muted playsinline src="' + esc(media(p.file)) + '#t=1"></video>') + pvTag(y, y ? '' : media(p.file));
+      var pc = media(p.cover), m = (y ? '<img loading="lazy" src="https://i.ytimg.com/vi/' + y + '/hqdefault.jpg" alt="">' : pc ? '<img loading="lazy" src="' + esc(pc) + '" alt="">' : vpost(p.file) ? '<img loading="lazy" src="' + esc(vpost(p.file)) + '" alt="">' : '<video preload="metadata" muted playsinline src="' + esc(media(p.file)) + '#t=1"></video>') + pvTag(y, y ? '' : media(p.file));
       return '<a class="shot" href="' + esc(href) + '" target="_blank" rel="noopener" data-lb="' + esc(y ? 'yt:' + y : media(p.file)) + '"><div class="m">' + m + '<span class="play"><i></i></span></div><div class="t"><small>' + esc(p.cat || 'Programa') + '</small><b>' + esc(p.title) + '</b></div></a>';
     }).join('');
     pvBindLP();
@@ -862,7 +865,9 @@ html{overflow-x:hidden}
 </script>
 <script>/* Prévia animada dos stories: as bolinhas de vídeo tocam os primeiros segundos, sem som, em loop (só quando aparecem na tela; pausa com o story aberto; respeita economia de dados e movimento reduzido) */
 (function () {
-  try { if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData)) return; } catch (e) {}
+  try { if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && (navigator.connection.saveData || /(^|-)2g|3g/.test(navigator.connection.effectiveType || '')))) return; } catch (e) {}
+  var LIB = false, libera = function () { setTimeout(function () { LIB = true; tick(); }, 2000); }; // a prévia só começa depois que a página terminou de abrir
+  if (document.readyState === 'complete') libera(); else window.addEventListener('load', libera);
   var SEG = 4, io = 'IntersectionObserver' in window ? new IntersectionObserver(function (en) { en.forEach(function (x) { x.target._vis = x.isIntersecting; }); }, { threshold: 0.2 }) : null;
   function tick() {
     var aberto = document.querySelector('.stories-viewer:not([hidden]),.stv');
@@ -872,7 +877,8 @@ html{overflow-x:hidden}
         v.addEventListener('timeupdate', function () { if (v.currentTime > SEG + 0.5) v.currentTime = 0.5; });
         v.addEventListener('ended', function () { v.currentTime = 0.5; v.play().catch(function () {}); });
       }
-      var tocar = v._vis && !aberto && !document.hidden;
+      var tocar = LIB && v._vis && !aberto && !document.hidden;
+      if (tocar && !v.getAttribute('src') && v.getAttribute('data-src')) v.src = v.getAttribute('data-src');
       if (tocar && v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else if (!tocar && !v.paused) v.pause();
     });
   }
