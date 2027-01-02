@@ -3804,7 +3804,7 @@ window.TVS_PANEL_START = function () {
     var op = e.target.closest && e.target.closest('[data-tvp-open]');
     if (op) { var id = op.getAttribute('data-tvp-open'); TVPOPEN = TVPOPEN === id ? '' : id; if (TVPOPEN) tvpPrep(id); render(); return; }
     var sh = e.target.closest && e.target.closest('[data-tvp-share]');
-    if (sh) { var im = TVPIMG[sh.getAttribute('data-tvp-share')]; if (!im) return; var tx0 = tvpFind(sh.getAttribute('data-tvp-share')); atvDl('kit da TV (artes horizontais) — ' + (tx0 ? tx0.titulo : '')); if (navigator.canShare && navigator.canShare({ files: im.files })) navigator.share({ files: im.files }).catch(function () {}); else im.urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = im.base + '-tv-' + (i + 1) + '.png'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); }); }
+    if (sh) { var im = TVPIMG[sh.getAttribute('data-tvp-share')]; if (!im) return; var tx0 = tvpFind(sh.getAttribute('data-tvp-share')); atvDl('kit da TV (artes horizontais) — ' + (tx0 ? tx0.titulo : '')); kitSalvar(im.files, im.urls, im.urls.map(function (u, i) { return im.base + '-tv-' + (i + 1) + '.png'; })); }
   });
   /* ---------- Kits de stories (DM2 em foco e Dr. Paulo Reis): telas 1080x1920 geradas no próprio celular ---------- */
   var KITS = { pr: { d: null, busy: false, err: '' }, dm2: { d: null, busy: false, err: '' }, sb: { d: null, busy: false, err: '' }, fm: { d: null, busy: false, err: '' }, rd: { d: null, busy: false, err: '' }, bm: { d: null, busy: false, err: '' }, sj: { d: null, busy: false, err: '' }, cul: { d: null, busy: false, err: '' } }, KITCFG = { dm2: ['#2f8cff', 'DM2 em foco', 'rgba(47,140,255,.30)', 'dm2'], sb: ['#19c37d', 'Saúde & Bem-estar', 'rgba(25,195,125,.28)', 'saude'], fm: ['#ff2d87', 'Famosos & TV', 'rgba(255,45,135,.30)', 'famosos'], rd: ['#ff7a00', 'Redação', 'rgba(255,122,0,.30)', 'redacao'], bm: ['#d4a73a', 'Brasília e Mundo', 'rgba(212,167,58,.30)', 'brasilia'], sj: ['#b8863b', 'Sertanejo', 'rgba(184,134,59,.30)', 'sertanejo'], cul: ['#14b8a6', 'Agenda Cultural', 'rgba(20,184,166,.30)', 'cultura'], pr: ['#8b6bff', 'Dr. Paulo Reis', 'rgba(139,107,255,.28)', 'drpaulo'], sm: ['#ff7a00', 'STUDIO NA MÍDIA', 'rgba(255,122,0,.30)', 'studiomidia'] }, KITOPEN = '', KITIMG = {};
@@ -3893,10 +3893,37 @@ window.TVS_PANEL_START = function () {
       return Promise.all([toF(o.post, base + '-post.png')].concat(o.stories.map(function (u, i) { return toF(u, base + '-story-' + (i + 1) + '.png'); }))).then(function (fs) { SMIMG[cn.id] = { post: o.post, stories: o.stories, fpost: fs[0], fst: fs.slice(1) }; render(); });
     }).catch(function () { SMIMG[cn.id] = { err: true }; render(); });
   }
-  function smShare(files, urls, nomes) {
-    if (navigator.canShare && navigator.canShare({ files: files })) { navigator.share({ files: files }).catch(function () {}); return; }
-    urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = nomes[i]; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); });
+  function smShare(files, urls, nomes) { kitSalvar(files, urls, nomes); }
+  /* Salvar no celular (kits de todos os departamentos, Cronograma e STUDIO NA MÍDIA):
+     1) abre o compartilhar do aparelho (iPhone: "Salvar imagens"/"Salvar vídeo");
+     2) se o aparelho recusar ou não tiver (navegador do Instagram/WhatsApp, iPhone antigo), abre a tela com as artes para tocar e segurar → "Salvar na Fotos";
+     3) no computador, baixa os arquivos. Nunca mais fica parado sem aviso. */
+  function kitIOS() { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function kitMob() { return kitIOS() || /Android/i.test(navigator.userAgent); }
+  function kitVer(urls, nomes) {
+    var o = document.getElementById('kitVer'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'kitVer'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+    o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#000;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(14px,env(safe-area-inset-top)) 14px 40px';
+    var vid = function (u, n) { return /\.(mp4|mov|m4v|webm)(\?|$)/i.test(n || u); };
+    o.innerHTML = '<div style="position:sticky;top:0;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#000;padding:10px 0 12px;z-index:2"><b style="color:#fff;font:700 15px Manrope,system-ui,sans-serif;line-height:1.35">' +
+      (urls.some(function (u, i) { return vid(u, nomes[i]); }) ? 'Vídeo: toque no ▶, depois no ícone de compartilhar do vídeo e em “Salvar vídeo”.' : 'Toque e segure cada imagem e escolha “Salvar na Fotos” (' + urls.length + (urls.length === 1 ? ' imagem' : ' imagens') + ').') +
+      '</b><button type="button" data-kitver-x style="flex:0 0 auto;border:0;border-radius:999px;background:#ff7a00;color:#000;font:800 14px Manrope,system-ui,sans-serif;padding:10px 16px">Fechar</button></div>' +
+      urls.map(function (u, i) { return '<figure style="margin:0 0 18px"><figcaption style="color:#c9cbd1;font:600 13px Manrope,system-ui,sans-serif;margin:0 0 6px">' + (urls.length > 1 ? 'Tela ' + (i + 1) : 'Arquivo') + '</figcaption>' +
+        (vid(u, nomes[i]) ? '<video src="' + esc(u) + '" controls playsinline style="width:100%;border-radius:12px;background:#111;display:block"></video>' : '<img src="' + esc(u) + '" alt="' + esc(nomes[i] || '') + '" style="width:100%;border-radius:12px;display:block;-webkit-touch-callout:default;user-select:auto">') + '</figure>'; }).join('');
+    o.addEventListener('click', function (e) { if (e.target.closest('[data-kitver-x]')) o.remove(); });
+    document.body.appendChild(o);
   }
+  function kitBaixar(urls, nomes) { urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = nomes[i] || 'arquivo'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); }); }
+  function kitSalvar(files, urls, nomes) {
+    var plano = function () { if (kitMob()) kitVer(urls, nomes); else { kitBaixar(urls, nomes); toast('Download iniciado.'); } };
+    var ok = false; try { ok = !!(files && files.length && navigator.canShare && navigator.share && navigator.canShare({ files: files })); } catch (er) { ok = false; }
+    if (!ok) { plano(); return; }
+    try { navigator.share({ files: files }).catch(function (er) { if (er && er.name === 'AbortError') return; plano(); }); } catch (er) { plano(); }
+  }
+  document.addEventListener('click', function (e) { // links "Baixar"/"Salvar no celular" de arquivo: no celular abre a tela de salvar (o navegador do Instagram/WhatsApp ignora o download)
+    var a = e.target.closest && e.target.closest('.kit-imgs a[download], .tvp-imgs a[download], .pst-esp a[download], a[download][data-kit-dl]'); if (!a || !kitMob()) return;
+    e.preventDefault(); kitVer([a.href], [a.getAttribute('download') || '']);
+  }, true);
   var SM_MUS = [['Flowers', 'Miley Cyrus'], ['Unstoppable', 'Sia'], ['Titanium', 'David Guetta ft. Sia'], ['Believer', 'Imagine Dragons'], ['Hall of Fame', 'The Script ft. will.i.am'], ['Higher Love', 'Kygo e Whitney Houston'], ['Something Just Like This', 'The Chainsmokers e Coldplay'], ['Viva La Vida', 'Coldplay']];
   function smMusicas(cn) { // músicas aprovadas pelo dono; a ordem gira a cada dia para variar a trilha
     var n = SM_MUS.length, off = Math.floor(new Date((cn.dia || '2027-01-01') + 'T12:00:00').getTime() / 86400000) % n, L = [];
@@ -3969,7 +3996,7 @@ window.TVS_PANEL_START = function () {
     var pp = (t.getAttribute('data-sm-save') || t.getAttribute('data-sm-copy')).split('|'), cn = find(pp[0]); if (!cn) return;
     if (t.hasAttribute('data-sm-copy')) { kitCopy(smLeg(pp[1] === 'reels' ? cn.reels : cn.post)); atvDl('legenda do STUDIO NA MÍDIA (' + pp[1] + ')'); return; }
     var im = SMIMG[cn.id]; atvDl('kit do STUDIO NA MÍDIA (' + pp[1] + ') — ' + cn.dia);
-    if (pp[1] === 'reels') { toast('Preparando o vídeo…'); fetch(cn.reelsFile).then(function (r) { return r.blob(); }).then(function (b) { var f = new File([b], 'studio-na-midia-' + cn.dia + '-reels.mp4', { type: 'video/mp4' }); smShare([f], [URL.createObjectURL(b)], [f.name]); }).catch(function () { toast('Não foi possível baixar o vídeo.', true); }); return; }
+    if (pp[1] === 'reels') { toast('Preparando o vídeo…'); fetch(cn.reelsFile).then(function (r) { return r.blob(); }).then(function (b) { var f = new File([b], 'studio-na-midia-' + cn.dia + '-reels.mp4', { type: 'video/mp4' }); smShare([f], [kitMob() ? cn.reelsFile : URL.createObjectURL(b)], [f.name]); }).catch(function () { if (kitMob()) kitVer([cn.reelsFile], ['studio-na-midia-reels.mp4']); else toast('Não foi possível baixar o vídeo.', true); }); return; }
     if (!im || !im.post) return;
     if (pp[1] === 'post') smShare([im.fpost], [im.post], [im.fpost.name]); else smShare(im.fst, im.stories, im.fst.map(function (f) { return f.name; }));
   });
@@ -4204,8 +4231,7 @@ window.TVS_PANEL_START = function () {
     var sh = e.target.closest && e.target.closest('[data-kit-share]');
     if (sh) {
       var im = KITIMG[sh.getAttribute('data-kit-share')]; if (!im) return; var kx0 = kitFind(sh.getAttribute('data-kit-share')); atvDl('kit de stories — ' + (kx0 ? kx0.title : ''));
-      if (navigator.canShare && navigator.canShare({ files: im.files })) navigator.share({ files: im.files }).catch(function () {});
-      else im.urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = im.base + '-tela-' + (i + 1) + '.png'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); });
+      kitSalvar(im.files, im.urls, im.urls.map(function (u, i) { return im.base + '-tela-' + (i + 1) + '.png'; }));
       return;
     }
     var cp = e.target.closest && e.target.closest('[data-kit-copy]');
