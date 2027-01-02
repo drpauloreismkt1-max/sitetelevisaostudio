@@ -3878,9 +3878,11 @@ window.TVS_PANEL_START = function () {
       });
       out.stories.push(tela(total - 1, function (d) {
         var fd = kitFit(d, cn.stories.cta, 1080 - 144, 3, 92, 60, 800), yy = 480; d.fillStyle = '#fff'; fd.lines.forEach(function (l) { d.fillText(l, 72, yy + fd.sz); yy += fd.sz * 1.1; });
-        smTV(d, 250, yy + 190, 580, 380, 48, 26, F[F.length - 1] || F[0]); yy += 190 + 380 + 90;
+        // "Toque no link" + seta sobem para no máximo y=1390, deixando livre a faixa logo abaixo da seta (≈1540–1720) para o adesivo do link
+        var th = Math.max(240, Math.min(340, 1390 - 100 - 70 - (yy + 170))), tw = Math.round(th * 1.55);
+        smTV(d, Math.round((1080 - tw) / 2), yy + 170, tw, th, 44, 24, F[F.length - 1] || F[0]); yy += 170 + th + 70;
         d.font = '800 40px Manrope, sans-serif'; d.fillStyle = '#ff9a2e'; d.fillText(cn.link === 'lp' ? 'portaltelevisaostudio.com.br/studio' : 'Fale com o comercial no WhatsApp', 72, yy);
-        d.font = '800 64px Manrope, sans-serif'; d.fillStyle = '#fff'; d.textAlign = 'center'; var ty = Math.min(1640, yy + 150); d.fillText('Toque no link', 540, ty); d.font = '800 110px Manrope, sans-serif'; d.fillStyle = '#ff7a00'; d.fillText('↓', 540, ty + 130); d.textAlign = 'left';
+        d.font = '800 64px Manrope, sans-serif'; d.fillStyle = '#fff'; d.textAlign = 'center'; var ty = Math.min(1390, yy + 100); d.fillText('Toque no link', 540, ty); d.font = '800 96px Manrope, sans-serif'; d.fillStyle = '#ff7a00'; d.fillText('↓', 540, ty + 110); d.textAlign = 'left';
       }));
       return out;
     });
