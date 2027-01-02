@@ -1219,6 +1219,25 @@ function migrCodigo(): void {
   });
 }
 /** pedido do dono (01/01/2027): GALERIA DE FOTOS da landing page começa com a logomarca e as 12 fotos profissionais do estúdio (editável na aba Pacotes) */
+function migrSmSeed(): void { // STUDIO NA MÍDIA: primeiro material do banco (12 fotos profissionais do estúdio + 7 vídeos verticais enviados pelo dono)
+  global $D; $flag = "$D/.migr-smseed-1"; if (is_file($flag)) return;
+  $fotos = ['01-set-podcast', '02-set-podcast-rosa', '03-chroma-key', '04-set-podcast-azul', '05-sala-de-controle', '06-lounge', '07-set-podcast-vermelho', '08-set-cortina-vermelha', '09-set-podcast-amplo', '10-lounge-2', '11-set-podcast-rosa-2', '12-set-podcast-azul-2'];
+  $videos = ['img-2268', 'img-2279', 'img-2278', 'img-2270', 'img-2269', 'img-2266', 'img-1137'];
+  locked(function () use ($flag, $fotos, $videos) {
+    if (is_file($flag)) return;
+    $dir = __DIR__ . '/uploads/2027-01'; if (!is_dir($dir)) @mkdir($dir, 0755, true); if (!is_dir($dir)) return;
+    $S = smdep(); $t = time(); $nf = 0; $nv = 0;
+    $tem = []; foreach (['fotos', 'videos'] as $k) foreach ($S[$k] as $x) $tem[$x['file']] = 1;
+    $poe = function (string $src, string $ext) use ($dir) { if (!is_file($src)) return ''; $h = substr(md5('smseed-' . basename($src)), 0, 20); $rel = 'uploads/2027-01/' . $h . '.' . $ext; $dst = __DIR__ . '/' . $rel; if (!is_file($dst) && !@copy($src, $dst)) return ''; return $rel; };
+    foreach (array_reverse($fotos) as $i => $n) { $rel = $poe(__DIR__ . '/img/galeria/' . $n . '.webp', 'webp'); if ($rel === '' || isset($tem[$rel])) continue;
+      $it = ['id' => bin2hex(random_bytes(6)), 'file' => $rel, 'at' => $t - $i, 'usos' => 0, 'ultimo' => 0]; $sz = @getimagesize(__DIR__ . '/' . $rel); if ($sz) { $it['w'] = $sz[0]; $it['h'] = $sz[1]; }
+      array_unshift($S['fotos'], $it); $nf++; }
+    foreach ($videos as $i => $n) { $rel = $poe(__DIR__ . '/img/sm-seed/' . $n . '.mp4', 'mp4'); if ($rel === '' || isset($tem[$rel])) continue;
+      array_unshift($S['videos'], ['id' => bin2hex(random_bytes(6)), 'file' => $rel, 'at' => $t - $i, 'usos' => 0, 'ultimo' => 0]); $nv++; }
+    if ($nf || $nv) { smLog($S, 0, 'Banco abastecido pelo dono: ' . $nf . ' fotos profissionais e ' . $nv . ' vídeos verticais do estúdio.'); wr('smidia', $S); }
+    @file_put_contents($flag, (string)time());
+  });
+}
 function migrGaleria(): void {
   global $D; $flag = "$D/.migr-galeria-1"; if (is_file($flag)) return;
   $F = [['00-logo', 'Televisão Studio'], ['01-set-podcast', 'Set de podcast'], ['02-set-podcast-rosa', 'Set de podcast'], ['03-chroma-key', 'Chroma-key'], ['04-set-podcast-azul', 'Set de podcast'], ['05-sala-de-controle', 'Sala de controle'], ['06-lounge', 'Lounge'], ['07-set-podcast-vermelho', 'Set de podcast'], ['08-set-cortina-vermelha', 'Set com cortina vermelha'], ['09-set-podcast-amplo', 'Set de podcast'], ['10-lounge-2', 'Lounge'], ['11-set-podcast-rosa-2', 'Set de podcast'], ['12-set-podcast-azul-2', 'Set de podcast']];
@@ -1250,7 +1269,7 @@ function migrInstitucional(): void {
     wr('estado', $S); wr('publico', $P); bump(); @file_put_contents($flag, (string)time());
   });
 }
-if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); migrGaleria(); culPendentes(); } catch (Throwable $e) {} }
+if (($_GET['a'] ?? $_POST['a'] ?? '') === 'pub') { try { migrRedes(); migrEndereco(); migrInstitucional(); migrCodigo(); migrGaleria(); migrSmSeed(); culPendentes(); } catch (Throwable $e) {} }
 
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
