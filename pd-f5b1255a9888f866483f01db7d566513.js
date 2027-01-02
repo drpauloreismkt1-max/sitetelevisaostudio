@@ -4710,9 +4710,11 @@ window.TVS_PANEL_START = function () {
           } else if (est === 'C') { // Manchete de telejornal: título enorme e tarja de TV
             if (logo) c.drawImage(logo, W - 72 - 130, 262, 130, 130);
             c.font = '800 40px Manrope, sans-serif'; c.fillStyle = '#ff9a2e'; c.fillText('TELEVISÃO STUDIO', 72, 320); c.font = '400 36px Manrope, sans-serif'; c.fillStyle = 'rgba(255,255,255,.6)'; c.fillText('Notícias de Goiás e do Brasil', 72, 372);
-            var fC = kitFit(c, tit, W - 144, 6, 110, 64, 800); yA = 560 + fC.sz; c.fillStyle = '#fff'; fC.lines.forEach(function (l) { c.fillText(l, 72, yA); yA += fC.sz * 1.08; });
-            yA += 30; if (sub) { var sC = kitFit(c, sub, W - 144, 2, 46, 36, 400); c.fillStyle = '#c9cbd1'; sC.lines.forEach(function (l) { c.fillText(l, 72, yA + sC.sz); yA += sC.sz * 1.3; }); }
-            var ly = Math.min(1440, Math.max(yA + 70, 1300)); c.font = '800 50px Manrope, sans-serif'; var dw = Math.max(560, c.measureText(depName.toUpperCase()).width + 144);
+            // a tarja fica no máximo em y=1440: o título diminui até caber acima dela e a linha fina só entra se couber inteira (nunca fica texto cortado embaixo da tarja)
+            var fC, mxC = 110; do { fC = kitFit(c, tit, W - 144, 6, mxC, Math.min(64, mxC), 800); mxC -= 6; } while (mxC >= 64 && 560 + fC.sz + fC.lines.length * fC.sz * 1.08 + 30 > (sub ? 1270 : 1370));
+            yA = 560 + fC.sz; c.fillStyle = '#fff'; fC.lines.forEach(function (l) { c.fillText(l, 72, yA); yA += fC.sz * 1.08; });
+            yA += 30; if (sub) { var sC = kitFit(c, sub, W - 144, 2, 46, 36, 400); if (yA + sC.sz * (1 + (sC.lines.length - 1) * 1.3) <= 1380) { c.fillStyle = '#c9cbd1'; sC.lines.forEach(function (l) { c.fillText(l, 72, yA + sC.sz); yA += sC.sz * 1.3; }); } else if (yA + sC.sz <= 1380) { c.fillStyle = '#c9cbd1'; c.fillText(sC.lines[0].replace(/[\s,;:.]*$/, '') + (sC.lines.length > 1 ? '…' : ''), 72, yA + sC.sz); yA += sC.sz * 1.3; } }
+            var ly = Math.min(1440, Math.max(yA + 60, 1300)); c.font = '800 50px Manrope, sans-serif'; var dw = Math.max(560, c.measureText(depName.toUpperCase()).width + 144);
             c.fillStyle = accent; c.fillRect(0, ly, dw, 120); c.fillStyle = '#000'; c.fillText(depName.toUpperCase(), 72, ly + 78);
             var gC = c.createLinearGradient(dw, 0, W, 0); gC.addColorStop(0, '#f4f4f6'); gC.addColorStop(1, '#a9acb5'); c.fillStyle = gC; c.fillRect(dw, ly, W - dw, 120); c.fillStyle = '#160700'; c.font = '800 38px Manrope, sans-serif'; if (W - dw > 300) c.fillText('LEIA NO PORTAL  ›', dw + 40, ly + 74);
             c.font = '800 40px Manrope, sans-serif'; c.fillStyle = '#fff'; c.fillText('portaltelevisaostudio.com.br', 72, 1790);
