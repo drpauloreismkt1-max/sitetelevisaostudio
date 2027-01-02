@@ -4193,7 +4193,7 @@ window.TVS_PANEL_START = function () {
       var open = TVPOPEN === x.id, im = TVPIMG[x.id];
       return '<article class="tvp-c"><b>' + esc(x.titulo) + '</b><small>' + (x.st === 'publicada' ? 'Matéria publicada · ' + tvpDia(x.dia) : 'Na fila para ' + tvpDia(x.dia)) + ' · ' + esc(x.tema || '') + ' · roteiro de ' + ((x.roteiro || {}).duracao || 8) + ' min · ' + (x.fontes || []).length + ' fonte(s)</small>' +
         '<div class="kit-acts"><button class="btn btn-primary" type="button" data-tvp-pdf="' + esc(x.id) + '">Baixar roteiro (PDF)</button><button class="btn btn-ghost" type="button" data-tvp-open="' + esc(x.id) + '">' + (open ? 'Fechar kit da TV' : 'Kit da TV (horizontal)') + '</button>' + (x.url ? '<a class="btn btn-ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener">Ver a matéria</a>' : '') + '</div>' +
-        (open ? (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-tvp-share="' + esc(x.id) + '">Salvar no celular</button></div><div class="tvp-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + '"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tv-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') : '') + '</article>';
+        (open ? (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-tvp-share="' + esc(x.id) + '">⬇️ Baixar</button></div><div class="tvp-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + '"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tv-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') : '') + '</article>';
     };
     return '<section class="kit-sec"><h2 class="sec-title" style="margin-top:0">Pautas para a Paulo Reis TV</h2><p class="muted">Todo dia, 4 pautas com roteiro pronto (8 minutos ou mais) para o seu programa: as 2 matérias de hoje e as 2 que estão na fila para amanhã. Cada roteiro traz as fontes para o senhor dar os créditos e espaços para os seus comentários. O kit da TV tem as artes na horizontal para passar enquanto o senhor comenta.</p>' +
       (TVP.err ? '<span class="rd-flag">' + esc(TVP.err) + '</span>' : '') + (!d && !TVP.err ? '<p class="muted">Carregando as pautas…</p>' : '') +
@@ -4396,35 +4396,54 @@ window.TVS_PANEL_START = function () {
     }).catch(function () { SMIMG[cn.id] = { err: true }; render(); });
   }
   function smShare(files, urls, nomes) { kitSalvar(files, urls, nomes); }
-  /* Salvar no celular (kits de todos os departamentos, Cronograma e STUDIO NA MÍDIA):
-     1) abre o compartilhar do aparelho (iPhone: "Salvar imagens"/"Salvar vídeo");
-     2) se o aparelho recusar ou não tiver (navegador do Instagram/WhatsApp, iPhone antigo), abre a tela com as artes para tocar e segurar → "Salvar na Fotos";
-     3) no computador, baixa os arquivos. Nunca mais fica parado sem aviso. */
+  /* BAIXAR (kits do Cronograma, dos departamentos, TV e STUDIO NA MÍDIA): o botão abre um menu com
+     "Salvar em Fotos" (abre o compartilhar do aparelho → "Salvar imagens") e "Fazer download" (arquivos),
+     e também tela por tela. Cada opção é um toque novo do usuário, que é o que o iPhone exige para liberar o salvar. */
   function kitIOS() { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
   function kitMob() { return kitIOS() || /Android/i.test(navigator.userAgent); }
-  function kitVer(urls, nomes) {
-    var o = document.getElementById('kitVer'); if (o) o.remove();
-    o = document.createElement('div'); o.id = 'kitVer'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
-    o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#000;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(14px,env(safe-area-inset-top)) 14px 40px';
-    var vid = function (u, n) { return /\.(mp4|mov|m4v|webm)(\?|$)/i.test(n || u); };
-    o.innerHTML = '<div style="position:sticky;top:0;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#000;padding:10px 0 12px;z-index:2"><b style="color:#fff;font:700 15px Manrope,system-ui,sans-serif;line-height:1.35">' +
-      (urls.some(function (u, i) { return vid(u, nomes[i]); }) ? 'Vídeo: toque no ▶, depois no ícone de compartilhar do vídeo e em “Salvar vídeo”.' : 'Toque e segure cada imagem e escolha “Salvar na Fotos” (' + urls.length + (urls.length === 1 ? ' imagem' : ' imagens') + ').') +
-      '</b><button type="button" data-kitver-x style="flex:0 0 auto;border:0;border-radius:999px;background:#ff7a00;color:#000;font:800 14px Manrope,system-ui,sans-serif;padding:10px 16px">Fechar</button></div>' +
-      urls.map(function (u, i) { return '<figure style="margin:0 0 18px"><figcaption style="color:#c9cbd1;font:600 13px Manrope,system-ui,sans-serif;margin:0 0 6px">' + (urls.length > 1 ? 'Tela ' + (i + 1) : 'Arquivo') + '</figcaption>' +
-        (vid(u, nomes[i]) ? '<video src="' + esc(u) + '" controls playsinline style="width:100%;border-radius:12px;background:#111;display:block"></video>' : '<img src="' + esc(u) + '" alt="' + esc(nomes[i] || '') + '" style="width:100%;border-radius:12px;display:block;-webkit-touch-callout:default;user-select:auto">') + '</figure>'; }).join('');
-    o.addEventListener('click', function (e) { if (e.target.closest('[data-kitver-x]')) o.remove(); });
+  function kitPodeFotos(fs) { try { return !!(fs && fs.length && navigator.share && navigator.canShare && navigator.canShare({ files: fs })); } catch (er) { return false; } }
+  function kitBaixar(urls, nomes) { urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = nomes[i] || 'arquivo'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 1500); }, i * 500); }); }
+  function kitErro(onde, er) { var m = (er && (er.name || '') + (er.message ? ': ' + er.message : '')) || 'sem detalhe'; atvDl('ERRO ao salvar (' + onde + '): ' + m.slice(0, 90) + ' | ' + navigator.userAgent.replace(/.*?\(([^)]*)\).*/, '$1').slice(0, 60)); return m; }
+  function kitSalvar(files, urls, nomes) {
+    var M = { files: (files || []).slice(), urls: urls.slice(), nomes: nomes.slice(), blobs: [] };
+    M.dl = urls.map(function (u, i) { if (M.files[i]) { var b = URL.createObjectURL(M.files[i]); M.blobs.push(b); return b; } return u; });
+    var vid = function (i) { return /\.(mp4|mov|m4v|webm)(\?|#|$)/i.test(M.nomes[i] || M.urls[i]); };
+    var tipo = vid(0) ? (urls.length > 1 ? 'vídeos' : 'vídeo') : (urls.length > 1 ? 'telas' : 'imagem');
+    var o = document.getElementById('kitMenu'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'kitMenu'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Baixar');
+    o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)';
+    var bt = 'display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:14px;font:800 16px Manrope,system-ui,sans-serif;padding:15px 16px;cursor:pointer;';
+    o.innerHTML = '<div style="width:100%;max-width:520px;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#141519;border:1px solid rgba(255,255,255,.08);border-radius:22px 22px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.5)">' +
+      '<div style="width:42px;height:5px;border-radius:9px;background:rgba(255,255,255,.18);margin:0 auto 14px"></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><b style="color:#fff;font:800 18px Manrope,system-ui,sans-serif">Baixar ' + (urls.length > 1 ? urls.length + ' ' + tipo : tipo) + '</b><button type="button" data-km="x" aria-label="Fechar" style="border:0;background:rgba(255,255,255,.08);color:#fff;border-radius:999px;width:36px;height:36px;font:700 18px system-ui;cursor:pointer">×</button></div>' +
+      '<button type="button" data-km="fotos" style="' + bt + 'background:linear-gradient(135deg,#ff7a00,#ffb300);color:#111;margin-bottom:10px">' + (vid(0) ? '🎬 Salvar na galeria' : '📷 Salvar em Fotos') + '</button>' +
+      '<button type="button" data-km="dl" style="' + bt + 'background:rgba(255,255,255,.08);color:#fff">⬇️ Fazer download</button>' +
+      '<p data-km-msg style="color:#c9cbd1;font:500 13px/1.45 Manrope,system-ui,sans-serif;margin:12px 2px 0;min-height:1em">' + (kitIOS() ? 'No iPhone, “Salvar em Fotos” abre a janela do aparelho: toque em “Salvar ' + (urls.length > 1 ? tipo === 'telas' ? 'imagens' : 'vídeos' : tipo === 'imagem' ? 'imagem' : 'vídeo') + '”.' : '') + '</p>' +
+      (urls.length > 1 ? '<div style="color:#8a8d96;font:700 12px Manrope,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;margin:16px 2px 10px">Ou uma por vez</div><div style="display:grid;grid-template-columns:repeat(' + Math.min(urls.length, 3) + ',1fr);gap:10px">' +
+        urls.map(function (u, i) { return '<div style="background:#0c0d10;border:1px solid rgba(255,255,255,.07);border-radius:12px;overflow:hidden">' + (vid(i) ? '<video src="' + esc(u) + '#t=0.5" muted playsinline preload="metadata" style="width:100%;aspect-ratio:9/16;object-fit:cover;display:block;background:#000"></video>' : '<img src="' + esc(u) + '" alt="' + esc(tipo) + ' ' + (i + 1) + '" style="width:100%;aspect-ratio:9/16;object-fit:cover;display:block">') +
+          '<div style="display:flex;gap:6px;padding:6px"><button type="button" data-km-f="' + i + '" title="Salvar em Fotos" style="flex:1;border:0;border-radius:9px;background:#ff7a00;color:#111;font:800 12px Manrope,system-ui,sans-serif;padding:8px 0;cursor:pointer">Fotos</button><button type="button" data-km-d="' + i + '" title="Download" style="flex:1;border:0;border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font:800 12px Manrope,system-ui,sans-serif;padding:8px 0;cursor:pointer">Baixar</button></div></div>'; }).join('') + '</div>' : '') +
+      '</div>';
+    var msg = function (t) { var p = o.querySelector('[data-km-msg]'); if (p) p.textContent = t; };
+    var fecha = function () { o.remove(); setTimeout(function () { M.blobs.forEach(function (b) { try { URL.revokeObjectURL(b); } catch (er) {} }); }, 60000); };
+    var pronto = M.files.length === urls.length ? Promise.resolve() : Promise.all(urls.map(function (u, i) { if (M.files[i]) return M.files[i]; return fetch(u).then(function (r) { return r.blob(); }).then(function (b) { M.files[i] = new File([b], M.nomes[i] || ('arquivo-' + (i + 1)), { type: b.type || (vid(i) ? 'video/mp4' : 'image/png') }); }).catch(function () {}); })).then(function () {}); // arquivos avulsos: prepara enquanto o menu está aberto
+    var comp = function (fs, onde) {
+      if (!kitPodeFotos(fs)) { if (!fs.length || fs.some(function (x) { return !x; })) { msg('Preparando… toque de novo em um instante.'); return; } kitErro(onde, { name: 'SemCompartilhar', message: 'navigator.share indisponível' }); msg('Este navegador não abre a opção de Fotos. Use “Fazer download”' + (kitIOS() ? ' ou abra o painel no Safari.' : '.')); return; }
+      navigator.share({ files: fs }).then(function () { msg('Pronto! Salvo pelo aparelho.'); }).catch(function (er) { if (er && er.name === 'AbortError') return; var m = kitErro(onde, er); msg(fs.length > 1 ? 'O aparelho não aceitou todas de uma vez. Toque em “Fotos” em cada tela abaixo. (' + m + ')' : 'O aparelho recusou (' + m + '). Use “Baixar”.'); });
+    };
+    o.addEventListener('click', function (e) {
+      if (e.target === o || e.target.closest('[data-km="x"]')) { fecha(); return; }
+      var b = e.target.closest('[data-km]'), fi = e.target.closest('[data-km-f]'), di = e.target.closest('[data-km-d]');
+      if (b && b.getAttribute('data-km') === 'fotos') { comp(M.files.filter(Boolean).length === urls.length ? M.files : [], 'todas'); return; }
+      if (b && b.getAttribute('data-km') === 'dl') { kitBaixar(M.dl, M.nomes); msg(kitIOS() ? (urls.length > 1 ? 'Confirme cada download. Se só a primeira baixar, toque em “Baixar” em cada tela abaixo. ' : '') + 'Os arquivos vão para o app Arquivos › Downloads.' : 'Download iniciado.'); return; }
+      if (fi) { var i = +fi.getAttribute('data-km-f'); comp(M.files[i] ? [M.files[i]] : [], 'tela ' + (i + 1)); return; }
+      if (di) { var j = +di.getAttribute('data-km-d'); kitBaixar([M.dl[j]], [M.nomes[j]]); msg(kitIOS() ? 'Tela ' + (j + 1) + ': vai para o app Arquivos › Downloads.' : 'Download iniciado.'); }
+    });
+    pronto.then(function () { M.dl = urls.map(function (u, i) { if (M.dl[i] !== u || !M.files[i] || /^blob:/.test(u)) return M.dl[i]; var bb = URL.createObjectURL(M.files[i]); M.blobs.push(bb); return bb; }); });
     document.body.appendChild(o);
   }
-  function kitBaixar(urls, nomes) { urls.forEach(function (u, i) { setTimeout(function () { var a = document.createElement('a'); a.href = u; a.download = nomes[i] || 'arquivo'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400); }); }
-  function kitSalvar(files, urls, nomes) {
-    var plano = function () { if (kitMob()) kitVer(urls, nomes); else { kitBaixar(urls, nomes); toast('Download iniciado.'); } };
-    var ok = false; try { ok = !!(files && files.length && navigator.canShare && navigator.share && navigator.canShare({ files: files })); } catch (er) { ok = false; }
-    if (!ok) { plano(); return; }
-    try { navigator.share({ files: files }).catch(function (er) { if (er && er.name === 'AbortError') return; plano(); }); } catch (er) { plano(); }
-  }
-  document.addEventListener('click', function (e) { // links "Baixar"/"Salvar no celular" de arquivo: no celular abre a tela de salvar (o navegador do Instagram/WhatsApp ignora o download)
+  document.addEventListener('click', function (e) { // links "Baixar"/"Salvar no celular" de arquivo avulso: abre o mesmo menu (Fotos ou download)
     var a = e.target.closest && e.target.closest('.kit-imgs a[download], .tvp-imgs a[download], .pst-esp a[download], a[download][data-kit-dl]'); if (!a || !kitMob()) return;
-    e.preventDefault(); kitVer([a.href], [a.getAttribute('download') || '']);
+    e.preventDefault(); kitSalvar([], [a.href], [a.getAttribute('download') || 'arquivo']);
   }, true);
   var SM_MUS = [['Flowers', 'Miley Cyrus'], ['Unstoppable', 'Sia'], ['Titanium', 'David Guetta ft. Sia'], ['Believer', 'Imagine Dragons'], ['Hall of Fame', 'The Script ft. will.i.am'], ['Higher Love', 'Kygo e Whitney Houston'], ['Something Just Like This', 'The Chainsmokers e Coldplay'], ['Viva La Vida', 'Coldplay']];
   function smMusicas(cn) { // músicas aprovadas pelo dono; a ordem gira a cada dia para variar a trilha
@@ -4453,7 +4472,7 @@ window.TVS_PANEL_START = function () {
       h += '<div class="kit-leg">' + esc(smLeg(cn.reels)) + '</div>';
     } else if (!im || im.busy) h += '<p class="muted" style="margin:14px 0">Montando as artes na moldura de TV…</p>';
     else if (im.err) h += '<span class="rd-flag">Não foi possível montar as artes. Tente de novo.</span>';
-    else if (ab === 'post') h += '<div class="smx-post"><img src="' + im.post + '" alt="Post do feed"></div><div class="kit-acts"><button class="btn btn-primary" type="button" data-sm-save="' + cn.id + '|post">Salvar no celular</button><button class="btn btn-ghost" type="button" data-sm-copy="' + cn.id + '|post">Copiar legenda</button></div><div class="kit-leg">' + esc(smLeg(cn.post)) + '</div>';
+    else if (ab === 'post') h += '<div class="smx-post"><img src="' + im.post + '" alt="Post do feed"></div><div class="kit-acts"><button class="btn btn-primary" type="button" data-sm-save="' + cn.id + '|post">⬇️ Baixar</button><button class="btn btn-ghost" type="button" data-sm-copy="' + cn.id + '|post">Copiar legenda</button></div><div class="kit-leg">' + esc(smLeg(cn.post)) + '</div>';
     else h += '<div class="kit-imgs">' + im.stories.map(function (u, i) { return '<figure><img src="' + u + '" alt="Story ' + (i + 1) + '"><figcaption>Tela ' + (i + 1) + '</figcaption></figure>'; }).join('') + '</div><div class="kit-acts"><button class="btn btn-primary" type="button" data-sm-save="' + cn.id + '|stories">Salvar as ' + im.stories.length + ' telas</button><button class="btn btn-ghost" type="button" data-sm-link="' + cn.id + '">Copiar link ' + (cn.link === 'lp' ? 'da landing page' : 'do WhatsApp') + '</button></div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram logo abaixo da seta, com o link ' + (cn.link === 'lp' ? 'da landing page do Studio' : 'do WhatsApp comercial (já leva uma mensagem pronta)') + '.</p>';
     return h + smMusicas(cn) + '</div>';
   }
@@ -4508,7 +4527,7 @@ window.TVS_PANEL_START = function () {
     var pp = (t.getAttribute('data-sm-save') || t.getAttribute('data-sm-copy')).split('|'), cn = find(pp[0]); if (!cn) return;
     if (t.hasAttribute('data-sm-copy')) { kitCopy(smLeg(pp[1] === 'reels' ? cn.reels : cn.post)); atvDl('legenda do STUDIO NA MÍDIA (' + pp[1] + ')'); return; }
     var im = SMIMG[cn.id]; atvDl('kit do STUDIO NA MÍDIA (' + pp[1] + ') — ' + cn.dia);
-    if (pp[1] === 'reels') { toast('Preparando o vídeo…'); fetch(cn.reelsFile).then(function (r) { return r.blob(); }).then(function (b) { var f = new File([b], 'studio-na-midia-' + cn.dia + '-reels.mp4', { type: 'video/mp4' }); smShare([f], [kitMob() ? cn.reelsFile : URL.createObjectURL(b)], [f.name]); }).catch(function () { if (kitMob()) kitVer([cn.reelsFile], ['studio-na-midia-reels.mp4']); else toast('Não foi possível baixar o vídeo.', true); }); return; }
+    if (pp[1] === 'reels') { toast('Preparando o vídeo…'); fetch(cn.reelsFile).then(function (r) { return r.blob(); }).then(function (b) { var f = new File([b], 'studio-na-midia-' + cn.dia + '-reels.mp4', { type: 'video/mp4' }); smShare([f], [kitMob() ? cn.reelsFile : URL.createObjectURL(b)], [f.name]); }).catch(function () { kitSalvar([], [cn.reelsFile], ['studio-na-midia-reels.mp4']); }); return; }
     if (!im || !im.post) return;
     if (pp[1] === 'post') smShare([im.fpost], [im.post], [im.fpost.name]); else smShare(im.fst, im.stories, im.fst.map(function (f) { return f.name; }));
   });
@@ -4556,7 +4575,7 @@ window.TVS_PANEL_START = function () {
       var f = feitos[e.id], t = esc(e.titulo), nome = e.quem === 'catarina' ? 'Catarina' : 'Paulo Salomão';
       return '<section class="pst-turno pst-esp"><header><span class="pst-ic">⭐</span><div><h2>' + esc(e.hora || '') + ' · Post especial</h2><small>' + t + '</small></div><span class="pst-pes"><i>' + (e.quem === 'catarina' ? 'C' : 'PS') + '</i>' + nome + '</span></header>' +
         '<div class="pst-slot' + (f ? ' feito' : '') + '" style="--c:#ffb300"><span class="pst-dep" style="background:#ffb300">POST ESPECIAL</span><div class="kit-c"><img src="' + esc(e.file) + '" alt="" style="width:100%;max-width:420px;display:block;margin:10px auto;border-radius:12px">' + (e.nota ? '<p class="muted" style="font-size:13px">📌 ' + esc(e.nota) + '</p>' : '') +
-        '<div class="kit-acts"><a class="btn btn-primary" href="' + esc(e.file) + '" download>Salvar no celular</a><button class="btn btn-ghost" type="button" data-pst-leg="' + esc(e.id) + '">Copiar legenda</button></div><div class="kit-leg">' + esc(e.legenda) + '</div>' +
+        '<div class="kit-acts"><a class="btn btn-primary" href="' + esc(e.file) + '" download data-kit-dl>⬇️ Baixar</a><button class="btn btn-ghost" type="button" data-pst-leg="' + esc(e.id) + '">Copiar legenda</button></div><div class="kit-leg">' + esc(e.legenda) + '</div>' +
         '<div class="pst-st' + (f ? ' ok' : '') + '">' + (f ? '<span>✓ Postado' + (f.by ? ' por ' + esc(f.by) : '') + '</span><button type="button" class="btn btn-ghost" data-pst-mark="' + esc(e.id) + '" data-on="0" data-t="' + t + '">Desfazer</button>' : '<button type="button" class="btn btn-primary pst-go" data-pst-mark="' + esc(e.id) + '" data-on="1" data-t="' + t + '">Marcar como postado</button>') + '</div></div></div></section>';
     }).join('');
     var extras = []; PST_DEPS.forEach(function (d) { porDep[d].slice(usado[d] || 0).forEach(function (x) { extras.push(x); }); });
@@ -4608,7 +4627,7 @@ window.TVS_PANEL_START = function () {
           '<div class="t"><b>' + esc(pub ? pub.title : x.title) + '</b><small>' + prWhen(x.at) + ' · ' + (x.kit.telas.length + 2) + ' telas</small>' + (pub ? '<span class="kit-st ok">Matéria no ar</span>' : '<span class="kit-st wt">Matéria ainda não publicada</span>') + (x.auto ? ' <span class="kit-st wt">Kit automático</span>' : '') +
           '<p class="kit-g"><em>Gancho:</em> ' + esc(x.kit.gancho) + '</p></div></div>' +
           '<div class="kit-acts"><button class="btn ' + (open ? 'btn-ghost' : 'btn-primary') + '" type="button" data-kit-open="' + esc(k) + '">' + (open ? 'Fechar kit' : 'Abrir kit') + '</button>' + (pub ? '<a class="btn btn-ghost" href="' + esc(pub.url) + '" target="_blank" rel="noopener">Ver a matéria</a>' : '') + '</div>' +
-          (open ? '<div class="kit-view"><div class="kit-est"><span>Capa:</span>' + ['A', 'B', 'C'].map(function (e) { var cur = KITSTY[k] || KIT_EST[x.dep] || 'A'; return '<button type="button" class="pst-chip' + (cur === e ? ' on' : '') + '" data-kit-est="' + esc(k) + '|' + e + '">' + KIT_ESTN[e] + '</button>'; }).join('') + '</div>' + (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-kit-share="' + esc(k) + '">Salvar no celular</button><button class="btn btn-ghost" type="button" data-kit-copy="' + esc(k) + '">Copiar legenda</button>' + (pub ? '<button class="btn btn-ghost" type="button" data-kit-link="' + esc(pub.url) + '">Copiar link da matéria</button>' : '') + '</div>' +
+          (open ? '<div class="kit-view"><div class="kit-est"><span>Capa:</span>' + ['A', 'B', 'C'].map(function (e) { var cur = KITSTY[k] || KIT_EST[x.dep] || 'A'; return '<button type="button" class="pst-chip' + (cur === e ? ' on' : '') + '" data-kit-est="' + esc(k) + '|' + e + '">' + KIT_ESTN[e] + '</button>'; }).join('') + '</div>' + (im ? '<div class="kit-acts"><button class="btn btn-primary" type="button" data-kit-share="' + esc(k) + '">⬇️ Baixar</button><button class="btn btn-ghost" type="button" data-kit-copy="' + esc(k) + '">Copiar legenda</button>' + (pub ? '<button class="btn btn-ghost" type="button" data-kit-link="' + esc(pub.url) + '">Copiar link da matéria</button>' : '') + '</div>' +
             '<div class="kit-imgs">' + im.urls.map(function (u, i) { return '<figure><img src="' + u + '" alt="Tela ' + (i + 1) + ' do kit"><figcaption>Tela ' + (i + 1) + '<a href="' + u + '" download="' + esc(im.base) + '-tela-' + (i + 1) + '.png">Baixar</a></figcaption></figure>'; }).join('') + '</div>' +
             '<div class="kit-leg">' + esc(kitLegenda(x)) + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Na última tela, coloque o adesivo de link do Instagram com o link da matéria, logo abaixo da seta.</p>' + kitMusicas(x) : '<p class="muted" style="margin-top:10px">Montando as telas…</p>') + '</div>' : '') +
           (extra || '') + '</article>';
@@ -4616,8 +4635,8 @@ window.TVS_PANEL_START = function () {
   function kitSection(dep) {
     if (window.TVS_SRV && window.TVS_SRV.on()) kitLoad(dep);
     var K = KITS[dep], L0 = K.d || [], NOVO = ['rd', 'bm', 'sj', 'cul'].indexOf(dep) >= 0, L = NOVO && !K.all ? L0.slice(0, 8) : L0, KC0 = KITCFG[dep] || KITCFG.pr;
-    var head = NOVO ? '<section class="kit-sec kit-box" id="kitbox-' + dep + '" style="border:2px solid ' + KC0[0] + ';border-radius:18px;padding:16px;margin:16px 0;background:linear-gradient(180deg,' + KC0[2] + ',transparent 70%)"><h2 class="sec-title" style="margin-top:0">📲 Kit de Mídia · matérias no ar (' + L0.length + ')</h2><p class="muted">Cada matéria publicada deste departamento com o seu kit para as redes sociais: telas verticais prontas para os stories e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>. As matérias antigas ganham um kit automático, feito só com o texto da própria matéria.</p>'
-      : '<section class="kit-sec"><h2 class="sec-title" style="margin-top:0">Kits de stories (' + L.length + ')</h2><p class="muted">Material de marketing de cada matéria, separado do texto do portal: telas verticais prontas para os stories, com gancho e chamada para o portal, e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>Salvar no celular</b>.</p>';
+    var head = NOVO ? '<section class="kit-sec kit-box" id="kitbox-' + dep + '" style="border:2px solid ' + KC0[0] + ';border-radius:18px;padding:16px;margin:16px 0;background:linear-gradient(180deg,' + KC0[2] + ',transparent 70%)"><h2 class="sec-title" style="margin-top:0">📲 Kit de Mídia · matérias no ar (' + L0.length + ')</h2><p class="muted">Cada matéria publicada deste departamento com o seu kit para as redes sociais: telas verticais prontas para os stories e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>⬇️ Baixar</b>. As matérias antigas ganham um kit automático, feito só com o texto da própria matéria.</p>'
+      : '<section class="kit-sec"><h2 class="sec-title" style="margin-top:0">Kits de stories (' + L.length + ')</h2><p class="muted">Material de marketing de cada matéria, separado do texto do portal: telas verticais prontas para os stories, com gancho e chamada para o portal, e legenda para copiar. Toque em <b>Abrir kit</b>, depois em <b>⬇️ Baixar</b>.</p>';
     return head +
       (K.err ? '<span class="rd-flag">' + esc(K.err) + '</span>' : '') + (!K.d && !K.err ? '<p class="muted">Carregando os kits…</p>' : '') +
       (K.d && !L.length ? '<p class="muted">' + (NOVO ? 'Nenhuma matéria deste departamento no ar ainda. Cada matéria publicada aparece aqui com o seu kit.' : 'Nenhum kit ainda. Cada matéria nova chega com o seu kit.') + '</p>' : '') +
